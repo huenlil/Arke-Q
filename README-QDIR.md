@@ -302,8 +302,8 @@ Commit and push everything the release should contain, then tag that commit:
 git tag v1.0.0 && git push origin v1.0.0
 ```
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`: tests, a Windows build per
-architecture, then a publish job that creates the GitHub release (as a draft until every
+Pushing a `v*` tag runs `.github/workflows/release.yml`: tests, a Windows x64
+build, then a publish job that creates the GitHub release (as a draft until every
 file is up). Linux builds run for RC tags (`v1.0.0-rc.1`), and for stable only once the
 repository variable `LINUX_STABLE` is `true`, so 1.0.0 ships for Windows alone unless
 that variable is set first.
@@ -311,13 +311,12 @@ that variable is set first.
 Release artifacts (each downloadable file also has a `.sha256`, and a `.minisig` when
 signed — see Signing below):
 
-- `Arke-Q-1.0.0.exe` (x64) and `Arke-Q-1.0.0-arm64.exe` — portable (the only program
+- `Arke-Q-1.0.0.exe` (x64 only; no ARM64 build) — portable (the only program
   download; there is no installer)
-- `Arke-Q-1.0.0[-arm64].pdb` — symbols for crash logs
+- `Arke-Q-1.0.0.pdb` — symbols for crash logs
 - `Arke-Q-1.0.0-notes.md`, `Arke-Q-1.0.0-changelog.zh-TW.md`,
   `Arke-Q-1.0.0-changelog.zh-CN.md`, `THIRD_PARTY_LICENSES.md`, `install.sh`
-- Stable only, the same two exes without the version (`Arke-Q.exe`,
-  `Arke-Q-arm64.exe`) for
+- Stable only, the same exe without the version (`Arke-Q.exe`) for
   `releases/latest/download/…` links
 - With Linux: `Arke-Q-1.0.0-linux-<arch>.tar.gz` / `.deb` / `.rpm` / `.pkg.tar.zst`
 

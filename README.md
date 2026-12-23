@@ -29,14 +29,15 @@ per quadrant, and presets.</p>
 
 ### Download
 
-Arke-Q is **portable only** — there is no installer. Download the exe for your PC
-from the [latest release](https://github.com/huenlil/Arke-Q/releases/latest):
+Arke-Q is **portable only** — there is no installer, and Windows builds are x64
+only. Download the exe from the
+[latest release](https://github.com/huenlil/Arke-Q/releases/latest):
 
-| | x64 | ARM64 |
-| --- | --- | --- |
-| **Portable** | [Arke-Q.exe](https://github.com/huenlil/Arke-Q/releases/latest/download/Arke-Q.exe) | [Arke-Q-arm64.exe](https://github.com/huenlil/Arke-Q/releases/latest/download/Arke-Q-arm64.exe) |
+| | x64 |
+| --- | --- |
+| **Portable** | [Arke-Q.exe](https://github.com/huenlil/Arke-Q/releases/latest/download/Arke-Q.exe) |
 
-Not sure which one? Most PCs are x64. Needs Windows 10 version 1809, Windows Server 2019 or later.
+Needs Windows 10 version 1809, Windows Server 2019 or later.
 
 [All releases](https://github.com/huenlil/Arke-Q/releases)
 
