@@ -877,6 +877,11 @@ impl Explorer {
                 None,
                 C::MoveToNewFolder,
             ));
+            entries.push(item(
+                lab("copy_new", t!("menu.copy_to_new_folder")),
+                None,
+                C::CopyToNewFolder,
+            ));
         }
         // Split view (quad: the next quadrant): Alt+C / Alt+M are hard to find alone.
         if self.pane.peer.is_some() {
@@ -1320,6 +1325,7 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             C::KeepOnDevice | C::FreeUpSpace => Some("cloud"),
             C::AddToShelf => Some("shelf"),
             C::MoveToNewFolder => Some("move_new_folder"),
+            C::CopyToNewFolder => Some("copy_new_folder"),
             _ => None,
         },
         MenuEntry::Submenu { shell: true, .. } => Some("more_options"),
@@ -1444,6 +1450,7 @@ const fn puts_in(command: &MenuCommand) -> bool {
             | C::NewFolderIn
             | C::NewFileIn
             | C::MoveToNewFolder
+            | C::CopyToNewFolder
     )
 }
 
@@ -1506,6 +1513,7 @@ const fn not_in_fixed_archive(command: &MenuCommand) -> bool {
                 | C::NewFolderIn
                 | C::NewFileIn
                 | C::MoveToNewFolder
+                | C::CopyToNewFolder
                 | C::MoveToPeer
         )
 }

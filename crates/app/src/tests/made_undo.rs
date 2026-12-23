@@ -90,6 +90,29 @@ fn move_to_new_folder_is_undone_whole(cx: &mut TestAppContext) {
     assert!(folder.join("mine.txt").exists(), "not empty: it stays");
 }
 
+/// Copying into a new folder leaves the originals; Ctrl+Z removes the copies and the folder.
+#[gpui::test]
+fn copy_to_new_folder_is_undone_whole(cx: &mut TestAppContext) {
+    let shell = Arc::new(FakeShell::default());
+    *shell.on_op.lock() = Some(Box::new(|op| {
+        if let FileOp::NewFolder { parent, name } = op {
+            std::fs::create_dir(parent.join(name)).unwrap();
+        }
+    }));
+    let (dir, view, cx) = open(cx, &shell, &["a.txt"]);
+    std::fs::write(dir.path().join("a.txt"), "original").unwrap();
+    right_click(&view, cx, Some(0));
+    run_command(&view, cx, MenuCommand::CopyToNewFolder);
+    wait_until(cx, &view, "copied", |v| v.running.count() == 0);
+    let folder = dir.path().join(&*t!("ops.new_folder_name"));
+    assert!(folder.is_dir());
+    assert!(dir.path().join("a.txt").exists(), "the original stays");
+
+    press(cx, &view, "ctrl-z");
+    assert!(!folder.exists(), "copies and the folder made for them go");
+    assert!(dir.path().join("a.txt").exists());
+}
+
 /// Items restored from the Recycle Bin into a folder go back to the bin. One that took the place
 /// of something there, or joined it, isn't undone, nor is the operation before it.
 #[gpui::test]
