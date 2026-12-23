@@ -127,6 +127,22 @@ impl Workspace {
         }
     }
 
+    /// A restored tab's panes take their saved preview state (each quadrant/side its own);
+    /// a tab saved without one (older files) keeps the `preview_pane` setting's default.
+    pub(super) fn apply_saved_preview(
+        &self,
+        tab_ix: usize,
+        saved: &crate::settings::SessionTab,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(tab) = self.tabs.get(tab_ix) else {
+            return;
+        };
+        for (pane, &on) in tab.panes.iter().zip(&saved.preview) {
+            pane.view.update(cx, |e, cx| e.set_preview_pane(on, cx));
+        }
+    }
+
     /// Opens `session`'s tabs: from the first tab on when `reuse_first` (it is open already on
     /// the session's first folder), else as new tabs before the ones open now. Returns the id of
     /// the tab made for each of the session's tabs.
@@ -162,7 +178,7 @@ impl Workspace {
                 if self.is_quad() {
                     // A split tab in a quad session (hand-edited, or saved by a classic
                     // window): its other side opens as a tab in the same quadrant.
-                    self.insert_tab_in_quadrant(
+                    let second_ix = self.insert_tab_in_quadrant(
                         second.clone(),
                         saved.quadrant.min(3),
                         tab_ix + 1,
@@ -170,6 +186,13 @@ impl Workspace {
                         window,
                         cx,
                     );
+                    if let Some(&on) = saved.preview.get(1)
+                        && let Some(tab) = self.tabs.get(second_ix)
+                    {
+                        tab.view()
+                            .clone()
+                            .update(cx, |e, cx| e.set_preview_pane(on, cx));
+                    }
                 } else {
                     self.split(tab_ix, second.clone(), window, cx);
                     if let Some(tab) = self.tabs.get_mut(tab_ix) {
@@ -187,6 +210,7 @@ impl Workspace {
                     self.quad_active_tabs[tab.quadrant] = Some(tab.id);
                 }
             }
+            self.apply_saved_preview(tab_ix, saved, cx);
             ids.push(self.tabs.get(tab_ix).map(|t| t.id));
             if saved.home {
                 // Home over its folder, as it was left; back shows the folder.

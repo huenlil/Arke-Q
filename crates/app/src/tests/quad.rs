@@ -150,6 +150,7 @@ fn a_quad_folder_preset_opens_with_its_layout(cx: &mut TestAppContext) {
                 expanded: Vec::new(),
                 quadrant,
                 quad_active: true,
+                preview: Vec::new(),
                 other: serde_json::Map::new(),
             };
             store
@@ -294,6 +295,7 @@ fn quad_layout_editor_previews_every_quadrant_bar(cx: &mut TestAppContext) {
                 expanded: Vec::new(),
                 quadrant,
                 quad_active: true,
+                preview: Vec::new(),
                 other: serde_json::Map::new(),
             };
             store
@@ -332,4 +334,65 @@ fn quad_layout_editor_previews_every_quadrant_bar(cx: &mut TestAppContext) {
             "quadrant {quadrant}'s preview bar"
         );
     }
+}
+
+/// Each quadrant's preview is its own (Q-Dir's views each have one): toggling two
+/// quadrants on leaves the others shut, the shared setting is untouched, the session
+/// snapshot carries each tab's state, and changing the setting itself applies to all.
+#[gpui::test]
+fn quad_preview_toggles_per_quadrant(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+    });
+    settle(cx);
+    let views: Vec<_> = ws.update(cx, |ws, _| ws.tab_views().cloned().collect());
+    assert_eq!(views.len(), 4, "one tab per quadrant");
+    let states = |cx: &mut VisualTestContext| {
+        views
+            .iter()
+            .map(|v| v.update(cx, |v, _| v.display.preview_pane))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(states(cx), [false, false, false, false]);
+
+    views[0].update(cx, crate::explorer::Explorer::toggle_preview_pane);
+    views[2].update(cx, crate::explorer::Explorer::toggle_preview_pane);
+    settle(cx);
+    assert_eq!(states(cx), [true, false, true, false]);
+    let setting = cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .preview_pane
+    });
+    assert!(!setting, "the shared setting is not the toggle");
+
+    // The snapshot keeps each quadrant's state with its tab.
+    let snapshot = ws.update(cx, |ws, cx| ws.session_snapshot(cx));
+    let saved: Vec<_> = snapshot.tabs.iter().map(|t| t.preview.clone()).collect();
+    assert_eq!(
+        saved,
+        [vec![true], Vec::new(), vec![true], Vec::new()],
+        "only panes differing from the setting are written"
+    );
+
+    // Changing the setting itself (Settings panel) applies to every quadrant, and an
+    // unrelated settings change afterwards does not undo a quadrant's own toggle.
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .update(cx, |s, cx| s.update(|st| st.preview_pane = true, cx));
+    });
+    settle(cx);
+    assert_eq!(states(cx), [true, true, true, true]);
+    views[1].update(cx, crate::explorer::Explorer::toggle_preview_pane);
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.show_hidden = !st.show_hidden, cx);
+        });
+    });
+    settle(cx);
+    assert_eq!(states(cx), [true, false, true, true]);
 }

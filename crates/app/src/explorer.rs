@@ -1344,8 +1344,14 @@ pub(crate) struct DisplayPrefs {
     hidden_rules: u32,
     /// List density (settings, shared by all tabs).
     pub(crate) density: Density,
-    /// Preview pane on the right is open (settings).
+    /// This pane's own preview pane on the right is open: each pane (a quadrant in quad
+    /// layouts, a side in dual) toggles its own, as Q-Dir's views do. A new pane starts from
+    /// the `preview_pane` setting, and changing that setting (Settings panel) applies to
+    /// every pane; toggling one pane leaves the others alone.
     pub(crate) preview_pane: bool,
+    /// The `preview_pane` setting as last seen, so a change to it (and only a change)
+    /// applies to this pane too.
+    preview_setting: bool,
     /// The tab strip is in the title bar (settings): the search is in the path box
     /// (`top_bar.rs`).
     pub(crate) search_in_path: bool,
@@ -1354,6 +1360,26 @@ pub(crate) struct DisplayPrefs {
 }
 
 impl DisplayPrefs {
+    /// The `preview_pane` setting as last seen: a pane whose preview matches it needs no
+    /// saved state of its own.
+    pub(crate) const fn preview_setting(&self) -> bool {
+        self.preview_setting
+    }
+
+    /// The `preview_pane` setting changed (Settings panel, or settings loading at
+    /// startup): this pane follows it. An unchanged setting leaves the pane's own
+    /// preview state alone, so toggling one quadrant never opens the others'.
+    /// Returns whether the preview just opened.
+    fn sync_preview_setting(&mut self, setting: bool) -> bool {
+        if setting == self.preview_setting {
+            return false;
+        }
+        self.preview_setting = setting;
+        let opened = setting && !self.preview_pane;
+        self.preview_pane = setting;
+        opened
+    }
+
     fn new(settings: &crate::settings::Settings) -> Self {
         Self {
             show_extensions: settings.show_extensions,
@@ -1368,6 +1394,7 @@ impl DisplayPrefs {
             hidden_rules: arke_core::entry::hidden_rules_version(),
             density: settings.density,
             preview_pane: settings.preview_pane,
+            preview_setting: settings.preview_pane,
             search_in_path: top_bar::tabs_in_title_bar_of(settings),
             bar: crate::layout::Bar::of(settings),
         }
@@ -1746,10 +1773,9 @@ impl Explorer {
                 }
             }
             self.display.density = settings.density;
-            if settings.preview_pane && !self.display.preview_pane {
+            if self.display.sync_preview_setting(settings.preview_pane) {
                 self.preview_cue.fire();
             }
-            self.display.preview_pane = settings.preview_pane;
             self.display.search_in_path = top_bar::tabs_in_title_bar_of(settings);
             self.display.show_extensions = settings.show_extensions;
             self.display.show_checkboxes = settings.show_checkboxes;

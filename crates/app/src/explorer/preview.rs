@@ -649,6 +649,21 @@ impl Explorer {
         pane::toggle_info(cx);
     }
 
+    /// The Preview button: this pane's own preview pane, open or shut. Other panes (the
+    /// other quadrants, the other side of a dual tab) keep theirs as they are.
+    pub(crate) fn toggle_preview_pane(&mut self, cx: &mut Context<Self>) {
+        self.set_preview_pane(!self.display.preview_pane, cx);
+    }
+
+    /// Opens or shuts this pane's preview (restoring a session or preset, too).
+    pub(crate) fn set_preview_pane(&mut self, on: bool, cx: &mut Context<Self>) {
+        if on && !self.display.preview_pane {
+            self.preview_cue.fire();
+        }
+        self.display.preview_pane = on;
+        cx.notify();
+    }
+
     /// Quick Look's previous / next buttons: the item before or after the cursor, as ↑ and ↓ do
     /// in a list.
     fn look_step(&mut self, forward: bool, cx: &mut Context<Self>) {

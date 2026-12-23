@@ -121,6 +121,7 @@ fn tab(path: &str) -> SessionTab {
         expanded: Vec::new(),
         quadrant: 0,
         quad_active: false,
+        preview: Vec::new(),
         other: serde_json::Map::new(),
     }
 }
