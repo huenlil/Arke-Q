@@ -373,14 +373,14 @@ fn the_name_shows_wherever_the_drive_does(cx: &mut TestAppContext) {
         view.read_with(cx, |v, _| v.tab_title().to_string()),
         "Backup (Z:)"
     );
-    assert_eq!(cx.window_title().as_deref(), Some("Backup (Z:) - Arke"));
+    assert_eq!(cx.window_title().as_deref(), Some("Backup (Z:) - Arke-Q"));
     let crumbs = super::path_bar::crumbs(cx);
     assert_eq!(crumbs, ["Backup (Z:)"]);
 
     // Back to the default everywhere.
     rename(&ws, cx, DRIVE, "Backup (Z:)", "");
     assert_eq!(view.read_with(cx, |v, _| v.tab_title().to_string()), r"Z:\");
-    assert_eq!(cx.window_title().as_deref(), Some(r"Z:\ - Arke"));
+    assert_eq!(cx.window_title().as_deref(), Some(r"Z:\ - Arke-Q"));
     let crumbs = super::path_bar::crumbs(cx);
     assert_eq!(crumbs, ["Z:"]);
     view.update(cx, |v, cx| {
@@ -809,7 +809,7 @@ fn a_folders_menu_has_the_windows_items_in_it(cx: &mut TestAppContext) {
     *shell.clipboard_text.lock() = None;
     side_menus::pick(cx, &t!("menu.copy_path"));
     wait_shell("copy path", || shell.clipboard_text.lock().is_some());
-    assert_eq!(shell.clipboard_text.lock().as_deref(), Some(r#""C:\a""#));
+    assert_eq!(shell.clipboard_text.lock().as_deref(), Some(r"C:\a"));
     refresh(cx);
     assert_eq!(side_menus::labels(cx), None, "closed");
 

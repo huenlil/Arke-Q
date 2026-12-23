@@ -372,7 +372,7 @@ fn a_cloud_file_is_not_checked_for_the_mark(cx: &mut TestAppContext) {
     assert!(!shown(cx, UNBLOCK));
 }
 
-/// The quick row for a file: Open runs the program, Copy path puts the quoted path on the
+/// The quick row for a file: Open runs the program, Copy path puts the plain path on the
 /// clipboard.
 #[gpui::test]
 #[cfg_attr(not(windows), ignore = "written with Windows paths")]
@@ -397,10 +397,7 @@ fn quick_actions_for_a_file(cx: &mut TestAppContext) {
     assert_eq!(*shell.opened.lock(), vec![PathBuf::from(r"C:\p\a.txt")]);
     click(cx, "props-act-copy");
     wait_shell("copy", || shell.clipboard_text.lock().is_some());
-    assert_eq!(
-        shell.clipboard_text.lock().as_deref(),
-        Some("\"C:\\p\\a.txt\"")
-    );
+    assert_eq!(shell.clipboard_text.lock().as_deref(), Some("C:\\p\\a.txt"));
     click(cx, "props-act-with");
     wait_shell("choose app", || !shell.chose_app.lock().is_empty());
 }

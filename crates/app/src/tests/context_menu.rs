@@ -469,12 +469,12 @@ fn context_menu_items_selection_and_keyboard(cx: &mut TestAppContext) {
     // Multi-item rename is allowed ("name (1)", "name (2)", ...).
     assert_eq!(rename_enabled, Some(true));
 
-    // Copy as path (quoted, one per line) and "Show more options" (background thread).
+    // Copy as path (plain by default, one per line) and "Show more options" (background thread).
     run_command(&view, cx, MenuCommand::CopyPath);
     wait_shell("copy path", || shell.clipboard_text.lock().is_some());
     assert_eq!(
         shell.clipboard_text.lock().as_deref(),
-        Some("\"C:\\c\\a.txt\"\r\n\"C:\\c\\b.txt\"")
+        Some("C:\\c\\a.txt\r\nC:\\c\\b.txt")
     );
     // "Show more options": the Windows menu is read in the background on open and placed in the
     // submenu (earlier menus were each read once too).
@@ -551,10 +551,7 @@ fn context_menu_items_selection_and_keyboard(cx: &mut TestAppContext) {
     assert!(menu_labels(&view, cx).is_some());
     cx.simulate_keystrokes("down down down down down down down enter");
     wait_shell("copy path", || shell.clipboard_text.lock().is_some());
-    assert_eq!(
-        shell.clipboard_text.lock().as_deref(),
-        Some("\"C:\\c\\a.txt\"")
-    );
+    assert_eq!(shell.clipboard_text.lock().as_deref(), Some("C:\\c\\a.txt"));
     assert!(menu_labels(&view, cx).is_none());
 }
 

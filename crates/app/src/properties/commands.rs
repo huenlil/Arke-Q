@@ -170,14 +170,16 @@ impl Properties {
         }
     }
 
-    /// "Copy path": quoted, one per line, as the menu does.
-    pub(crate) fn copy_path(&self) {
-        let text = self
+    /// "Copy path": one per line, written as Settings › Context menu says, as the menu does.
+    pub(crate) fn copy_path(&self, cx: &App) {
+        let style =
+            SettingsStore::try_global(cx).map_or_default(|s| s.read(cx).settings.copy_path_style);
+        let shown: Vec<String> = self
             .targets
             .iter()
-            .map(|(p, _)| format!("\"{}\"", arke_core::path::shown_text(p)))
-            .collect::<Vec<_>>()
-            .join("\r\n");
+            .map(|(p, _)| arke_core::path::shown_text(p))
+            .collect();
+        let text = style.format_many(shown.iter().map(String::as_str));
         self.copy_text(text);
     }
 
