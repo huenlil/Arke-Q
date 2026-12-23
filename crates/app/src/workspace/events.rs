@@ -203,6 +203,10 @@ impl Workspace {
                     .update(cx, |e, cx| e.create_on_arrival(kind, dir, cx));
             }
             ExplorerEvent::ToggleSplit => {
+                // Quad has no split toggle (the button is hidden there).
+                if self.is_quad() {
+                    return;
+                }
                 if self.tabs[tab_ix].is_split() {
                     self.unsplit(tab_ix, pane_ix, window, cx);
                 } else {
@@ -299,7 +303,11 @@ impl Workspace {
                 self.import_settings_from_menu(path.clone(), window, cx);
             }
             ExplorerEvent::FocusOtherPane => {
-                self.activate_pane(tab_ix, 1 - pane_ix.min(1), window, cx);
+                if self.is_quad() {
+                    self.focus_stepped_quadrant(1, window, cx);
+                } else {
+                    self.activate_pane(tab_ix, 1 - pane_ix.min(1), window, cx);
+                }
             }
             ExplorerEvent::StepStop(forward) => {
                 self.step_stop(*forward, window, cx);
@@ -320,13 +328,22 @@ impl Workspace {
         names: &[std::sync::Arc<str>],
         cx: &mut Context<Self>,
     ) {
-        let others: Vec<Entity<Explorer>> = self.tabs[tab_ix]
-            .panes
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| *i != pane_ix)
-            .map(|(_, p)| p.view.clone())
-            .collect();
+        // Quad: the other quadrants' shown panes. Classic: the split tab's other side.
+        let others: Vec<Entity<Explorer>> = if self.is_quad() {
+            (0..4)
+                .filter(|&quadrant| quadrant != self.tabs[tab_ix].quadrant)
+                .filter_map(|quadrant| self.quadrant_active_ix(quadrant))
+                .map(|ix| self.tabs[ix].view().clone())
+                .collect()
+        } else {
+            self.tabs[tab_ix]
+                .panes
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != pane_ix)
+                .map(|(_, p)| p.view.clone())
+                .collect()
+        };
         for view in others {
             view.update(cx, |e, cx| {
                 if e.current_path() == Some(dir) {

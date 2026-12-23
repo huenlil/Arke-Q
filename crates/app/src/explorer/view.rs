@@ -508,8 +508,10 @@ impl Explorer {
             checkboxes: self.display.show_checkboxes,
             columns_view: self.columns_active(),
             search: self.search.mode,
-            // A split tab's preview pane is drawn once for the tab, not by each side.
-            wants_preview: self.display.preview_pane && (!self.pane.split || self.columns_active()),
+            // A split tab's preview pane is drawn once for the tab, not by each side. A
+            // quadrant previews inside itself when it is wide enough (the fit decides).
+            wants_preview: self.display.preview_pane
+                && (!self.pane.split || self.columns_active() || self.pane.quadrant.is_some()),
             preview_user: crate::prefs::preview_width(),
             preview_room: crate::prefs::preview_room(),
             parent_w: Self::parent_column_width(),

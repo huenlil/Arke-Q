@@ -18,12 +18,30 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.adopt_session_layout(session);
         let ids = self.restore_tabs(session, true, window, cx);
         self.restore_shown_workspace(session.workspace.as_ref(), &ids, None);
-        self.active = session.active.min(self.tabs.len() - 1);
+        // The active tab by identity: grouping by quadrant may have reordered the list.
+        let active_id = ids.get(session.active).copied().flatten();
+        self.active = self
+            .tabs
+            .iter()
+            .position(|tab| Some(tab.id) == active_id)
+            .unwrap_or_else(|| session.active.min(self.tabs.len() - 1));
         self.keep_pins_first();
+        self.ensure_quadrants(window, cx);
+        self.note_active_tab();
         self.focus_active(window, cx);
         cx.notify();
+    }
+
+    /// The layout a session was saved in (old files: inferred classic), with its divider
+    /// ratios and active quadrant. Set before its tabs open, so they group as saved.
+    fn adopt_session_layout(&mut self, session: &crate::settings::Session) {
+        self.layout = session.layout_preset();
+        self.quad_col_ratio = session.quad_col_ratio;
+        self.quad_row_ratio = session.quad_row_ratio;
+        self.quad_active_quadrant = session.quad_active_quadrant.min(3);
     }
 
     /// Restores the last session's tabs before the tabs open now, which stay in front: the
@@ -53,6 +71,7 @@ impl Workspace {
             let saved = session.tabs.remove(ix);
             if let Some(tab) = self.tabs.get_mut(self.active) {
                 tab.pinned |= saved.pinned;
+                tab.quadrant = saved.quadrant.min(3);
                 if tab.pinned && tab.name.is_none() {
                     tab.name = saved.name;
                 }
@@ -69,6 +88,7 @@ impl Workspace {
                 }
             }
         }
+        self.adopt_session_layout(&session);
         let ids = self.restore_tabs(&session, false, window, cx);
         self.restore_shown_workspace(session.workspace.as_ref(), &ids, kept_in_workspace);
         self.keep_pins_first();
@@ -77,6 +97,8 @@ impl Workspace {
             .iter()
             .position(|t| t.panes.iter().any(|p| p.view.entity_id() == kept))
             .unwrap_or(0);
+        self.ensure_quadrants(window, cx);
+        self.note_active_tab();
         self.focus_active(window, cx);
         cx.notify();
     }
@@ -126,20 +148,44 @@ impl Workspace {
                 0
             } else {
                 let at = if reuse_first { self.tabs.len() } else { next };
-                self.insert_tab(first.clone(), at, false, window, cx)
+                self.insert_tab_in_quadrant(
+                    first.clone(),
+                    saved.quadrant.min(3),
+                    at,
+                    false,
+                    window,
+                    cx,
+                )
             };
             next = tab_ix + 1;
             if let Some(second) = saved.panes.get(1) {
-                self.split(tab_ix, second.clone(), window, cx);
-                if let Some(tab) = self.tabs.get_mut(tab_ix) {
-                    tab.active_pane = saved.active_pane.min(1);
-                    tab.ratio = saved.ratio.clamp(0.2, 0.8);
+                if self.is_quad() {
+                    // A split tab in a quad session (hand-edited, or saved by a classic
+                    // window): its other side opens as a tab in the same quadrant.
+                    self.insert_tab_in_quadrant(
+                        second.clone(),
+                        saved.quadrant.min(3),
+                        tab_ix + 1,
+                        false,
+                        window,
+                        cx,
+                    );
+                } else {
+                    self.split(tab_ix, second.clone(), window, cx);
+                    if let Some(tab) = self.tabs.get_mut(tab_ix) {
+                        tab.active_pane = saved.active_pane.min(1);
+                        tab.ratio = saved.ratio.clamp(0.2, 0.8);
+                    }
                 }
             }
             if let Some(tab) = self.tabs.get_mut(tab_ix) {
                 tab.pinned = saved.pinned;
                 tab.name = saved.name.clone().filter(|_| saved.pinned);
                 tab.synced = saved.synced && tab.is_split();
+                tab.quadrant = saved.quadrant.min(3);
+                if saved.quad_active {
+                    self.quad_active_tabs[tab.quadrant] = Some(tab.id);
+                }
             }
             ids.push(self.tabs.get(tab_ix).map(|t| t.id));
             if saved.home {

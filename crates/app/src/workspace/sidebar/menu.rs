@@ -119,8 +119,8 @@ pub(super) const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         A::OpenRecycleInNewTab | A::SwitchToTab(_) => Icon::TabOpen,
         A::Unsplit(_) => Icon::Split,
         A::TogglePinTab(_) => Icon::Pin,
+        A::MoveTabToQuadrant { .. } | A::SetLayout { .. } | A::MoveToTiles(_) => Icon::ViewGrid,
         A::MoveToList(_) => Icon::ViewList,
-        A::MoveToTiles(_) => Icon::ViewGrid,
         A::HidePlace(_) | A::HideHomePart(_) => Icon::EyeOff,
         A::RenamePlace(_) | A::RenameFavorite(_) | A::RenameTab(_) => Icon::Rename,
         A::ShelfToHere { is_move: false } => Icon::Copy,
@@ -264,6 +264,8 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         | A::TabsToSide
         | A::HideHomePart(_)
         | A::HomeSettings
+        | A::MoveTabToQuadrant { .. }
+        | A::SetLayout { .. }
         | A::Layout(_) => return None,
     })
 }
@@ -328,7 +330,9 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         | A::CopyPath(_)
         | A::Properties(..)
         | A::MoreOptions(_) => 3,
-        A::TogglePinTab(_) | A::RenameTab(_) | A::DuplicateTab(_) => 4,
+        A::TogglePinTab(_) | A::RenameTab(_) | A::DuplicateTab(_) | A::MoveTabToQuadrant { .. } => {
+            4
+        }
         A::CloseTab(_)
         | A::CloseOtherTabs(_)
         | A::CloseTabsAfter(_)
@@ -352,6 +356,8 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         // Saving the tabs as a workspace, and the saved ones to open.
         A::SaveWorkspace | A::OpenWorkspace { .. } | A::MoreWorkspaces => 19,
         A::Layout(action) => 20 + action.group(),
+        // The layout presets, after the workspaces in the Tabs heading's menu.
+        A::SetLayout { .. } => 26,
     }
 }
 
@@ -359,7 +365,9 @@ const fn menu_group(action: &SidebarAction) -> u8 {
 pub(super) const fn menu_checked(action: &SidebarAction) -> bool {
     matches!(
         action,
-        SidebarAction::ToggleFollow(true) | SidebarAction::FavoritesAsList(true)
+        SidebarAction::ToggleFollow(true)
+            | SidebarAction::FavoritesAsList(true)
+            | SidebarAction::SetLayout { current: true, .. }
     )
 }
 
@@ -1546,8 +1554,26 @@ impl Workspace {
 
     /// The Tabs heading's menu in the sidebar: saving the tabs as a workspace and the saved ones
     /// to open, then where the heading goes and the sidebar's own rows.
-    pub(super) fn tabs_heading_menu(cx: &App) -> Vec<SidebarRow> {
+    pub(super) fn tabs_heading_menu(
+        current: crate::settings::LayoutPreset,
+        cx: &App,
+    ) -> Vec<SidebarRow> {
         let mut items = Self::workspace_menu_rows(cx);
+        // The layout presets: classic single/dual and the Q-Dir quad layouts.
+        for layout in [
+            crate::settings::LayoutPreset::ClassicSingle,
+            crate::settings::LayoutPreset::ClassicDual,
+            crate::settings::LayoutPreset::QuadGrid,
+            crate::settings::LayoutPreset::QuadColumns,
+        ] {
+            items.push((
+                Self::layout_name(layout).into(),
+                SidebarAction::SetLayout {
+                    layout,
+                    current: layout == current,
+                },
+            ));
+        }
         items.extend(super::sections::item_menu(crate::layout::Item::Tabs, cx));
         items
     }
@@ -1632,22 +1658,39 @@ impl Workspace {
             t!("sidebar.duplicate_tab").to_string().into(),
             SidebarAction::DuplicateTab(ix),
         ));
+        // Quad: move this tab to another quadrant (dragging it onto the quadrant does too).
+        if self.is_quad() {
+            let here = self.tabs[ix].quadrant;
+            for quadrant in 0..4 {
+                if quadrant != here {
+                    items.push((
+                        t!("quad.move_tab_to_quadrant", n = quadrant + 1)
+                            .to_string()
+                            .into(),
+                        SidebarAction::MoveTabToQuadrant { tab: ix, quadrant },
+                    ));
+                }
+            }
+        }
         items.extend(folder);
         // Its key (Ctrl+W) is on the right of the row (`menu_shortcut`).
         items.push(row(t!("sidebar.close_tab"), SidebarAction::CloseTab(ix)));
         // Pinned tabs are spared by both, so offer them only when they would close something.
-        let others = self
-            .tabs
-            .iter()
-            .enumerate()
-            .any(|(i, t)| i != ix && !t.pinned);
+        let others = self.tabs.iter().enumerate().any(|(i, t)| {
+            i != ix && !t.pinned && (!self.is_quad() || t.quadrant == self.tabs[ix].quadrant)
+        });
         if others {
             items.push((
                 t!("sidebar.close_other_tabs").to_string().into(),
                 SidebarAction::CloseOtherTabs(ix),
             ));
         }
-        if self.tabs.iter().skip(ix + 1).any(|t| !t.pinned) {
+        if self
+            .tabs
+            .iter()
+            .skip(ix + 1)
+            .any(|t| !t.pinned && (!self.is_quad() || t.quadrant == self.tabs[ix].quadrant))
+        {
             // The vertical list has them below the tab, the strip to its right.
             let label = if Self::horizontal_tabs(cx) {
                 t!("sidebar.close_tabs_right")

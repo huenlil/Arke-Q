@@ -9,11 +9,15 @@ use rust_i18n::t;
 
 use super::tooltips::note_menu_open;
 use super::{
-    CompareFolders, DuplicateTab, GoHome, OpenPalette, OpenSetupGuide, OpenTerminal,
-    OpenWorkspaces, SelectDifferences, ToggleSyncBrowsing, Workspace, drag_area, sidebar,
-    strip_drag_area, tabmove, tabstrip, update_page,
+    CompareFolders, CycleLayout, DuplicateTab, FocusNextQuadrant, FocusPrevQuadrant,
+    FocusQuadrant1, FocusQuadrant2, FocusQuadrant3, FocusQuadrant4, GoHome, LayoutClassicDual,
+    LayoutClassicSingle, LayoutQuadColumns, LayoutQuadGrid, MoveTabNextQuadrant,
+    MoveTabPrevQuadrant, OpenPalette, OpenSetupGuide, OpenTerminal, OpenWorkspaces,
+    SelectDifferences, ToggleSyncBrowsing, Workspace, drag_area, sidebar, strip_drag_area, tabmove,
+    tabstrip, update_page,
 };
 use crate::a11y::A11yExt as _;
+use crate::settings::LayoutPreset;
 use crate::theme::{self, UiFont as _};
 
 impl Render for Workspace {
@@ -116,9 +120,10 @@ impl Render for Workspace {
             // Under everything else.
             .children(super::grain::frame_layer())
             .when(
-                self.dividers.panes || self.dividers.sidebar,
+                self.dividers.panes || self.dividers.sidebar || self.dividers.quad_col,
                 gpui::Styled::cursor_col_resize,
             )
+            .when(self.dividers.quad_row, gpui::Styled::cursor_row_resize)
             .when(
                 self.sidebar.read(cx).places_divider.is_some(),
                 gpui::Styled::cursor_row_resize,
@@ -149,6 +154,45 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::reopen_closed_tab))
             .on_action(cx.listener(Self::next_tab))
             .on_action(cx.listener(Self::prev_tab))
+            .on_action(cx.listener(|this, _: &LayoutClassicSingle, window, cx| {
+                this.apply_layout(LayoutPreset::ClassicSingle, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutClassicDual, window, cx| {
+                this.apply_layout(LayoutPreset::ClassicDual, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutQuadGrid, window, cx| {
+                this.apply_layout(LayoutPreset::QuadGrid, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutQuadColumns, window, cx| {
+                this.apply_layout(LayoutPreset::QuadColumns, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &CycleLayout, window, cx| {
+                this.cycle_layout(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusQuadrant1, window, cx| {
+                this.focus_quadrant(0, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusQuadrant2, window, cx| {
+                this.focus_quadrant(1, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusQuadrant3, window, cx| {
+                this.focus_quadrant(2, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusQuadrant4, window, cx| {
+                this.focus_quadrant(3, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusNextQuadrant, window, cx| {
+                this.focus_stepped_quadrant(1, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusPrevQuadrant, window, cx| {
+                this.focus_stepped_quadrant(-1, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &MoveTabNextQuadrant, window, cx| {
+                this.move_active_tab_stepped_quadrant(1, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &MoveTabPrevQuadrant, window, cx| {
+                this.move_active_tab_stepped_quadrant(-1, window, cx);
+            }))
             .on_action(cx.listener(|this, _: &ToggleSyncBrowsing, _, cx| {
                 this.toggle_sync(this.active, cx);
             }))
@@ -735,6 +779,7 @@ impl Workspace {
                 .into_any_element()
         }));
         end.push(Self::workspaces_button(cx.entity().downgrade()).into_any_element());
+        end.push(self.layout_cycle_button(cx).into_any_element());
         end.push(sidebar::tab_layout_button(true).into_any_element());
         // After the tabs, so it reads their layout of this frame.
         end.push(self.strip_watch(edges));

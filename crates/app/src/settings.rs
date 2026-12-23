@@ -179,7 +179,45 @@ mod lenient {
         )*};
     }
 
-    fields!(page, expanded);
+    fields!(
+        page,
+        expanded,
+        pane_layout,
+        quadrant,
+        quad_active,
+        quad_active_quadrant
+    );
+}
+
+/// [`lenient_field`] for the layout fields of a saved workspace (`saved_workspaces.rs`), whose
+/// file must survive a value this version doesn't know just as the session's does.
+pub(crate) fn lenient_pane_layout<'de, D>(deserializer: D) -> Result<Option<LayoutPreset>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    lenient_field(deserializer, "pane_layout")
+}
+
+/// [`lenient_pane_layout`] for a divider ratio: half when unreadable.
+pub(crate) fn lenient_ratio<'de, D>(deserializer: D) -> Result<f32, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = serde_json::Value::deserialize(deserializer)?;
+    Ok(f32::deserialize(&raw).unwrap_or_else(|err| {
+        log::warn!(
+            "settings: a divider ratio is {raw}, which this version doesn't know; using half ({err})"
+        );
+        half()
+    }))
+}
+
+/// [`lenient_pane_layout`] for a quadrant index: 0 when unreadable.
+pub(crate) fn lenient_quadrant<'de, D>(deserializer: D) -> Result<usize, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    lenient_field(deserializer, "quadrant")
 }
 
 /// 0.10 fails to parse a settings file whose `material` it doesn't know and then uses every
@@ -440,8 +478,62 @@ pub(crate) enum StartLocation {
     HomePage,
 }
 
+/// How a window arranges its tabs: Arke's classic single/dual pane, or the Q-Dir-style quad
+/// layouts (four quadrants, each with its own tab strip). Saved in sessions and saved
+/// workspaces (presets); files written before quad layouts have no layout and are read as
+/// classic (dual when the active tab is split, single otherwise).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum LayoutPreset {
+    #[default]
+    ClassicSingle,
+    ClassicDual,
+    QuadGrid,
+    QuadColumns,
+}
+
+impl LayoutPreset {
+    /// The four-quadrant layouts.
+    pub(crate) const fn is_quad(self) -> bool {
+        matches!(self, Self::QuadGrid | Self::QuadColumns)
+    }
+
+    /// The next layout in the cycle command's order.
+    pub(crate) const fn next(self) -> Self {
+        match self {
+            Self::ClassicSingle => Self::ClassicDual,
+            Self::ClassicDual => Self::QuadGrid,
+            Self::QuadGrid => Self::QuadColumns,
+            Self::QuadColumns => Self::ClassicSingle,
+        }
+    }
+
+    /// The name the integration API gives this layout.
+    pub(crate) const fn api_name(self) -> &'static str {
+        match self {
+            Self::ClassicSingle => "classic_single",
+            Self::ClassicDual => "classic_dual",
+            Self::QuadGrid => "quad_grid",
+            Self::QuadColumns => "quad_columns",
+        }
+    }
+
+    /// The layout an old session/workspace (no layout saved) opens as.
+    pub(crate) fn inferred(tabs: &[SessionTab], active: usize) -> Self {
+        if tabs.get(active).is_some_and(|tab| tab.panes.len() > 1) {
+            Self::ClassicDual
+        } else {
+            Self::ClassicSingle
+        }
+    }
+}
+
 /// A saved tab: the folder of each of its one or two panes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent tab flags saved as they are"
+)]
 pub(crate) struct SessionTab {
     pub(crate) panes: Vec<PathBuf>,
     #[serde(default)]
@@ -476,6 +568,21 @@ pub(crate) struct SessionTab {
         deserialize_with = "lenient::expanded"
     )]
     pub(crate) expanded: Vec<Vec<String>>,
+    /// Quad layouts: which quadrant (0..=3) this tab belongs to. Kept in classic layouts too,
+    /// so returning to quad restores the grouping. Older files have none (quadrant 0).
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero",
+        deserialize_with = "lenient::quadrant"
+    )]
+    pub(crate) quadrant: usize,
+    /// Quad layouts: this tab is its quadrant's active tab.
+    #[serde(
+        default,
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "lenient::quad_active"
+    )]
+    pub(crate) quad_active: bool,
     /// Keys this version doesn't know, such as a later version's: kept and written back as they
     /// were, as [`Settings::other`] is.
     #[serde(flatten)]
@@ -494,12 +601,37 @@ const fn half() -> f32 {
     0.5
 }
 
+const fn is_zero(value: &usize) -> bool {
+    *value == 0
+}
+
 /// The tabs of one window.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Session {
     pub(crate) tabs: Vec<SessionTab>,
     pub(crate) active: usize,
+    /// The window's layout preset. `None` in files written before quad layouts: inferred from
+    /// the active tab (see [`LayoutPreset::inferred`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient::pane_layout"
+    )]
+    pub(crate) pane_layout: Option<LayoutPreset>,
+    /// Quad layouts: width fraction of the left column (grid) and height fraction of the top
+    /// row (grid). Four columns divides the width evenly.
+    #[serde(default = "half", deserialize_with = "lenient_ratio")]
+    pub(crate) quad_col_ratio: f32,
+    #[serde(default = "half", deserialize_with = "lenient_ratio")]
+    pub(crate) quad_row_ratio: f32,
+    /// Quad layouts: the quadrant with the keyboard (0..=3).
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero",
+        deserialize_with = "lenient::quad_active_quadrant"
+    )]
+    pub(crate) quad_active_quadrant: usize,
     /// The saved workspace the window showed (#269), so its name comes back with the tabs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) workspace: Option<SessionWorkspace>,
@@ -508,6 +640,29 @@ pub(crate) struct Session {
     /// keys too, since the session is flattened into it.
     #[serde(flatten)]
     pub(crate) other: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Default for Session {
+    fn default() -> Self {
+        Self {
+            tabs: Vec::new(),
+            active: 0,
+            pane_layout: None,
+            quad_col_ratio: half(),
+            quad_row_ratio: half(),
+            quad_active_quadrant: 0,
+            workspace: None,
+            other: serde_json::Map::new(),
+        }
+    }
+}
+
+impl Session {
+    /// The layout to open with: the saved one, or inferred for old files.
+    pub(crate) fn layout_preset(&self) -> LayoutPreset {
+        self.pane_layout
+            .unwrap_or_else(|| LayoutPreset::inferred(&self.tabs, self.active))
+    }
 }
 
 /// The saved workspace a window showed: its name and which of the session's tabs came from it.
@@ -590,9 +745,18 @@ impl Session {
         keep_unknown_keys(&saved.other, &mut self.other);
         let mut taken = vec![false; saved.tabs.len()];
         for tab in &mut self.tabs {
-            let Some(ix) =
-                (0..saved.tabs.len()).find(|&ix| !taken[ix] && saved.tabs[ix].panes == tab.panes)
-            else {
+            // The same folder can be open in several quadrants: prefer the same quadrant.
+            let ix = (0..saved.tabs.len())
+                .find(|&ix| {
+                    !taken[ix]
+                        && saved.tabs[ix].panes == tab.panes
+                        && saved.tabs[ix].quadrant == tab.quadrant
+                })
+                .or_else(|| {
+                    (0..saved.tabs.len())
+                        .find(|&ix| !taken[ix] && saved.tabs[ix].panes == tab.panes)
+                });
+            let Some(ix) = ix else {
                 continue;
             };
             taken[ix] = true;
@@ -4809,6 +4973,66 @@ mod tests {
         // A key the rebuilt tab has is its own.
         assert_eq!(rebuilt.tabs[2].other["color"], "blue");
         assert_eq!(rebuilt.workspace.unwrap().other["icon"], "star");
+    }
+
+    /// A session from before quad layouts (no `pane_layout`, no quadrants) opens classic:
+    /// dual when the active tab is split, single otherwise.
+    #[test]
+    fn an_old_session_opens_classic() {
+        let single: Session = from(serde_json::json!({
+            "tabs": [{"panes": ["C:\\a"]}, {"panes": ["C:\\b"]}],
+            "active": 1,
+        }));
+        assert_eq!(single.layout_preset(), LayoutPreset::ClassicSingle);
+        assert!(
+            single
+                .tabs
+                .iter()
+                .all(|t| t.quadrant == 0 && !t.quad_active)
+        );
+        let dual: Session = from(serde_json::json!({
+            "tabs": [{"panes": ["C:\\a", "C:\\b"]}],
+            "active": 0,
+        }));
+        assert_eq!(dual.layout_preset(), LayoutPreset::ClassicDual);
+    }
+
+    /// A quad session round-trips: layout, ratios, active quadrant and each tab's
+    /// quadrant and per-quadrant active flag.
+    #[test]
+    fn a_quad_session_round_trips() {
+        let session: Session = from(serde_json::json!({
+            "tabs": [
+                {"panes": ["C:\\a"], "quadrant": 0, "quad_active": true},
+                {"panes": ["C:\\b"], "quadrant": 1, "pinned": true, "name": "Docs"},
+                {"panes": ["C:\\c"], "quadrant": 1, "quad_active": true},
+                {"panes": ["C:\\d"], "quadrant": 3, "quad_active": true},
+            ],
+            "active": 2,
+            "pane_layout": "quad_grid",
+            "quad_col_ratio": 0.4,
+            "quad_row_ratio": 0.6,
+            "quad_active_quadrant": 1,
+        }));
+        assert_eq!(session.layout_preset(), LayoutPreset::QuadGrid);
+        let text = serde_json::to_string(&session).unwrap();
+        let back: Session = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, session);
+    }
+
+    /// A layout or quadrant this version doesn't know (a later version's, or a hand edit)
+    /// falls back instead of losing the session's tabs.
+    #[test]
+    fn an_unknown_layout_or_quadrant_falls_back() {
+        let session: Session = from(serde_json::json!({
+            "tabs": [{"panes": ["C:\\a"], "quadrant": "left"}],
+            "active": 0,
+            "pane_layout": "hexagon",
+            "quad_col_ratio": "wide",
+        }));
+        assert_eq!(session.layout_preset(), LayoutPreset::ClassicSingle);
+        assert_eq!(session.tabs[0].quadrant, 0);
+        assert_eq!(session.quad_col_ratio, 0.5);
     }
 
     /// Two tabs on the same folder each take one saved tab's keys, and a workspace that was

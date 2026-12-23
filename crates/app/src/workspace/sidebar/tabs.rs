@@ -679,7 +679,21 @@ impl Sidebar {
                     .child(title)
                     .into_any_element(),
             };
-            row.gap(theme::s_8()).child(icon).child(title)
+            // Quad: the Q1–Q4 badge says which quadrant's strip this tab is on.
+            let badge = tab.quadrant.map(|quadrant| {
+                div()
+                    .flex_none()
+                    .px(theme::s_4())
+                    .rounded(theme::r_4())
+                    .text_size(theme::fs_11())
+                    .font_weight(theme::FW_STRONG)
+                    .text_color(theme::text_subtle())
+                    .child(rust_i18n::t!("quad.quadrant", n = quadrant + 1).to_string())
+            });
+            row.gap(theme::s_8())
+                .children(badge)
+                .child(icon)
+                .child(title)
         };
         let row = if tab.pinned {
             // Pinned: a pin instead of the close button, always shown; clicking it unpins.
@@ -711,7 +725,12 @@ impl Sidebar {
                     .child(close_button),
             )
         };
-        let last_pinned = tab.pinned && tabs.rows.get(ix + 1).is_none_or(|t| !t.pinned);
+        // The pinned group's hairline: in quad, each quadrant's pinned group has its own.
+        let last_pinned = tab.pinned
+            && tabs
+                .rows
+                .get(ix + 1)
+                .is_some_and(|t| !t.pinned && t.quadrant == tab.quadrant);
         let shell = self.tab_drag_shell(ix, row);
         if last_pinned && !horizontal && ix + 1 < tabs.rows.len() {
             // A hairline under the pinned group sets it apart from the other tabs.

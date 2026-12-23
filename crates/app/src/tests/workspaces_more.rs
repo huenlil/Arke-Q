@@ -224,6 +224,8 @@ fn expanded_folders_that_cannot_come_back_are_dropped(cx: &mut TestAppContext) {
         synced: false,
         home: false,
         page: None,
+        quadrant: 0,
+        quad_active: false,
         expanded: vec![vec![
             "gone".to_owned(),
             sep(&["gone", "deeper"]),

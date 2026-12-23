@@ -251,9 +251,12 @@ impl SessionState {
             .filter(|t| t.pinned)
         {
             if !tabs.iter().any(|t| t.panes == tab.panes) {
+                // Pinned tabs come back in a classic window: no quadrant, no layout.
                 tabs.push(SessionTab {
                     home: false,
                     page: None,
+                    quadrant: 0,
+                    quad_active: false,
                     ..tab.clone()
                 });
             }
@@ -261,8 +264,7 @@ impl SessionState {
         Session {
             tabs,
             active: 0,
-            workspace: None,
-            other: serde_json::Map::new(),
+            ..Session::default()
         }
     }
 
@@ -572,6 +574,8 @@ mod tests {
             home: false,
             page: None,
             expanded: Vec::new(),
+            quadrant: 0,
+            quad_active: false,
             other: serde_json::Map::new(),
         }
     }

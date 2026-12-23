@@ -897,6 +897,10 @@ pub(crate) struct PaneInfo {
     /// Dual pane: the sync and compare toggles go in this pane's context bar. They act on the
     /// pair, so a split tab draws them once (the rightmost pane), not once per side.
     pub(crate) pair_toggles: bool,
+    /// Quad layouts: the quadrant (0..=3) this pane is drawn in. `split` is set there too
+    /// (compact bar, active outline), but there is no pair: no sync/compare toggles, and
+    /// `peer` is the next quadrant's active folder.
+    pub(crate) quadrant: Option<usize>,
 }
 
 impl Default for PaneInfo {
@@ -913,6 +917,7 @@ impl Default for PaneInfo {
             syncable: false,
             comparing: false,
             pair_toggles: false,
+            quadrant: None,
         }
     }
 }

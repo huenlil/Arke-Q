@@ -651,6 +651,8 @@ fn the_workspace_name_comes_back_with_the_session(cx: &mut TestAppContext) {
         home: false,
         page: None,
         expanded: Vec::new(),
+        quadrant: 0,
+        quad_active: false,
         other: serde_json::Map::new(),
     };
     cx.update(|cx| {
@@ -671,7 +673,7 @@ fn the_workspace_name_comes_back_with_the_session(cx: &mut TestAppContext) {
             tabs: vec![0, 2],
             other: serde_json::Map::new(),
         }),
-        other: serde_json::Map::new(),
+        ..Session::default()
     };
     let services = Services {
         fs,
@@ -4041,6 +4043,8 @@ fn saved_workspaces_match_pinned_tabs_in_any_spelling(cx: &mut TestAppContext) {
         home: false,
         page: None,
         expanded: Vec::new(),
+        quadrant: 0,
+        quad_active: false,
         other: serde_json::Map::new(),
     };
     let tabs = vec![tab(r"c:\work\", true), tab(r"C:\x", false)];
@@ -4352,13 +4356,15 @@ fn restored_pinned_tabs_are_locked(cx: &mut TestAppContext) {
         home: false,
         page: None,
         expanded: Vec::new(),
+        quadrant: 0,
+        quad_active: false,
         other: serde_json::Map::new(),
     };
     let session = Session {
         workspace: None,
         tabs: vec![tab(r"C:\p", true), tab(r"C:\q", false)],
         active: 0,
-        other: serde_json::Map::new(),
+        ..Session::default()
     };
     let services = Services {
         fs,
@@ -4641,13 +4647,15 @@ fn session_restore_brings_back_several_home_tabs(cx: &mut TestAppContext) {
         home,
         page: None,
         expanded: Vec::new(),
+        quadrant: 0,
+        quad_active: false,
         other: serde_json::Map::new(),
     };
     let session = Session {
         workspace: None,
         tabs: vec![tab(r"C:\p", true), tab(r"C:\q", true), tab(r"C:\r", false)],
         active: 0,
-        other: serde_json::Map::new(),
+        ..Session::default()
     };
     let services = Services {
         fs,
@@ -4700,6 +4708,8 @@ fn session_restore_brings_back_settings_and_recycle_bin_tabs(cx: &mut TestAppCon
         home: false,
         page,
         expanded: Vec::new(),
+        quadrant: 0,
+        quad_active: false,
         other: serde_json::Map::new(),
     };
     let session = Session {
@@ -4711,7 +4721,7 @@ fn session_restore_brings_back_settings_and_recycle_bin_tabs(cx: &mut TestAppCon
             tab(r"C:\r", None),
         ],
         active: 1,
-        other: serde_json::Map::new(),
+        ..Session::default()
     };
     let services = Services {
         fs,

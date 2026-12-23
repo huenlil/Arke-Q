@@ -222,10 +222,18 @@ the keyboard on its first button: Retry, or Sign in.
 | Ctrl+Shift+T | Reopen the closed tab |
 | Ctrl+Tab or Ctrl+Page Down | Next tab |
 | Ctrl+Shift+Tab or Ctrl+Page Up | Previous tab |
-| Ctrl+1 … Ctrl+8 | Tab 1 to 8 |
-| Ctrl+9 | Last tab |
+| Ctrl+1 … Ctrl+8 | Tab 1 to 8 (in a quad layout, the active quadrant's tabs) |
+| Ctrl+9 | Last tab (in quad, the active quadrant's last tab) |
+| Ctrl+Alt+Q | Cycle layout: single pane, dual pane, quad 2×2, quad four columns |
+| Ctrl+Alt+1 … Ctrl+Alt+4 | Quad: focus quadrant 1 to 4 |
+| Ctrl+Alt+Right / Ctrl+Alt+Left | Quad: focus the next / previous quadrant |
+| Ctrl+Alt+Shift+Right / Ctrl+Alt+Shift+Left | Quad: move the active tab to the next / previous quadrant |
 
 "New tab", "Workspaces" and "Welcome page" have no key by default; use the command palette.
+The layout presets (single, dual, quad 2×2, quad four columns) are in the command palette
+and in the Tabs heading's menu, and can be given keys in Settings › Keyboard shortcuts.
+In a quad layout each quadrant has its own tab strip; Ctrl+Tab, Ctrl+W, reopen and duplicate
+act on the active quadrant.
 
 ## Path bar
 

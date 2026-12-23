@@ -20,6 +20,11 @@ GPU-rendered, written in Rust, one small exe.</p>
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a> · <a href="README.fr.md">Français</a> · <a href="README.ko.md">한국어</a></p>
 
+> [!NOTE]
+> This is the **Q-Dir edition** fork: quad 2×2 / four-column layouts with a tab strip per
+> quadrant, plus layout and folder presets. See [README-QDIR.md](README-QDIR.md). Upstream
+> Arke is at <https://github.com/Koimsurai/Arke>.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.webp">
   <img src=".github/assets/hero.webp" alt="Arke showing a folder with the preview pane and its context menu">
