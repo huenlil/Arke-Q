@@ -33,7 +33,7 @@ const SESSION_IFACE: &str = "org.freedesktop.Secret.Session";
 const DEFAULT_COLLECTION: &str = "/org/freedesktop/secrets/aliases/default";
 
 /// The schema Arke's items are marked with, as libsecret names schemas.
-pub const SCHEMA: &str = "io.github.koimsurai.Arke.Password";
+pub const SCHEMA: &str = "io.github.huenlil.Arke-Q.Password";
 
 /// How long the keyring's unlock dialog waits for the user.
 const PROMPT_WAIT: Duration = Duration::from_mins(2);
@@ -90,7 +90,7 @@ fn attributes<'a>(host: &'a str, user: &'a str) -> HashMap<&'static str, &'a str
 
 /// The item's label, as the keyring's manager lists it.
 fn label(host: &str) -> String {
-    format!("Arke: {host}")
+    format!("Arke-Q: {host}")
 }
 
 /// A `plain` session with the keyring, closed when dropped.

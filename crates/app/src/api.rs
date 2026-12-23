@@ -3,7 +3,7 @@
 //! documented in `docs/integration.md`; Arke has no code for any single tool.
 //!
 //! Two channels carry the same JSON:
-//! - A message sent to one of Arke's windows (Windows: `WM_COPYDATA` to an `ArkeWindow`, see
+//! - A message sent to one of Arke's windows (Windows: `WM_COPYDATA` to an `ArkeQWindow`, see
 //!   `platform::sys::serve_window_requests`). It is answered inside the window procedure, where
 //!   GPUI may be in the middle of anything.
 //! - `arke.exe --api <json>`, through the single instance pipe (`instance.rs`), answered on the
@@ -571,7 +571,7 @@ fn respond(
             if matches!(target, Target::Window(_)) {
                 return Err(ApiError::new(
                     ErrorCode::Unavailable,
-                    "search is not answered over WM_COPYDATA, use arke.exe --api or its pipe",
+                    "search is not answered over WM_COPYDATA, use Arke-Q.exe --api or its pipe",
                 ));
             }
             Ok((search_json(&env.search(&query, limit)?), None))

@@ -1,8 +1,11 @@
-# Arke Q-Dir edition
+# Arke-Q 1.0.0
 
-An unofficial fork of [Arke](https://github.com/Koimsurai/Arke) (based on v0.14.2) that adds
-Q-Dir-style quad layouts and layout/folder presets. This fork lives at
-<https://github.com/huenlil/arke-qdir>; it is not affiliated with the upstream project.
+An unofficial fork of [Arke](https://github.com/Koimsurai/Arke) (based on upstream
+Arke v0.14.2) that adds Q-Dir-style quad layouts and layout/folder presets. This fork
+lives at <https://github.com/huenlil/Arke-Q>; it is not affiliated with the upstream
+project. Arke-Q is a separate app from Arke: its own name, red icon, settings/session
+data and single-instance identity, so the two can be installed and run side by side
+(see "Coexisting with upstream Arke" below).
 
 Arke is Copyright (C) 2026 Koimsurai and is licensed under the GNU Affero General Public
 License, version 3 only (see [LICENSE](LICENSE) and [NOTICE](NOTICE), both kept unchanged).
@@ -63,6 +66,64 @@ tab and its quadrant assignment, so returning to quad restores the grouping.
 - **Session restore** saves and restores the same fields per window, so a quad window
   comes back as it was.
 
+The entry point is the always-visible **Presets** button (icon and label) in the sidebar's
+Tabs heading, the title bar and at the end of the tab strip. It opens the Workspaces /
+Presets panel: saved presets (click to apply), save the current tabs under a name,
+update / rename / delete, and the Q-Dir `.qdr` import/export below. The same actions are
+in the command palette ("Open workspaces", "Import Q-Dir preset (.qdr)…",
+"Export current tabs as Q-Dir preset (.qdr)").
+
+## Q-Dir preset files (.qdr)
+
+**Import** (Presets panel → "Import Q-Dir preset (.qdr)…", or the command palette): pick
+a `.qdr` file; it becomes a new saved preset named after the file (a free name if taken)
+and opens immediately. Both shapes Q-Dir writes are read:
+
+- Real Q-Dir exports (UTF-16LE): `Folder1`…`Folder4` is each view's active tab and
+  `FolderN_M` its other tabs at their original indices (the active index is the gap, or
+  past the end); values are percent-encoded shell item id lists (PIDLs), from which the
+  folder path is reconstructed — drive, then each folder's long name; This PC and
+  known-folder GUIDs (Desktop, Downloads, Documents, Pictures, Music, Videos, profile)
+  map to those folders. A tab whose location has no folder path here is skipped and the
+  notice says how many were skipped.
+- Hand-written files in SoftwareOK's FAQ shape: `Dir1`…`Dir4` and `DirN_1`…`DirN_15`
+  plain paths or `shell:` names (`shell:desktop`, `shell:MyComputerFolder`,
+  `shell:UsersFilesFolder`, `shell:windows`, `shell:::{CLSID}`, …), `%ENV%` expansion,
+  comments and unknown keys ignored. UTF-8, UTF-16LE/BE and lossy ANSI are accepted.
+
+`Focus` is the active view, `SP0`/`SP1`/`SP2` the splitter ratios (about /10000, clamped
+to 15–85%). `ViewMode=0` is Q-Dir's four views and imports as quad 2×2; other ViewMode
+values are not published, so the layout is inferred from how many views have folders
+(one: classic single, two: classic dual with the first tabs paired as a split, more:
+quad 2×2). Q-Dir-only settings (tree, colors, preview, column layout) are not imported.
+
+**Export** (Presets panel → "Export current as .qdr", the export button on a saved
+preset's row, or the command palette): writes `<preset name>.qdr` to Downloads (a free
+name there; Arke has no save dialog, as with settings export) and the notice says where
+it landed. The file is UTF-16LE with CRLF like Q-Dir's own, in the FAQ's `DirN` shape:
+`DirN` is the view's **active** tab and `DirN_1`… the rest in tab order (at most 16 per
+view), known folders written back as `shell:` names, plus `ViewMode`, `Focus`, the `SP`
+ratios and an `ArkeLayout=` key Q-Dir ignores, which lets Arke re-import its own export
+with the exact layout (including four columns, which Q-Dir's ViewMode cannot express
+here). Compatibility level: Arke re-imports its exports exactly; Q-Dir reading them
+follows SoftwareOK's documented hand-written format but has not been verified against
+Q-Dir itself, and no binary `Folder` PIDLs are synthesized.
+
+## Copy path without quotes
+
+"Copy path" (menu, sidebar, Ctrl+Shift+C) writes the path plain, without surrounding
+quotes — `C:\terry\Misc_Outside`, spaces included; several selected items are one path
+per line (Arke-Q issue #2). Settings › Context menu can still switch it to quoted
+(Explorer-style) or forward slashes; an existing explicit choice is kept.
+
+## Feature requests and bugs
+
+Colleagues: please open an issue on this fork —
+<https://github.com/huenlil/Arke-Q/issues/new/choose> — feature request or bug report
+(the forms ask for the situation, current/expected behavior, Arke-Q version/commit and
+Windows version; bugs also reproduction steps). Issues are welcome here; pull-request
+policy is unchanged from upstream (see CONTRIBUTING.md).
+
 ## Keyboard
 
 | Key | Action |
@@ -94,6 +155,62 @@ preset round-tripped through upstream loses its layout.
 The integration API state also gained `layout` and `active_quadrant` per window and
 `quadrant` / `active_in_quadrant` per tab (see [docs/integration.md](docs/integration.md)).
 
+## Coexisting with upstream Arke
+
+Arke-Q is a separate application from upstream Arke, with a red version of the mark, so
+both can be installed and run at the same time:
+
+- **Program**: `Arke-Q.exe` (Linux: `Arke-Q`, video host `arke-q-video-host`, index
+  service `arke-q-indexd` / Windows service `ArkeQIndex`, systemd unit
+  `arke-q-indexd.service`). Window titles, the tray icon, About and `--version` say
+  Arke-Q; the window class is `ArkeQWindow`.
+- **Taskbar / desktop identity**: AppUserModelID `Huenlil.Arke-Q` (portable copies get a
+  per-path suffix as upstream does); on Linux the app id is
+  `io.github.huenlil.Arke-Q` (desktop entry, autostart entry, icons, polkit action,
+  keyring schema). Shortcuts are `Arke-Q.lnk`.
+- **Single instance**: the resident pipe is `\\.\pipe\arke-q…` (Linux: an `arke-q…`
+  socket in the runtime folder), so a second Arke-Q launch hands its folder to the
+  resident Arke-Q, never to Arke, and vice versa. There is no named mutex.
+- **Data folders**: `%APPDATA%\Arke-Q` and `%LOCALAPPDATA%\Arke-Q` on Windows
+  (`~/.config/arke-q`, `~/.local/state/arke-q`, `~/.cache/arke-q` on Linux), log
+  `arke-q.log`; portable mode uses `data-arke-q` next to the exe. Saved passwords are
+  `Arke-Q:…` in Credential Manager (upstream's `Arke:…` are never read or deleted).
+- **Registry / installer**: the folder-open COM class is Arke-Q's own CLSID
+  `{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}` and the installer
+  (`installer/arke-q.iss`) has its own AppId, install folder (`Arke-Q`), shortcuts and
+  uninstall entry. Linux packages are named `arke-q` and install `/usr/bin/Arke-Q`;
+  `install.sh --package` is refused until Arke-Q has a package repository, because
+  upstream's repository would install upstream Arke.
+- **Updates** check this fork's releases (`Arke-Q-<version>…` assets), never
+  upstream's, so an update cannot replace Arke-Q with Arke.
+
+**Migration from a pre-split Arke-Q.** Earlier Arke-Q builds shared upstream Arke's data
+folder, so your session and presets may live in `%APPDATA%\Arke` (portable: `data`
+next to the exe). On the first start of a split build, the roaming files there —
+`settings.json` (with the session), `workspaces.json` (the presets), shelf, folder
+views, search history and trusted host keys — are *copied* into the Arke-Q folder:
+only files Arke-Q does not already have, each written through a temporary name, and
+the old folder is only read, never changed, so upstream Arke keeps its data exactly as
+it was. A `.arke-q-migrated` marker in the new folder makes it happen once, so a
+preset you delete in Arke-Q is not resurrected from the old folder. The folder-handler
+backup is not copied (Arke-Q takes its own before writing registry values), and
+local/cache files (log, index, thumbnails, downloaded updates) are rebuilt rather
+than copied — copying downloaded updates could install upstream Arke over Arke-Q.
+Saved passwords are not migrated either; Arke-Q asks again and stores them under its
+own name. Copying was chosen over reading the old folder as a fallback: a fallback
+would keep the two programs silently sharing one settings file, which is exactly the
+collision this split removes.
+
+**Still shared, by design.** A few things are singletons of the operating system, so
+the two programs cannot both own them: the "Open folders in …" folder verbs and Win+E
+(Windows), the default file manager registration (`org.freedesktop.FileManager1`,
+`mimeapps.list` on Linux), and a global hotkey both are configured to use. Turning
+one of those on in Arke-Q points it at Arke-Q (and turning it on in Arke points it
+back); everything else above stays separate either way. Interface texts still say
+"Arke" in many sentences — that is upstream's copy, not an identity the system keys
+on — while the name the system shows (title, tray, taskbar, installer, About) is
+Arke-Q.
+
 ## Building
 
 Upstream's development flow applies (see [CONTRIBUTING.md](CONTRIBUTING.md)):
@@ -115,24 +232,20 @@ On Linux, portable checks use `ARKE_UNPORTED=1`. A Windows build targets
 
 Verified on Linux (Rust 1.100.0, `ARKE_UNPORTED=1`, 2026-12-23):
 
-- `cargo check -p arke-app` — passes.
 - `cargo clippy -p arke-app --all-targets -- -D warnings` — passes.
-- `cargo fmt --all -- --check` — passes.
-- `cargo xtask i18n check` — passes; access-key tests pass (38 passed, 1 ignored).
-- Quad tests pass: 10 passed (layout cycling, quadrant spans/ratios, entering/leaving
-  quad, quadrant-scoped tab commands, quad folder preset, session/preset round-trips,
-  unknown layout/quadrant fallback).
-- Related suites (tabs, startup, tab menu, windows, workspaces, saved workspaces,
-  settings): 184 passed, 58 ignored in one `cargo test` process. Two cold-start timing
-  tests fail in that shared process because they claim process-global state; each passes
-  when run isolated, which is how upstream's `cargo nextest` runs them. The full
-  workspace suite was not run.
-- Windows target check/build could not run in the Linux environment used for this fork:
-  `cargo check --target x86_64-pc-windows-msvc` stops in a C dependency for lack of the
-  MSVC toolchain/SDK (`lib.exe`, CRT headers). No Windows exe is shipped with this
-  commit; build on Windows (or in CI) with the commands above.
-- Windows GUI behavior has not been manually verified yet.
-
+- `cargo fmt --all` — applied; `cargo xtask i18n check` — passes.
+- `.qdr` tests pass (5 passed, 1 ignored): the SoftwareOK FAQ example, tab collection /
+  Focus / SP clamping / env expansion, UTF-16 and bad files, a synthetic binary-PIDL
+  `Folder` file, and export→import round-trip. A real Q-Dir 11.73 export was also
+  imported locally (30 tabs across the four views, 1 network tab skipped with a notice);
+  that file is not in the repository.
+- Quad tests pass (11 passed); the copy-path style test passes (plain by default).
+- Release: `GITHUB_REF_NAME=v1.0.0 bash .github/release-tag.sh` passes,
+  `cargo xtask release-version stable` prints `1.0.0`, `cargo test -p xtask` passes
+  (55 passed), and publishing without a minisign secret skips signing instead of
+  failing (see Release).
+- Windows GUI behavior and Q-Dir itself reading Arke-Q's `.qdr` export have not been
+  manually verified yet; the first tagged release build runs in CI.
 
 ## Known limitations
 
@@ -147,3 +260,130 @@ Verified on Linux (Rust 1.100.0, `ARKE_UNPORTED=1`, 2026-12-23):
   quadrant.
 - Downgrade behavior as described above: upstream can read the tabs but drops quad fields
   when it saves.
+
+## Release
+
+Arke-Q **1.0.0** (tag `v1.0.0`) is the first release of this fork, based on upstream
+Arke v0.14.2. The version lives in `Cargo.toml` (`[workspace.package] version`, taken by
+`arke-app` and `arke-indexd`); `cargo xtask release-version stable` prints it, and a stable
+tag must match it exactly (`.github/release-tag.sh` checks, and stable also requires no
+pending changesets in `.changeset/`). Releases are published to this fork
+(`huenlil/Arke-Q`, from `release.toml`), not to upstream.
+
+### Build locally
+
+On Windows (both architectures; Inno Setup 6.7.4+ installed for the installers, or set
+`ISCC` to its `ISCC.exe`):
+
+```powershell
+cargo xtask build stable              # x64 + ARM64 into dist\
+cargo xtask build stable --arch x64   # just one architecture
+$env:ARKE_REQUIRE_SETUP = "1"; cargo xtask build stable   # fail if Inno Setup is missing
+```
+
+On Linux, `cargo xtask build stable --arch x86_64` (or `aarch64`) makes the tarball and,
+with nFPM on the PATH, the .deb/.rpm/Arch packages. `build` only packages into `dist/`;
+it uploads nothing.
+
+### Publish by tag (the normal way)
+
+Commit and push everything the release should contain, then tag that commit:
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`: tests, a Windows build per
+architecture, then a publish job that creates the GitHub release (as a draft until every
+file is up). Linux builds run for RC tags (`v1.0.0-rc.1`), and for stable only once the
+repository variable `LINUX_STABLE` is `true`, so 1.0.0 ships for Windows alone unless
+that variable is set first.
+
+Release artifacts (each downloadable file also has a `.sha256`, and a `.minisig` when
+signed — see Signing below):
+
+- `Arke-Q-1.0.0.exe` (x64) and `Arke-Q-1.0.0-arm64.exe` — portable
+- `Arke-Q-1.0.0-setup.exe` and `Arke-Q-1.0.0-arm64-setup.exe` — installers (Start-menu /
+  desktop shortcut and uninstall entry are named Arke-Q; the installed program file is
+  still `arke.exe`)
+- `Arke-Q-1.0.0[-arm64].pdb` — symbols for crash logs
+- `Arke-Q-1.0.0-notes.md`, `Arke-Q-1.0.0-changelog.zh-TW.md`,
+  `Arke-Q-1.0.0-changelog.zh-CN.md`, `THIRD_PARTY_LICENSES.md`, `install.sh`
+- Stable only, the same four exes/installers without the version (`Arke-Q.exe`,
+  `Arke-Q-arm64.exe`, `Arke-Q-setup.exe`, `Arke-Q-arm64-setup.exe`) for
+  `releases/latest/download/…` links
+- With Linux: `Arke-Q-1.0.0-linux-<arch>.tar.gz` / `.deb` / `.rpm` / `.pkg.tar.zst`
+
+### Verify a download (SHA-256)
+
+Download the file and its `.sha256` into the same folder, then:
+
+```powershell
+# Windows PowerShell: compare with the hash in Arke-Q-1.0.0.exe.sha256
+Get-FileHash .\Arke-Q-1.0.0.exe -Algorithm SHA256
+```
+
+```bash
+sha256sum -c Arke-Q-1.0.0.exe.sha256   # Linux / Git Bash; prints OK
+```
+
+A matching hash proves the download arrived whole; on its own it does not prove who
+published it (whoever can replace the file can replace the hash too) — that is what the
+minisign signature is for.
+
+### Publish by hand instead
+
+If the workflow is unavailable, build locally (above) and upload `dist/` yourself, e.g.
+with the GitHub CLI from the repository root:
+
+```bash
+gh release create v1.0.0 dist/Arke-Q-1.0.0.exe dist/Arke-Q-1.0.0.exe.sha256 \
+  dist/Arke-Q-1.0.0-setup.exe dist/Arke-Q-1.0.0-setup.exe.sha256 # …and the rest of dist/
+```
+
+(or create the release on the GitHub web page for tag `v1.0.0` and attach the files).
+The fixed-name copies (`Arke-Q.exe` etc.) are made by `cargo xtask publish`, not by
+`build`, so a hand upload that wants them must copy the files under those names (with
+their own `.sha256`) first. `GITHUB_TOKEN=<token> cargo xtask publish stable` does the
+whole thing locally — build, checksums, signing if a key is set, upload — against the
+repo in `release.toml`.
+
+### Signing (minisign)
+
+Arke-Q has no signing key of its own yet, and that must not block a release: **without
+the `MINISIGN_SECRET_KEY` repository secret, publishing skips signing** — no `.minisig`
+files are uploaded, the workflow log warns, and the release notes state the release is
+unsigned. The `.sha256` files are still published. Consequences: downloads should be
+verified by SHA-256 as above, and the in-app updater, which only installs signed
+updates, will not install an unsigned release — users update by downloading the new
+version themselves. (Minisign is also not Windows Authenticode signing; the exe and
+installer are not Authenticode-signed either way.)
+
+To sign future releases with your own key, set this up **before** tagging:
+
+1. Generate an unencrypted key pair (CI cannot type a password; keep the secret key
+   file somewhere safe and backed up, and never commit it):
+
+   ```bash
+   minisign -G -W -s arke-q-minisign.key -p arke-q-minisign.pub
+   ```
+
+2. Put the public key (the `RW…` line of `arke-q-minisign.pub`) into `KEYS` in
+   `crates/app/src/update_sig.rs`, replacing upstream's key, and commit that. This is
+   required: publishing checks that the secret matches a public key built into the app
+   and stops if it does not, so a release signed by a key no shipped copy knows would
+   be uninstallable by the updater. Note the transition: copies already installed
+   without your public key cannot verify your signed releases, so the first release
+   containing the new public key still has to be installed by hand.
+3. In the GitHub repository, go to Settings → Secrets and variables → Actions →
+   New repository secret, name it `MINISIGN_SECRET_KEY`, and paste the contents of
+   `arke-q-minisign.key` (the whole file, or just its key line).
+4. Check it before tagging (with the same value in your environment):
+
+   ```bash
+   MINISIGN_SECRET_KEY="$(cat arke-q-minisign.key)" cargo xtask sign-check
+   ```
+
+   It prints whether the key matches the one built into the app; with no key set it
+   reports that releases will be unsigned. Once the secret is set, tagged releases are
+   signed automatically and the unsigned notice disappears.

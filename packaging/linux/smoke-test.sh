@@ -18,18 +18,18 @@ dist=$(cd "$1" && pwd)
 version=${2:-}
 arch=${3:-$(uname -m)}
 here=$(cd "$(dirname "$0")" && pwd)
-app_id=io.github.koimsurai.Arke
+app_id=io.github.huenlil.Arke-Q
 if [ -z "$version" ]; then
-    for tarball in "$dist"/arke-*-linux-"$arch".tar.gz; do
+    for tarball in "$dist"/Arke-Q-*-linux-"$arch".tar.gz; do
         [ -z "$version" ] || {
             echo "smoke-test: more than one tarball for $arch in $dist; name the version" >&2
             exit 2
         }
-        version=${tarball##*/arke-}
+        version=${tarball##*/Arke-Q-}
         version=${version%-linux-"$arch".tar.gz}
     done
 fi
-name="arke-$version-linux-$arch"
+name="Arke-Q-$version-linux-$arch"
 [ -f "$dist/$name.tar.gz" ] || {
     echo "smoke-test: no $name.tar.gz in $dist" >&2
     exit 2
@@ -94,11 +94,11 @@ case "$family" in
         ;;
 esac
 check_version arke
-check_video_host /usr/bin/arke-video-host
+check_video_host /usr/bin/Arke-Q-q-video-host
 # Through /usr/sbin where that is a link to /usr/bin (Arch, Fedora).
-[ "$(readlink -f "$(command -v arke)")" = "$(readlink -f /usr/bin/arke)" ] ||
-    fail "arke is $(command -v arke), not /usr/bin/arke"
-[ "$(cat /usr/share/arke/packaged-by)" = "$marker" ] || fail "packaged-by isn't $marker"
+[ "$(readlink -f "$(command -v Arke-Q)")" = "$(readlink -f /usr/bin/Arke-Q)" ] ||
+    fail "arke is $(command -v Arke-Q), not /usr/bin/Arke-Q"
+[ "$(cat /usr/share/arke-q/packaged-by)" = "$marker" ] || fail "packaged-by isn't $marker"
 for file in "/usr/share/applications/$app_id.desktop" \
     "/usr/share/icons/hicolor/256x256/apps/$app_id.png" \
     "/usr/share/icons/hicolor/scalable/apps/$app_id.svg" \
@@ -106,7 +106,7 @@ for file in "/usr/share/applications/$app_id.desktop" \
     "/usr/share/metainfo/$app_id.metainfo.xml"; do
     [ -f "$file" ] || fail "the package has no $file"
 done
-grep -q '^Exec=arke %U$' "/usr/share/applications/$app_id.desktop" ||
+grep -q '^Exec=Arke-Q %U$' "/usr/share/applications/$app_id.desktop" ||
     fail "the package's menu entry doesn't start arke"
 
 step "install the tarball for a user"
@@ -132,17 +132,17 @@ as_user $user_env sh "$here/install.sh"
 # shellcheck disable=SC2086
 as_user $user_env sh "$here/install.sh"
 # shellcheck disable=SC2086
-check_version as_user $user_env "$home/.local/bin/arke"
-[ -x "$home/.local/arke.app/bin/arke" ] || fail "no ~/.local/arke.app/bin/arke"
-check_video_host "$home/.local/arke.app/bin/arke-video-host"
-[ ! -e "$home/.local/arke.app/share/arke/packaged-by" ] || fail "the tarball says it is a package"
+check_version as_user $user_env "$home/.local/bin/Arke-Q"
+[ -x "$home/.local/Arke-Q.app/bin/Arke-Q" ] || fail "no ~/.local/Arke-Q.app/bin/Arke-Q"
+check_video_host "$home/.local/Arke-Q.app/bin/Arke-Q-q-video-host"
+[ ! -e "$home/.local/Arke-Q.app/share/arke-q/packaged-by" ] || fail "the tarball says it is a package"
 entry="$home/.local/share/applications/$app_id.desktop"
-grep -q "^Exec=$home/.local/arke.app/bin/arke %U\$" "$entry" ||
-    fail "the menu entry doesn't start ~/.local/arke.app/bin/arke: $(grep '^Exec=' "$entry")"
+grep -q "^Exec=$home/.local/Arke-Q.app/bin/Arke-Q %U\$" "$entry" ||
+    fail "the menu entry doesn't start ~/.local/Arke-Q.app/bin/Arke-Q: $(grep '^Exec=' "$entry")"
 [ -f "$home/.local/share/icons/hicolor/256x256/apps/$app_id.png" ] || fail "no icon"
 # shellcheck disable=SC2086
 as_user $user_env sh "$here/install.sh" --uninstall
-for gone in "$home/.local/arke.app" "$home/.local/bin/arke" "$entry" \
+for gone in "$home/.local/Arke-Q.app" "$home/.local/bin/Arke-Q" "$entry" \
     "$home/.local/share/icons/hicolor/256x256/apps/$app_id.png"; do
     [ ! -e "$gone" ] || fail "--uninstall left $gone"
 done
@@ -155,7 +155,7 @@ case "$family" in
     zypper) zypper -n -q remove arke ;;
     archlinux) pacman -R --noconfirm arke ;;
 esac
-[ ! -e /usr/bin/arke ] || fail "/usr/bin/arke is still there"
-[ ! -e /usr/bin/arke-video-host ] || fail "/usr/bin/arke-video-host is still there"
-[ ! -e /usr/share/arke/packaged-by ] || fail "/usr/share/arke/packaged-by is still there"
+[ ! -e /usr/bin/Arke-Q ] || fail "/usr/bin/Arke-Q is still there"
+[ ! -e /usr/bin/Arke-Q-q-video-host ] || fail "/usr/bin/Arke-Q-q-video-host is still there"
+[ ! -e /usr/share/arke-q/packaged-by ] || fail "/usr/share/arke-q/packaged-by is still there"
 step "passed"

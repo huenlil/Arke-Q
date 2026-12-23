@@ -91,7 +91,7 @@ About; or run `arke --quit` and open Arke again.
 
 ### Where is the log if Arke won't start?
 
-`%LOCALAPPDATA%\Arke\arke.log` on Windows, `~/.local/state/arke/arke.log` on Linux. Attach it to a bug
+`%LOCALAPPDATA%\Arke-Q\arke.log` on Windows, `~/.local/state/arke-q/arke-q.log` on Linux. Attach it to a bug
 report.
 
 ### Is this download the real Arke?

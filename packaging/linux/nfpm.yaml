@@ -4,12 +4,12 @@
 #
 #   ARKE_VERSION     0.13.0, 0.13.0-rc.1 (packaged as 0.13.0~rc.1, which sorts before 0.13.0)
 #   ARKE_NFPM_ARCH   amd64 or arm64
-#   ARKE_APP_DIR     the arke.app folder going into the tarball
+#   ARKE_APP_DIR     the Arke-Q.app folder going into the tarball
 #   ARKE_PACKAGING   this folder
 #
-# /usr/share/arke/packaged-by tells Arke a package manager installed it, so it never replaces the
+# /usr/share/arke-q/packaged-by tells Arke-Q a package manager installed it, so it never replaces the
 # program itself and points at the package manager instead (update.rs, `package_manager`).
-name: arke
+name: arke-q
 arch: ${ARKE_NFPM_ARCH}
 platform: linux
 version: ${ARKE_VERSION}
@@ -22,104 +22,104 @@ description: |-
   A file manager that never freezes
   GPU-rendered and written in Rust, with tabs, a preview pane and fast search;
   disks, networks and big folders never hold up the window.
-vendor: Koimsurai
-homepage: https://github.com/Koimsurai/Arke
+vendor: Arke-Q contributors
+homepage: https://github.com/huenlil/Arke-Q
 license: AGPL-3.0-only
 
 contents:
-  - src: ${ARKE_APP_DIR}/bin/arke
-    dst: /usr/bin/arke
+  - src: ${ARKE_APP_DIR}/bin/Arke-Q
+    dst: /usr/bin/Arke-Q
     expand: true
     file_info:
       mode: 0755
   # Quick Look's video player (crates/video-host): links GStreamer, which the packages only
   # recommend; Arke runs without it and shows videos' poster frames.
-  - src: ${ARKE_APP_DIR}/bin/arke-video-host
-    dst: /usr/bin/arke-video-host
+  - src: ${ARKE_APP_DIR}/bin/arke-q-video-host
+    dst: /usr/bin/arke-q-video-host
     expand: true
     file_info:
       mode: 0755
-  - src: ${ARKE_APP_DIR}/share/applications/io.github.koimsurai.Arke.desktop
-    dst: /usr/share/applications/io.github.koimsurai.Arke.desktop
+  - src: ${ARKE_APP_DIR}/share/applications/io.github.huenlil.Arke-Q.desktop
+    dst: /usr/share/applications/io.github.huenlil.Arke-Q.desktop
     expand: true
     file_info:
       mode: 0644
   # What GNOME Software and KDE Discover show for Arke (AppStream).
-  - src: ${ARKE_APP_DIR}/share/metainfo/io.github.koimsurai.Arke.metainfo.xml
-    dst: /usr/share/metainfo/io.github.koimsurai.Arke.metainfo.xml
+  - src: ${ARKE_APP_DIR}/share/metainfo/io.github.huenlil.Arke-Q.metainfo.xml
+    dst: /usr/share/metainfo/io.github.huenlil.Arke-Q.metainfo.xml
     expand: true
     file_info:
       mode: 0644
   # "Continue as administrator": the prompt's words and `auth_admin_keep` for /usr/bin/arke
   # --admin-helper (crates/app/src/platform/linux/admin.rs).
-  - src: ${ARKE_APP_DIR}/share/polkit-1/actions/io.github.koimsurai.Arke.policy
-    dst: /usr/share/polkit-1/actions/io.github.koimsurai.Arke.policy
+  - src: ${ARKE_APP_DIR}/share/polkit-1/actions/io.github.huenlil.Arke-Q.policy
+    dst: /usr/share/polkit-1/actions/io.github.huenlil.Arke-Q.policy
     expand: true
     file_info:
       mode: 0644
-  - src: ${ARKE_APP_DIR}/share/icons/hicolor/48x48/apps/io.github.koimsurai.Arke.png
-    dst: /usr/share/icons/hicolor/48x48/apps/io.github.koimsurai.Arke.png
+  - src: ${ARKE_APP_DIR}/share/icons/hicolor/48x48/apps/io.github.huenlil.Arke-Q.png
+    dst: /usr/share/icons/hicolor/48x48/apps/io.github.huenlil.Arke-Q.png
     expand: true
     file_info:
       mode: 0644
-  - src: ${ARKE_APP_DIR}/share/icons/hicolor/128x128/apps/io.github.koimsurai.Arke.png
-    dst: /usr/share/icons/hicolor/128x128/apps/io.github.koimsurai.Arke.png
+  - src: ${ARKE_APP_DIR}/share/icons/hicolor/128x128/apps/io.github.huenlil.Arke-Q.png
+    dst: /usr/share/icons/hicolor/128x128/apps/io.github.huenlil.Arke-Q.png
     expand: true
     file_info:
       mode: 0644
-  - src: ${ARKE_APP_DIR}/share/icons/hicolor/256x256/apps/io.github.koimsurai.Arke.png
-    dst: /usr/share/icons/hicolor/256x256/apps/io.github.koimsurai.Arke.png
+  - src: ${ARKE_APP_DIR}/share/icons/hicolor/256x256/apps/io.github.huenlil.Arke-Q.png
+    dst: /usr/share/icons/hicolor/256x256/apps/io.github.huenlil.Arke-Q.png
     expand: true
     file_info:
       mode: 0644
-  - src: ${ARKE_APP_DIR}/share/icons/hicolor/scalable/apps/io.github.koimsurai.Arke.svg
-    dst: /usr/share/icons/hicolor/scalable/apps/io.github.koimsurai.Arke.svg
+  - src: ${ARKE_APP_DIR}/share/icons/hicolor/scalable/apps/io.github.huenlil.Arke-Q.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/io.github.huenlil.Arke-Q.svg
     expand: true
     file_info:
       mode: 0644
-  - src: ${ARKE_APP_DIR}/share/doc/arke/THIRD_PARTY_LICENSES.md
-    dst: /usr/share/doc/arke/THIRD_PARTY_LICENSES.md
+  - src: ${ARKE_APP_DIR}/share/doc/arke-q/THIRD_PARTY_LICENSES.md
+    dst: /usr/share/doc/arke-q/THIRD_PARTY_LICENSES.md
     expand: true
     file_info:
       mode: 0644
-  - src: ${ARKE_APP_DIR}/share/doc/arke/THIRD_PARTY_NOTICES.md
-    dst: /usr/share/doc/arke/THIRD_PARTY_NOTICES.md
+  - src: ${ARKE_APP_DIR}/share/doc/arke-q/THIRD_PARTY_NOTICES.md
+    dst: /usr/share/doc/arke-q/THIRD_PARTY_NOTICES.md
     expand: true
     file_info:
       mode: 0644
   # Debian keeps the license as `copyright`; Arch under /usr/share/licenses.
-  - src: ${ARKE_APP_DIR}/share/doc/arke/LICENSE
-    dst: /usr/share/doc/arke/copyright
+  - src: ${ARKE_APP_DIR}/share/doc/arke-q/LICENSE
+    dst: /usr/share/doc/arke-q/copyright
     expand: true
     packager: deb
     file_info:
       mode: 0644
-  - src: ${ARKE_APP_DIR}/share/doc/arke/LICENSE
-    dst: /usr/share/doc/arke/LICENSE
+  - src: ${ARKE_APP_DIR}/share/doc/arke-q/LICENSE
+    dst: /usr/share/doc/arke-q/LICENSE
     expand: true
     packager: rpm
     file_info:
       mode: 0644
-  - src: ${ARKE_APP_DIR}/share/doc/arke/LICENSE
-    dst: /usr/share/licenses/arke/LICENSE
+  - src: ${ARKE_APP_DIR}/share/doc/arke-q/LICENSE
+    dst: /usr/share/licenses/arke-q/LICENSE
     expand: true
     packager: archlinux
     file_info:
       mode: 0644
   - src: ${ARKE_PACKAGING}/packaged-by/deb
-    dst: /usr/share/arke/packaged-by
+    dst: /usr/share/arke-q/packaged-by
     expand: true
     packager: deb
     file_info:
       mode: 0644
   - src: ${ARKE_PACKAGING}/packaged-by/rpm
-    dst: /usr/share/arke/packaged-by
+    dst: /usr/share/arke-q/packaged-by
     expand: true
     packager: rpm
     file_info:
       mode: 0644
   - src: ${ARKE_PACKAGING}/packaged-by/archlinux
-    dst: /usr/share/arke/packaged-by
+    dst: /usr/share/arke-q/packaged-by
     expand: true
     packager: archlinux
     file_info:

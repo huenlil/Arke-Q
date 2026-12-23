@@ -73,7 +73,7 @@ impl UreqTransport {
     /// The client can't be set up: the system's certificates can't be loaded.
     pub fn new() -> RemoteResult<Self> {
         let agent = agent(
-            "Arke",
+            "Arke-Q",
             None,
             Options {
                 https_only: false,

@@ -295,6 +295,9 @@ impl Workspace {
                 PanelEvent::Deleted { ix, saved } => {
                     this.offer_workspace_undo(*ix, saved.clone(), cx);
                 }
+                PanelEvent::ImportQdr => this.import_qdr_preset(window, cx),
+                PanelEvent::ExportQdrCurrent => this.export_qdr_current(cx),
+                PanelEvent::ExportQdrSaved(name) => this.export_qdr_saved(name, cx),
                 PanelEvent::Closed => {
                     crate::motion::Leaving::start(
                         this,
@@ -471,6 +474,253 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The known folders as this window's places know them (redirected ones included),
+    /// over the environment's guesses: what `shell:` paths in a `.qdr` file mean here.
+    fn shell_folders(&self, cx: &App) -> crate::qdr::ShellFolders {
+        use crate::shell::{KnownFolder, PlaceKind};
+        let mut folders = crate::qdr::ShellFolders::from_env();
+        for place in self.active_view().read(cx).places.iter() {
+            let slot = match place.kind {
+                PlaceKind::Folder(KnownFolder::Profile) => &mut folders.profile,
+                PlaceKind::Folder(KnownFolder::Desktop) => &mut folders.desktop,
+                PlaceKind::Folder(KnownFolder::Downloads) => &mut folders.downloads,
+                PlaceKind::Folder(KnownFolder::Documents) => &mut folders.documents,
+                PlaceKind::Folder(KnownFolder::Pictures) => &mut folders.pictures,
+                PlaceKind::Folder(KnownFolder::Music) => &mut folders.music,
+                PlaceKind::Folder(KnownFolder::Videos) => &mut folders.videos,
+                _ => continue,
+            };
+            *slot = Some(place.path.clone());
+        }
+        folders
+    }
+
+    /// A line on the active pane's notice bar (import/export results).
+    fn qdr_notice(&self, text: String, cx: &mut Context<Self>) {
+        self.active_view().update(cx, |view, cx| {
+            view.notice.text = Some(text);
+            view.notice.actions = Vec::new();
+            cx.notify();
+        });
+    }
+
+    /// Imports a Q-Dir preset file (`.qdr`): the Windows "Open" dialog picks it, it becomes
+    /// a saved workspace named after the file (made free of taken names) and opens at once.
+    pub(crate) fn import_qdr_preset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let folders = self.shell_folders(cx);
+        let request = crate::shell::PickRequest {
+            title: t!("workspaces.qdr_pick_title").into_owned(),
+            filter_name: t!("workspaces.qdr_filter").into_owned(),
+            patterns: "*.qdr".to_owned(),
+            folder: folders.downloads.clone(),
+        };
+        let shell = Arc::clone(&self.services.shell);
+        let owner = Explorer::owner_from(window);
+        let (tx, rx) = flume::bounded(1);
+        crate::explorer::spawn_thread("qdr-import", move || {
+            let picked = shell.pick_file(&request, owner);
+            let result = match picked {
+                Ok(Some(path)) => {
+                    let stem = path
+                        .file_stem()
+                        .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+                    std::fs::read(&path)
+                        .map_err(|err| err.to_string())
+                        .and_then(|bytes| {
+                            crate::qdr::parse(&bytes, &folders).map_err(|err| err.to_string())
+                        })
+                        .map(|preset| (stem, preset))
+                }
+                Ok(None) => Err(String::new()),
+                Err(err) => Err(err.to_string()),
+            };
+            let _ = tx.send(result);
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(result) = rx.recv_async().await else {
+                return;
+            };
+            let _ = this.update_in(cx, |this, window, cx| match result {
+                Ok((stem, preset)) => {
+                    let skipped = preset.skipped;
+                    let name = WorkspaceStore::global(cx).update(cx, |store, cx| {
+                        let base = clean_name(&stem);
+                        let base = if base.is_empty() {
+                            t!("workspaces.default_name").into_owned()
+                        } else {
+                            base
+                        };
+                        let name = store.workspaces().free_name(&base);
+                        store
+                            .update(
+                                |w| {
+                                    w.save_layout(
+                                        &name,
+                                        preset.tabs,
+                                        preset.active,
+                                        Some(preset.layout),
+                                        preset.col_ratio,
+                                        preset.row_ratio,
+                                        preset.active_quadrant,
+                                    )
+                                },
+                                cx,
+                            )
+                            .ok()
+                            .map(|_| name)
+                    });
+                    if let Some(name) = name {
+                        this.open_saved_workspace(&name, window, cx);
+                        let mut text =
+                            t!("workspaces.qdr_imported", name = name.as_str()).into_owned();
+                        if skipped > 0 {
+                            text.push(' ');
+                            text.push_str(&t!("workspaces.qdr_skipped", count = skipped));
+                        }
+                        this.qdr_notice(text, cx);
+                    } else {
+                        let text = t!(
+                            "workspaces.qdr_failed",
+                            error = t!("workspaces.name_empty").into_owned()
+                        )
+                        .into_owned();
+                        this.qdr_notice(text, cx);
+                    }
+                }
+                // An empty error is the dialog cancelled: nothing to say.
+                Err(error) if !error.is_empty() => {
+                    let text = t!("workspaces.qdr_failed", error = error).into_owned();
+                    this.qdr_notice(text, cx);
+                }
+                Err(_) => {}
+            });
+        })
+        .detach();
+    }
+
+    /// Exports the open tabs as a `.qdr` file in Downloads, named after the shown workspace.
+    pub(crate) fn export_qdr_current(&mut self, cx: &mut Context<Self>) {
+        let snapshot = self.workspace_snapshot(cx);
+        let name = self
+            .shown_workspace_name(cx)
+            .unwrap_or_else(|| t!("workspaces.default_name").into_owned());
+        self.export_qdr(
+            &name,
+            snapshot
+                .pane_layout
+                .unwrap_or(crate::settings::LayoutPreset::ClassicSingle),
+            &snapshot.tabs,
+            snapshot.active,
+            snapshot.quad_col_ratio,
+            snapshot.quad_row_ratio,
+            snapshot.quad_active_quadrant,
+            cx,
+        );
+    }
+
+    /// Exports the saved workspace `name` as a `.qdr` file in Downloads.
+    pub(crate) fn export_qdr_saved(&mut self, name: &str, cx: &mut Context<Self>) {
+        let saved = WorkspaceStore::global(cx)
+            .read(cx)
+            .workspaces()
+            .get(name)
+            .cloned();
+        if let Some(saved) = saved {
+            self.export_qdr(
+                &saved.name.clone(),
+                saved.layout_preset(),
+                &saved.tabs,
+                saved.active,
+                saved.quad_col_ratio,
+                saved.quad_row_ratio,
+                saved.quad_active_quadrant,
+                cx,
+            );
+        }
+    }
+
+    /// Writes one preset as `<name>.qdr` in Downloads (a free name there), as settings
+    /// export does; Arke has no save dialog. The notice says where it landed.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one preset, as save_layout takes it"
+    )]
+    fn export_qdr(
+        &mut self,
+        name: &str,
+        layout: crate::settings::LayoutPreset,
+        tabs: &[SessionTab],
+        active: usize,
+        col_ratio: f32,
+        row_ratio: f32,
+        active_quadrant: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let folders = self.shell_folders(cx);
+        let Some(folder) = folders
+            .downloads
+            .clone()
+            .or_else(|| folders.profile.clone())
+        else {
+            let text = t!("backup.no_folder").into_owned();
+            self.qdr_notice(text, cx);
+            return;
+        };
+        let text = crate::qdr::render(
+            layout,
+            tabs,
+            active,
+            col_ratio,
+            row_ratio,
+            active_quadrant,
+            &folders,
+        );
+        let stem: String = name
+            .chars()
+            .map(|c| {
+                if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') {
+                    '-'
+                } else {
+                    c
+                }
+            })
+            .collect();
+        let stem = stem.trim().trim_end_matches('.').to_owned();
+        let stem = if stem.is_empty() {
+            t!("workspaces.default_name").into_owned()
+        } else {
+            stem
+        };
+        // Real Q-Dir writes .qdr as UTF-16LE with CRLF; match it.
+        let mut bytes = vec![0xff, 0xfe];
+        for unit in text.replace('\n', "\r\n").encode_utf16() {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        let (tx, rx) = flume::bounded::<Result<PathBuf, String>>(1);
+        crate::explorer::spawn_thread("qdr-export", move || {
+            let file = arke_core::path::unique_file_name(&stem, "qdr", |n| folder.join(n).exists());
+            let path = folder.join(file);
+            let result = std::fs::write(&path, bytes)
+                .map(|()| path.clone())
+                .map_err(|err| err.to_string());
+            let _ = tx.send(result);
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(result) = rx.recv_async().await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                let text = match result {
+                    Ok(path) => t!("workspaces.qdr_exported", path = path.display().to_string())
+                        .into_owned(),
+                    Err(error) => t!("workspaces.qdr_failed", error = error).into_owned(),
+                };
+                this.qdr_notice(text, cx);
+            });
+        })
+        .detach();
+    }
+
     /// Opens one saved tab at the end of its quadrant; returns its id.
     fn open_saved_tab(
         &mut self,
@@ -600,20 +850,36 @@ impl Workspace {
         tabs_label_of(self.shown_workspace_name(cx))
     }
 
-    /// Tabs header and tab strip button that opens the Workspaces panel of window `ws`.
+    /// The always-visible Presets entry (sidebar Tabs heading, title bar, tab strip):
+    /// icon and label, opening the Workspaces/Presets panel of window `ws`.
     pub(super) fn workspaces_button(ws: gpui::WeakEntity<Self>) -> gpui::Stateful<gpui::Div> {
-        crate::components::IconButton::new(
-            "open-workspaces",
-            Icon::Workspaces,
-            t!("workspaces.title").into_owned(),
-        )
-        .size(crate::components::IconButtonSize::Compact)
-        .icon_color(theme::text_subtle())
-        .into_div()
-        .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-            let _ = ws.update(cx, |this, cx| this.open_workspaces(window, cx));
-        })
-        .tooltip_below(t!("workspaces.title").into_owned())
+        div()
+            .id("open-workspaces")
+            .debug_selector(|| "open-workspaces".to_owned())
+            .a11y(gpui::Role::Button, t!("workspaces.presets").into_owned())
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(theme::s_4())
+            .h(theme::h_ctl_xs())
+            .px(theme::s_8())
+            .rounded(theme::r_8())
+            .cursor_pointer()
+            .text_size(theme::fs_12())
+            .text_color(theme::text_muted())
+            .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
+            .child(
+                svg()
+                    .path(Icon::Workspaces.path())
+                    .size(theme::icon())
+                    .flex_none()
+                    .text_color(theme::text_subtle()),
+            )
+            .child(t!("workspaces.presets"))
+            .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                let _ = ws.update(cx, |this, cx| this.open_workspaces(window, cx));
+            })
+            .tooltip_below(t!("workspaces.title").into_owned())
     }
 }
 
@@ -661,6 +927,12 @@ pub(crate) enum PanelEvent {
         ix: usize,
         saved: SavedWorkspace,
     },
+    /// Import a Q-Dir preset file (.qdr) as a saved workspace and open it.
+    ImportQdr,
+    /// Export the open tabs as a Q-Dir preset file (.qdr).
+    ExportQdrCurrent,
+    /// Export this saved workspace as a Q-Dir preset file (.qdr).
+    ExportQdrSaved(String),
     Closed,
 }
 
@@ -880,6 +1152,92 @@ impl WorkspacesPanel {
         }
     }
 
+    /// Import/export .qdr buttons under the save row.
+    fn qdr_buttons(cx: &mut Context<Self>) -> gpui::Div {
+        div()
+            .flex()
+            .items_center()
+            .gap(theme::s_8())
+            .child(
+                crate::components::Button::new(
+                    "workspaces-qdr-import",
+                    t!("workspaces.qdr_import").into_owned(),
+                )
+                .variant(crate::components::ButtonVariant::Standard)
+                .size(crate::components::ButtonSize::Regular)
+                .key_stop()
+                .on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
+                    cx.emit(PanelEvent::ImportQdr);
+                })),
+            )
+            .child(
+                crate::components::Button::new(
+                    "workspaces-qdr-export",
+                    t!("workspaces.qdr_export_current").into_owned(),
+                )
+                .variant(crate::components::ButtonVariant::Standard)
+                .size(crate::components::ButtonSize::Regular)
+                .key_stop()
+                .on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
+                    cx.emit(PanelEvent::ExportQdrCurrent);
+                })),
+            )
+    }
+
+    /// A row's hover actions: update, rename, export .qdr, delete.
+    fn row_actions(
+        ix: usize,
+        group: SharedString,
+        name: &str,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let update = name.to_owned();
+        let rename = name.to_owned();
+        let export = name.to_owned();
+        let delete = name.to_owned();
+        div()
+            .flex()
+            .flex_none()
+            .gap(theme::s_2())
+            .invisible()
+            .group_hover(group, gpui::Styled::visible)
+            .child(
+                row_button(("ws-update", ix), Icon::Refresh, t!("workspaces.update")).on_click(
+                    cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        cx.stop_propagation();
+                        this.update_with_tabs(&update, cx);
+                    }),
+                ),
+            )
+            .child(
+                row_button(("ws-rename", ix), Icon::Rename, t!("workspaces.rename")).on_click(
+                    cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        cx.stop_propagation();
+                        this.start_rename(rename.clone(), window, cx);
+                    }),
+                ),
+            )
+            .child(
+                row_button(
+                    ("ws-export", ix),
+                    Icon::External,
+                    t!("workspaces.qdr_export"),
+                )
+                .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                    cx.stop_propagation();
+                    cx.emit(PanelEvent::ExportQdrSaved(export.clone()));
+                })),
+            )
+            .child(
+                row_button(("ws-delete", ix), Icon::Trash, t!("workspaces.delete")).on_click(
+                    cx.listener(move |_, _: &ClickEvent, _, cx| {
+                        cx.stop_propagation();
+                        Self::delete(&delete, cx);
+                    }),
+                ),
+            )
+    }
+
     fn render_row(
         &self,
         ix: usize,
@@ -903,9 +1261,6 @@ impl WorkspacesPanel {
         }
         let group = SharedString::from(format!("ws-row-{ix}"));
         let open = saved.name.clone();
-        let update = saved.name.clone();
-        let rename = saved.name.clone();
-        let delete = saved.name.clone();
         let detail = Self::row_detail(saved);
         let spoken = (saved.name.clone(), detail.clone());
         div()
@@ -944,35 +1299,7 @@ impl WorkspacesPanel {
                     .text_color(theme::text_subtle())
                     .child(detail),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .gap(theme::s_2())
-                    .invisible()
-                    .group_hover(group, gpui::Styled::visible)
-                    .child(
-                        row_button(("ws-update", ix), Icon::Refresh, t!("workspaces.update"))
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                cx.stop_propagation();
-                                this.update_with_tabs(&update, cx);
-                            })),
-                    )
-                    .child(
-                        row_button(("ws-rename", ix), Icon::Rename, t!("workspaces.rename"))
-                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                                cx.stop_propagation();
-                                this.start_rename(rename.clone(), window, cx);
-                            })),
-                    )
-                    .child(
-                        row_button(("ws-delete", ix), Icon::Trash, t!("workspaces.delete"))
-                            .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                                cx.stop_propagation();
-                                Self::delete(&delete, cx);
-                            })),
-                    ),
-            )
+            .child(Self::row_actions(ix, group, &saved.name, cx))
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                 cx.emit(PanelEvent::Open(open.clone()));
             }))
@@ -1050,6 +1377,7 @@ impl Render for WorkspacesPanel {
                         ),
                     ),
             )
+            .child(Self::qdr_buttons(cx))
             // Read out as it appears: a screen reader hears why the name was refused.
             .children(self.error.clone().map(|error| {
                 div()

@@ -52,7 +52,7 @@ use crate::platform::windows::to_explorer::ItemId;
 pub(crate) const CHECK_ARG: &str = "--com-check";
 
 /// The class id; the same as `arke_core::folder_handler::ARKE_CLSID`.
-const CLSID: GUID = GUID::from_u128(0x8F3B_6C21_4E7A_4D2B_9C5E_A1D0_4F7E_3340);
+const CLSID: GUID = GUID::from_u128(0x814C_D15E_092D_4CB0_AC20_FDA3_8C46_E6BB);
 
 /// How long [`works`] waits for the check: a working class answers in milliseconds; a refused one
 /// makes the caller wait about a minute.

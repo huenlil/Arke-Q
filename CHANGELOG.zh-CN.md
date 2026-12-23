@@ -2,6 +2,12 @@
 
 由 `cargo xtask version` 根据 `.changeset/` 中的文件生成；英文版是 [CHANGELOG.md](CHANGELOG.md)。
 
+## 1.0.0 (2026-12-23)
+
+### 新功能
+
+- Arke-Q 1.0.0：本 fork 的第一个版本，基于上游 Arke v0.14.2，加入 Q-Dir 式四格布局（2×2 与四栏）、每格自己的标签栏、布局与文件夹 presets，以及四格窗口的 session 恢复（见 README-QDIR.md）
+
 ## 0.14.2 (2026-12-22)
 
 ### 修复

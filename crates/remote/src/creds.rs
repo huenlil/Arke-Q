@@ -1,5 +1,5 @@
 //! Saved passwords: Windows Credential Manager, generic credential
-//! `Arke:<scheme>://<user>@<host>:<port>`, written only when the user ticks "Remember". Never in
+//! `Arke-Q:<scheme>://<user>@<host>:<port>`, written only when the user ticks "Remember". Never in
 //! settings or any file of Arke's.
 
 use arke_core::remote::RemoteUrl;
@@ -31,7 +31,7 @@ impl SecretStore for NoSecrets {
     fn forget(&self, _: &RemoteUrl) {}
 }
 
-/// Credential Manager target name: `Arke:<scheme>://<user>@<host>:<port>`, so a password is only
+/// Credential Manager target name: `Arke-Q:<scheme>://<user>@<host>:<port>`, so a password is only
 /// read back for the location it was saved for.
 pub fn target_name(url: &RemoteUrl) -> String {
     let host = if url.host.contains(':') {
@@ -84,8 +84,8 @@ pub fn owners_of_host_passwords(places: &[RemoteUrl]) -> Vec<&RemoteUrl> {
     owners
 }
 
-/// Prefix of every target name Arke writes (`Arke:...`).
-pub const TARGET_PREFIX: &str = "Arke:";
+/// Prefix of every target name Arke-Q writes (`Arke-Q:...`; upstream Arke's `Arke:...` are never read or deleted).
+pub const TARGET_PREFIX: &str = "Arke-Q:";
 
 /// Whether a Credential Manager target name is one of Arke's (case as Windows compares them).
 #[must_use]

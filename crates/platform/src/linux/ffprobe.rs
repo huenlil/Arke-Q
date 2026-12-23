@@ -61,7 +61,7 @@ pub fn video_host() -> Option<&'static Path> {
     HOST.get_or_init(|| {
         let host = std::env::current_exe()
             .ok()?
-            .with_file_name("arke-video-host");
+            .with_file_name("arke-q-video-host");
         host.is_file().then_some(host)
     })
     .as_deref()

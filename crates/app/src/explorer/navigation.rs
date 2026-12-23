@@ -110,7 +110,7 @@ impl Explorer {
                 .place_name(p)
                 .unwrap_or_else(|| tab_title_for(p))
                 .into(),
-            None => "Arke".into(),
+            None => crate::paths::APP_NAME.into(),
         }
     }
 

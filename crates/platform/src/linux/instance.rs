@@ -55,8 +55,8 @@ pub fn socket_dir() -> io::Result<PathBuf> {
 /// the XDG spec says.
 fn socket_dir_for(runtime: Option<OsString>, tmp: &Path, uid: u32) -> PathBuf {
     match runtime.map(PathBuf::from).filter(|dir| dir.is_absolute()) {
-        Some(runtime) => runtime.join("arke"),
-        None => tmp.join(format!("arke-{uid}")),
+        Some(runtime) => runtime.join("arke-q"),
+        None => tmp.join(format!("arke-q-{uid}")),
     }
 }
 
@@ -112,7 +112,7 @@ pub fn socket_name(debug: bool, config_dir: Option<&Path>, display: Option<&OsSt
     // A NUL between them, which neither holds, so no two pairs hash the same bytes.
     let key = fnv1a_more(fnv1a_more(fnv1a(config), b"\0"), display);
     let profile = if debug { "-dbg" } else { "" };
-    format!("arke{profile}-{key:016x}")
+    format!("arke-q{profile}-{key:016x}")
 }
 
 /// Where one Arke's socket is, and the lock file saying which process serves it.

@@ -589,12 +589,12 @@ impl Workspace {
             })
             .map(|(title, _)| title);
         if let Some(page) = page {
-            return format!("{page} - Arke");
+            return format!("{page} - {}", crate::paths::APP_NAME);
         }
         let explorer = view.read(cx);
         match explorer.display_path() {
-            Some(_) => format!("{} - Arke", explorer.tab_title()),
-            None => "Arke".into(),
+            Some(_) => format!("{} - {}", explorer.tab_title(), crate::paths::APP_NAME),
+            None => crate::paths::APP_NAME.into(),
         }
     }
 
