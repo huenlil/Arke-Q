@@ -213,6 +213,11 @@ pub(crate) const MENU_PREFS: &[MenuPref] = &[
         &["menu.move_to_new_folder"],
     ),
     entry(
+        "copy_new_folder",
+        Icon::FolderPlus,
+        &["menu.copy_to_new_folder"],
+    ),
+    entry(
         "panes",
         Icon::Copy,
         &["menu.copy_to_other_pane", "menu.move_to_other_pane"],

@@ -3290,11 +3290,11 @@ impl Explorer {
         }
     }
 
-    /// "Move to new folder": creates a folder here, moves the selection into it, then starts
-    /// renaming it.
-    /// Both steps run in order on one background thread. Ctrl+Z undoes the move and takes the
-    /// folder away again.
-    pub(super) fn move_into_new_folder(&mut self, cx: &mut Context<Self>) {
+    /// "Move/Copy to new folder": creates a folder here, moves (or copies) the selection into
+    /// it, then starts renaming it.
+    /// Both steps run in order on one background thread. Ctrl+Z undoes the transfer and takes
+    /// the folder away again.
+    pub(super) fn gather_into_new_folder(&mut self, copy: bool, cx: &mut Context<Self>) {
         if self.search.mode {
             return;
         }
@@ -3326,9 +3326,11 @@ impl Explorer {
             parent: parent.clone(),
             name: name.clone(),
         };
-        let mut mv = FileOp::Move {
-            sources,
-            dest: parent.join(&name),
+        let dest = parent.join(&name);
+        let mut mv = if copy {
+            FileOp::Copy { sources, dest }
+        } else {
+            FileOp::Move { sources, dest }
         };
         let shell = Arc::clone(&self.services.shell);
         let env = self.job_env(false, cx);
@@ -3337,7 +3339,7 @@ impl Explorer {
         self.running.start();
         self.notice.text = None;
         let (job, progress) = self.track_op(mv.verb(), mv.subject(), mv.listed(), cx);
-        spawn_thread("move-to-new-folder", move || {
+        spawn_thread("into-new-folder", move || {
             let (created, made) = shell.file_op_tracked(&create, owner, &progress);
             if let Err(error) = created {
                 deliver(
@@ -3355,7 +3357,7 @@ impl Explorer {
             }
             // Into the folder just made, never one by its name that the list doesn't show.
             let mut into_new = None;
-            if let FileOp::Move { dest, .. } = &mut mv {
+            if let FileOp::Move { dest, .. } | FileOp::Copy { dest, .. } = &mut mv {
                 *dest = made_item(made.as_ref(), dest);
                 into_new = Some(dest.clone());
             }

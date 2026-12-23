@@ -1113,6 +1113,22 @@ menu.move_to_new_folder:
   it: Sposta in nuova cartella
   pl: Przenieś do nowego folderu
   uk: Перемістити до нової папки
+menu.copy_to_new_folder:
+  en: Copy to new folder
+  zh-TW: 複製到新資料夾
+  zh-CN: 复制到新文件夹
+  de: In neuen Ordner kopieren
+  es: Copiar a carpeta nueva
+  pt-BR: Copiar para nova pasta
+  ja: 新しいフォルダーにコピー
+  ru: "Копировать в новую папку"
+  fr: "Copier vers un nouveau dossier"
+  ko: "새 폴더로 복사"
+  th: "คัดลอกไปยังโฟลเดอร์ใหม่"
+  vi: Sao chép vào thư mục mới
+  it: Copia in nuova cartella
+  pl: Kopiuj do nowego folderu
+  uk: Копіювати до нової папки
 menu.copy_to_other_pane:
   en: Copy to other pane
   zh-TW: 複製到另一個窗格
@@ -2680,6 +2696,22 @@ access.move_new:
   it: V
   pl: P
   uk: Ї
+access.copy_new:
+  en: "Y"
+  zh-TW: "Y"
+  zh-CN: "Y"
+  de: "-"
+  es: "-"
+  pt-BR: "-"
+  ja: "Y"
+  ru: "ь"
+  fr: "-"
+  ko: "Y"
+  th: "Y"
+  vi: "é"
+  it: "-"
+  pl: "-"
+  uk: "-"
 access.new_window:
   en: "E"
   zh-TW: "E"
