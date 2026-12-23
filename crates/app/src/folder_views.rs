@@ -8,7 +8,7 @@
 //! it. Not its grouping: that is the folder's own, or else the default in Settings (#478). A
 //! folder set later above it reaches it the next time it opens.
 //!
-//! Stored in its own file, `%APPDATA%\Arke\folder_views.json`, next to `settings.json` rather than
+//! Stored in its own file, `%APPDATA%\Arke-Q\folder_views.json`, next to `settings.json` rather than
 //! inside it:
 //! - it can hold up to [`MAX_FOLDERS`] entries; inside `settings.json` they would bury the settings a
 //!   person might want to read or edit by hand;
@@ -564,7 +564,7 @@ fn save(path: &Path, file: &StoredFile) -> Result<(), FolderViewsError> {
     arke_core::fs::replace_file(path, &tmp, json).map_err(write_err)
 }
 
-/// `%APPDATA%\Arke\folder_views.json`, next to the settings (string work only).
+/// `%APPDATA%\Arke-Q\folder_views.json`, next to the settings (string work only).
 pub(crate) fn default_path() -> Option<PathBuf> {
     crate::paths::roaming_file("folder_views.json")
 }

@@ -132,7 +132,7 @@ impl Workspace {
         tabstrip::title_fold(
             cells.row.get(),
             cells.tail.get() + tabstrip::title_chrome(),
-            theme::h_ctl_xs(),
+            crate::theme::scaled_px(96.),
             theme::h_ctl(),
             theme::h_ctl(),
             tabstrip::drag_min(),
@@ -156,7 +156,7 @@ impl Workspace {
         let mut other =
             cells.tail.get() + tabstrip::title_chrome() + theme::h_ctl() + tabstrip::drag_min();
         if fold.workspaces {
-            other += theme::h_ctl_xs();
+            other += crate::theme::scaled_px(96.);
         }
         if fold.new_tab {
             other += theme::h_ctl();

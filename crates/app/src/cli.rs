@@ -63,9 +63,9 @@ pub(crate) fn print_version() -> std::process::ExitCode {
 
 fn version_line(version: &str, commit: &str) -> String {
     if commit.is_empty() {
-        format!("arke {version}\n")
+        format!("Arke-Q {version}\n")
     } else {
-        format!("arke {version} ({commit})\n")
+        format!("Arke-Q {version} ({commit})\n")
     }
 }
 

@@ -9,12 +9,12 @@ use rust_i18n::t;
 
 use super::tooltips::note_menu_open;
 use super::{
-    CompareFolders, CycleLayout, DuplicateTab, FocusNextQuadrant, FocusPrevQuadrant,
-    FocusQuadrant1, FocusQuadrant2, FocusQuadrant3, FocusQuadrant4, GoHome, LayoutClassicDual,
-    LayoutClassicSingle, LayoutQuadColumns, LayoutQuadGrid, MoveTabNextQuadrant,
-    MoveTabPrevQuadrant, OpenPalette, OpenSetupGuide, OpenTerminal, OpenWorkspaces,
-    SelectDifferences, ToggleSyncBrowsing, Workspace, drag_area, sidebar, strip_drag_area, tabmove,
-    tabstrip, update_page,
+    CompareFolders, CycleLayout, DuplicateTab, ExportQdrPreset, FocusNextQuadrant,
+    FocusPrevQuadrant, FocusQuadrant1, FocusQuadrant2, FocusQuadrant3, FocusQuadrant4, GoHome,
+    ImportQdrPreset, LayoutClassicDual, LayoutClassicSingle, LayoutQuadColumns, LayoutQuadGrid,
+    MoveTabNextQuadrant, MoveTabPrevQuadrant, OpenPalette, OpenSetupGuide, OpenTerminal,
+    OpenWorkspaces, SelectDifferences, ToggleSyncBrowsing, Workspace, drag_area, sidebar,
+    strip_drag_area, tabmove, tabstrip, update_page,
 };
 use crate::a11y::A11yExt as _;
 use crate::settings::LayoutPreset;
@@ -204,6 +204,12 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|this, _: &OpenWorkspaces, window, cx| {
                 this.open_workspaces(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ImportQdrPreset, window, cx| {
+                this.import_qdr_preset(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ExportQdrPreset, _, cx| {
+                this.export_qdr_current(cx);
             }))
             .on_action(cx.listener(|this, _: &OpenSetupGuide, window, cx| {
                 this.open_welcome(false, None, window, cx);

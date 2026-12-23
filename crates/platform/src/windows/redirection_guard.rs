@@ -202,7 +202,7 @@ pub fn restart_unguarded(by_policy: impl FnOnce() -> bool) -> bool {
     }
 }
 
-/// Marks an Arke the installer starts (`installer/arke.iss`); an update's `--after-update 0` says
+/// Marks an Arke the installer starts (`installer/arke-q.iss`); an update's `--after-update 0` says
 /// the same.
 pub const FROM_SETUP_ARG: &str = "--from-setup";
 

@@ -1,9 +1,9 @@
 ﻿; Arke's installer (Inno Setup 6.7.4 or later; 6.6 brought dark mode).
 ;
-;   iscc /DAppVersion=0.4.0 /DArch=x64 /DSourceExe=..\dist\arke-0.4.0.exe /O..\dist installer\arke.iss
+;   iscc /DAppVersion=1.0.0 /DArch=x64 /DSourceExe=..\dist\Arke-Q-1.0.0.exe /O..\dist installer\arke-q.iss
 ;
 ; `cargo xtask build` runs this when Inno Setup is installed. It installs for the current user by
-; default (%LOCALAPPDATA%\Programs\Arke, no administrator approval); the first dialog also offers
+; default (%LOCALAPPDATA%\Programs\Arke-Q, no administrator approval); the first dialog also offers
 ; "all users" (Program Files). Besides the files it only writes the uninstall entry Windows lists
 ; under Settings > Apps, and for all users Arke's COM class (see [Registry]).
 ;
@@ -19,17 +19,17 @@
 ; desktop shell (crates/app/src/platform/windows/redirection_guard.rs). An update is per-user and
 ; silent, so the updater turns the mitigation off for it (/NOREDIRECTIONGUARD); an install started
 ; by hand keeps it.
-; Uninstalling runs `arke.exe --uninstall --quiet` first, which undoes what Arke changed itself
+; Uninstalling runs `Arke-Q.exe --uninstall --quiet` first, which undoes what Arke changed itself
 ; (the search service, "Open folders in Arke", saved passwords, its data folders). Settings are
 ; kept or removed as asked; /KEEPSETTINGS or /REMOVESETTINGS answer for the in-app "Remove Arke".
 ;
-; The program file goes in as arke.exe.new, is started once to see that it runs, and takes the name
-; arke.exe by two renames, the old one becoming arke.exe.kept (`PutNewIn`). Left to Inno Setup, the
+; The program file goes in as Arke-Q.exe.new, is started once to see that it runs, and takes the name
+; Arke-Q.exe by two renames, the old one becoming Arke-Q.exe.kept (`PutNewIn`). Left to Inno Setup, the
 ; old file is deleted before the new one takes its name, and rolling back doesn't bring it back, so
-; a rename that failed left no Arke at all (#1723); and whatever runs from arke.exe had to be ended
+; a rename that failed left no Arke at all (#1723); and whatever runs from Arke-Q.exe had to be ended
 ; first, with the windows of the programs in Arke's menu helper (#1739). A running program can be
 ; renamed, and goes on with the file it started from.
-; When an update fails, the old version is there or goes back, and is started again. If no arke.exe
+; When an update fails, the old version is there or goes back, and is started again. If no Arke-Q.exe
 ; can be had at all, folders are handed back to File Explorer. Setup's log is kept as
 ; setup-failed.log beside Arke's own log, and the download's signature is renamed to .failed: no
 ; Arke runs a download without its signature, and one that knows the mark doesn't put that version
@@ -51,7 +51,7 @@
   #define WizardMode "dynamic"
 #endif
 #ifndef SourceExe
-  #error Pass /DSourceExe=<path to arke.exe>
+  #error Pass /DSourceExe=<path to Arke-Q.exe>
 #endif
 #if Arch == "arm64"
   #define ArchSuffix "-arm64"
@@ -62,18 +62,18 @@
 #endif
 
 [Setup]
-AppId={{3593FF9D-559F-4CAF-98F5-21A310C846D4}
-AppName=Arke
+AppId={{5943BAEF-42A1-4D0B-82C0-BB9C48E6BA4B}
+AppName=Arke-Q
 AppVersion={#AppVersion}
-AppVerName=Arke {#AppVersion}
-AppPublisher=Arke contributors
-AppPublisherURL=https://github.com/Koimsurai/Arke
-AppSupportURL=https://github.com/Koimsurai/Arke/issues
-AppUpdatesURL=https://github.com/Koimsurai/Arke/releases
+AppVerName=Arke-Q {#AppVersion}
+AppPublisher=Arke-Q contributors (fork of Arke)
+AppPublisherURL=https://github.com/huenlil/Arke-Q
+AppSupportURL=https://github.com/huenlil/Arke-Q/issues
+AppUpdatesURL=https://github.com/huenlil/Arke-Q/releases
 VersionInfoVersion={#Copy(AppVersion, 1, Pos("-", AppVersion + "-") - 1)}
-VersionInfoProductName=Arke
-VersionInfoDescription=Arke setup
-DefaultDirName={autopf}\Arke
+VersionInfoProductName=Arke-Q
+VersionInfoDescription=Arke-Q setup
+DefaultDirName={autopf}\Arke-Q
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 PrivilegesRequired=lowest
@@ -81,10 +81,10 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed={#ArchAllowed}
 ArchitecturesInstallIn64BitMode={#ArchAllowed}
 MinVersion=10.0.17763
-OutputBaseFilename=arke-{#AppVersion}{#ArchSuffix}-setup
-SetupIconFile=..\crates\app\assets\brand\arke.ico
-UninstallDisplayIcon={app}\arke.exe
-UninstallDisplayName=Arke
+OutputBaseFilename=Arke-Q-{#AppVersion}{#ArchSuffix}-setup
+SetupIconFile=..\crates\app\assets\brand\arke-q.ico
+UninstallDisplayIcon={app}\Arke-Q.exe
+UninstallDisplayName=Arke-Q
 WizardStyle=modern {#WizardMode}
 WizardSizePercent=100
 WizardImageFile=wizard-100.bmp,wizard-125.bmp,wizard-150.bmp,wizard-175.bmp,wizard-200.bmp
@@ -222,48 +222,48 @@ en.SelectTasksLabel2=Select the additional tasks you would like Setup to perform
 #if Arch == "arm64"
 ; What Setup says on a PC `ArchitecturesAllowed` leaves out (a Windows too old has a message of its
 ; own). Its usual text blames the version of Windows (#1507).
-en.WindowsVersionNotSupported=This is the ARM64 version of Arke, for Windows PCs with an ARM processor. This PC needs the other one: arke-setup.exe, on the same download page.
+en.WindowsVersionNotSupported=This is the ARM64 version of Arke, for Windows PCs with an ARM processor. This PC needs the other one: Arke-Q-setup.exe, on the same download page.
 #if ZhTw
-zhtw.WindowsVersionNotSupported=這是 Arke 的 ARM64 版，給使用 ARM 處理器的 Windows 電腦。這台電腦要用另一個安裝檔：同一個下載頁的 arke-setup.exe。
+zhtw.WindowsVersionNotSupported=這是 Arke 的 ARM64 版，給使用 ARM 處理器的 Windows 電腦。這台電腦要用另一個安裝檔：同一個下載頁的 Arke-Q-setup.exe。
 #endif
 #if ZhCn
-zhcn.WindowsVersionNotSupported=这是 Arke 的 ARM64 版，给使用 ARM 处理器的 Windows 电脑。这台电脑要用另一个安装包：同一个下载页的 arke-setup.exe。
+zhcn.WindowsVersionNotSupported=这是 Arke 的 ARM64 版，给使用 ARM 处理器的 Windows 电脑。这台电脑要用另一个安装包：同一个下载页的 Arke-Q-setup.exe。
 #endif
 #if LangJa
-ja.WindowsVersionNotSupported=これは ARM64 版の Arke です。ARM プロセッサを搭載した Windows PC 用です。この PC には別のインストーラー arke-setup.exe が必要です。同じダウンロードページにあります。
+ja.WindowsVersionNotSupported=これは ARM64 版の Arke です。ARM プロセッサを搭載した Windows PC 用です。この PC には別のインストーラー Arke-Q-setup.exe が必要です。同じダウンロードページにあります。
 #endif
 #if LangDe
-de.WindowsVersionNotSupported=Dies ist die ARM64-Version von Arke für Windows-PCs mit ARM-Prozessor. Dieser PC benötigt die andere Version: arke-setup.exe auf derselben Download-Seite.
+de.WindowsVersionNotSupported=Dies ist die ARM64-Version von Arke für Windows-PCs mit ARM-Prozessor. Dieser PC benötigt die andere Version: Arke-Q-setup.exe auf derselben Download-Seite.
 #endif
 #if LangEs
-es.WindowsVersionNotSupported=Esta es la versión ARM64 de Arke, para PC con Windows y procesador ARM. Este PC necesita la otra: arke-setup.exe, en la misma página de descarga.
+es.WindowsVersionNotSupported=Esta es la versión ARM64 de Arke, para PC con Windows y procesador ARM. Este PC necesita la otra: Arke-Q-setup.exe, en la misma página de descarga.
 #endif
 #if LangPtBr
-ptbr.WindowsVersionNotSupported=Esta é a versão ARM64 do Arke, para PCs com Windows e processador ARM. Este PC precisa da outra: arke-setup.exe, na mesma página de download.
+ptbr.WindowsVersionNotSupported=Esta é a versão ARM64 do Arke, para PCs com Windows e processador ARM. Este PC precisa da outra: Arke-Q-setup.exe, na mesma página de download.
 #endif
 #if LangRu
-ru.WindowsVersionNotSupported=Это версия Arke для ARM64, предназначенная для компьютеров Windows с процессором ARM. Для этого компьютера нужна другая версия: arke-setup.exe на той же странице загрузки.
+ru.WindowsVersionNotSupported=Это версия Arke для ARM64, предназначенная для компьютеров Windows с процессором ARM. Для этого компьютера нужна другая версия: Arke-Q-setup.exe на той же странице загрузки.
 #endif
 #if LangFr
-fr.WindowsVersionNotSupported=Ceci est la version ARM64 d'Arke, pour les PC Windows à processeur ARM. Ce PC a besoin de l'autre version : arke-setup.exe, sur la même page de téléchargement.
+fr.WindowsVersionNotSupported=Ceci est la version ARM64 d'Arke, pour les PC Windows à processeur ARM. Ce PC a besoin de l'autre version : Arke-Q-setup.exe, sur la même page de téléchargement.
 #endif
 #if LangKo
-ko.WindowsVersionNotSupported=이 설치 파일은 ARM 프로세서를 사용하는 Windows PC용 Arke ARM64 버전입니다. 이 PC에는 같은 다운로드 페이지에 있는 다른 설치 파일인 arke-setup.exe가 필요합니다.
+ko.WindowsVersionNotSupported=이 설치 파일은 ARM 프로세서를 사용하는 Windows PC용 Arke ARM64 버전입니다. 이 PC에는 같은 다운로드 페이지에 있는 다른 설치 파일인 Arke-Q-setup.exe가 필요합니다.
 #endif
 #if LangTh
-th.WindowsVersionNotSupported=นี่คือ Arke รุ่น ARM64 สำหรับพีซี Windows ที่ใช้โปรเซสเซอร์ ARM พีซีเครื่องนี้ต้องใช้อีกรุ่นหนึ่ง คือ arke-setup.exe ในหน้าดาวน์โหลดเดียวกัน
+th.WindowsVersionNotSupported=นี่คือ Arke รุ่น ARM64 สำหรับพีซี Windows ที่ใช้โปรเซสเซอร์ ARM พีซีเครื่องนี้ต้องใช้อีกรุ่นหนึ่ง คือ Arke-Q-setup.exe ในหน้าดาวน์โหลดเดียวกัน
 #endif
 #if LangVi
-vi.WindowsVersionNotSupported=Đây là bản ARM64 của Arke, dành cho PC Windows dùng bộ xử lý ARM. PC này cần bản còn lại: arke-setup.exe, trên cùng trang tải xuống.
+vi.WindowsVersionNotSupported=Đây là bản ARM64 của Arke, dành cho PC Windows dùng bộ xử lý ARM. PC này cần bản còn lại: Arke-Q-setup.exe, trên cùng trang tải xuống.
 #endif
 #if LangIt
-it.WindowsVersionNotSupported=Questa è la versione ARM64 di Arke, per PC Windows con processore ARM. Questo PC richiede l'altra versione: arke-setup.exe, nella stessa pagina di download.
+it.WindowsVersionNotSupported=Questa è la versione ARM64 di Arke, per PC Windows con processore ARM. Questo PC richiede l'altra versione: Arke-Q-setup.exe, nella stessa pagina di download.
 #endif
 #if LangPl
-pl.WindowsVersionNotSupported=To jest wersja ARM64 programu Arke, przeznaczona dla komputerów z systemem Windows i procesorem ARM. Ten komputer wymaga drugiej wersji: arke-setup.exe, na tej samej stronie pobierania.
+pl.WindowsVersionNotSupported=To jest wersja ARM64 programu Arke, przeznaczona dla komputerów z systemem Windows i procesorem ARM. Ten komputer wymaga drugiej wersji: Arke-Q-setup.exe, na tej samej stronie pobierania.
 #endif
 #if LangUk
-uk.WindowsVersionNotSupported=Це версія Arke для ARM64, призначена для комп'ютерів Windows із процесором ARM. Цьому комп'ютеру потрібна інша версія: arke-setup.exe на тій самій сторінці завантаження.
+uk.WindowsVersionNotSupported=Це версія Arke для ARM64, призначена для комп'ютерів Windows із процесором ARM. Цьому комп'ютеру потрібна інша версія: Arke-Q-setup.exe на тій самій сторінці завантаження.
 #endif
 #endif
 
@@ -318,45 +318,45 @@ uk.KeepSettings=Зберегти параметри Arke, закріплені �
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "arke.exe.new"; Flags: ignoreversion; AfterInstall: PutNewIn
+Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "Arke-Q.exe.new"; Flags: ignoreversion; AfterInstall: PutNewIn
 
 [UninstallDelete]
-; Setup only knows arke.exe.new.
-Type: files; Name: "{app}\arke.exe"
-Type: files; Name: "{app}\arke.exe.kept*"
+; Setup only knows Arke-Q.exe.new.
+Type: files; Name: "{app}\Arke-Q.exe"
+Type: files; Name: "{app}\Arke-Q.exe.kept*"
 
 [Icons]
 ; The installed copy's AppUserModelID (`crates/platform/src/windows/app_id.rs`): pinned from
 ; these, Arke shares the taskbar button of its windows (#589).
 ; An update makes none (`Updating`): one the user deleted stays deleted, one they moved stays where
-; it is, and one that is there isn't touched (it points at the same arke.exe).
-Name: "{autoprograms}\Arke"; Filename: "{app}\arke.exe"; AppUserModelID: "Koimsurai.Arke"; Check: IsFirstInstall
-Name: "{autodesktop}\Arke"; Filename: "{app}\arke.exe"; AppUserModelID: "Koimsurai.Arke"; Tasks: desktopicon; Check: IsFirstInstall
+; it is, and one that is there isn't touched (it points at the same Arke-Q.exe).
+Name: "{autoprograms}\Arke-Q"; Filename: "{app}\Arke-Q.exe"; AppUserModelID: "Huenlil.Arke-Q"; Check: IsFirstInstall
+Name: "{autodesktop}\Arke-Q"; Filename: "{app}\Arke-Q.exe"; AppUserModelID: "Huenlil.Arke-Q"; Tasks: desktopicon; Check: IsFirstInstall
 
 [Registry]
 ; All users only (#451): "Open folders in Arke" points folders at Arke's COM class from HKCU, but a
 ; program running as administrator doesn't read per-user COM classes, so it got "Class not
 ; registered". The class in HKLM lets it reach Arke; RunAs "Interactive User" makes COM start
-; arke.exe as the signed-in user, never as administrator. On its own (the setting off) nothing uses
+; Arke-Q.exe as the signed-in user, never as administrator. On its own (the setting off) nothing uses
 ; it. Uninstalling deletes both keys.
-Root: HKLM; Subkey: "Software\Classes\CLSID\{{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}"; ValueType: string; ValueName: ""; ValueData: "Arke"; Flags: uninsdeletekey; Check: IsAdminInstallMode
-Root: HKLM; Subkey: "Software\Classes\CLSID\{{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}"; ValueType: string; ValueName: "AppID"; ValueData: "{{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}"; Check: IsAdminInstallMode
-Root: HKLM; Subkey: "Software\Classes\CLSID\{{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}\LocalServer32"; ValueType: string; ValueName: ""; ValueData: """{app}\arke.exe"""; Check: IsAdminInstallMode
-Root: HKLM; Subkey: "Software\Classes\AppID\{{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}"; ValueType: string; ValueName: "RunAs"; ValueData: "Interactive User"; Flags: uninsdeletekey; Check: IsAdminInstallMode
+Root: HKLM; Subkey: "Software\Classes\CLSID\{{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}"; ValueType: string; ValueName: ""; ValueData: "Arke-Q"; Flags: uninsdeletekey; Check: IsAdminInstallMode
+Root: HKLM; Subkey: "Software\Classes\CLSID\{{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}"; ValueType: string; ValueName: "AppID"; ValueData: "{{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}"; Check: IsAdminInstallMode
+Root: HKLM; Subkey: "Software\Classes\CLSID\{{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}\LocalServer32"; ValueType: string; ValueName: ""; ValueData: """{app}\Arke-Q.exe"""; Check: IsAdminInstallMode
+Root: HKLM; Subkey: "Software\Classes\AppID\{{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}"; ValueType: string; ValueName: "RunAs"; ValueData: "Interactive User"; Flags: uninsdeletekey; Check: IsAdminInstallMode
 
 [Run]
 ; Each Arke started here says so (`--from-setup`, and 0 in `--after-update 0`): it starts itself
 ; again through the desktop shell, or the programs it opens stay tied to Setup (#414).
-Filename: "{app}\arke.exe"; Parameters: "--from-setup"; Description: "{cm:LaunchProgram,Arke}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\Arke-Q.exe"; Parameters: "--from-setup"; Description: "{cm:LaunchProgram,Arke-Q}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; After an update Arke reopens the tabs that were open (`--after-update`; 0: the old process is
 ; already gone, there is nothing to wait for).
-Filename: "{app}\arke.exe"; Parameters: "--after-update 0"; Check: LaunchAfterUpdate; Flags: nowait runasoriginaluser
+Filename: "{app}\Arke-Q.exe"; Parameters: "--after-update 0"; Check: LaunchAfterUpdate; Flags: nowait runasoriginaluser
 ; Updated while Arke ran in the background with no window open: back in the background.
-Filename: "{app}\arke.exe"; Parameters: "--from-setup --background"; Check: LaunchInBackground; Flags: nowait runasoriginaluser
+Filename: "{app}\Arke-Q.exe"; Parameters: "--from-setup --background"; Check: LaunchInBackground; Flags: nowait runasoriginaluser
 
 [Code]
 const
-  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{3593FF9D-559F-4CAF-98F5-21A310C846D4}_is1';
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{5943BAEF-42A1-4D0B-82C0-BB9C48E6BA4B}_is1';
   { Setup's exit code when the old version is back although the files went in. }
   ExitPutBack = 100;
 
@@ -366,7 +366,7 @@ var
   Exe, Kept, KeptVersion: String;
   { The new program file is in place and starts. }
   Installed: Boolean;
-  { [Run] starts whatever arke.exe is there, the old one too. }
+  { [Run] starts whatever Arke-Q.exe is there, the old one too. }
   StartedByRun: Boolean;
   { An Arke of this install mode is there already (set before anything is installed: Setup writes
     its own entry at the end). }
@@ -424,7 +424,7 @@ begin
   Log(Format('%s to %s: %d', [ExtractFileName(From), ExtractFileName(Target), Ord(Result)]));
 end;
 
-{ Frees the name arke.exe.kept. What an update before left there is deleted, or moved aside while
+{ Frees the name Arke-Q.exe.kept. What an update before left there is deleted, or moved aside while
   something still runs from it; the next Arke that starts deletes those too
   (crates/app/src/update.rs, `clean_up_old`). }
 procedure FreeKept;
@@ -480,7 +480,7 @@ var
   Code: Integer;
 begin
   Result := '';
-  Exe := ExpandConstant('{app}\arke.exe');
+  Exe := ExpandConstant('{app}\Arke-Q.exe');
   Kept := Exe + '.kept';
   Updating := RegKeyExists(HKA, UninstallKey);
   if not RegQueryStringValue(HKA, UninstallKey, 'DisplayVersion', KeptVersion) then
@@ -492,7 +492,7 @@ begin
   end;
 end;
 
-{ The new program file is there as arke.exe.new (before [Run]): it takes the place of the old one if
+{ The new program file is there as Arke-Q.exe.new (before [Run]): it takes the place of the old one if
   it starts, which security software may prevent. On a first install there is nothing to lose. }
 procedure PutNewIn;
 var
@@ -532,7 +532,7 @@ begin
   { Arke would find the download again and put it in by itself, over and over. The file itself is
     in use while Setup runs. }
   Source := ExpandConstant('{srcexe}');
-  if Pos('\arke\updates\', Lowercase(Source)) > 0 then
+  if Pos('\arke-q\updates\', Lowercase(Source)) > 0 then
   begin
     DeleteFile(Source + '.failed');
     RenameFile(Source + '.minisig', Source + '.failed');
@@ -550,8 +550,8 @@ begin
     ExecAsOriginalUser(Exe, Arguments, '', SW_SHOWNORMAL, ewNoWait, Code);
   end;
   Log(Format('Arke was not installed. The version from before is there: %d', [Ord(Back)]));
-  if DirExists(ExpandConstant('{localappdata}\Arke')) then
-    FileCopy(ExpandConstant('{log}'), ExpandConstant('{localappdata}\Arke\setup-failed.log'), False);
+  if DirExists(ExpandConstant('{localappdata}\Arke-Q')) then
+    FileCopy(ExpandConstant('{log}'), ExpandConstant('{localappdata}\Arke-Q\setup-failed.log'), False);
 end;
 
 { The last thing Setup does, after a failure and a cancel too. }
@@ -600,21 +600,21 @@ begin
     Params := '--uninstall --quiet';
     if KeepSettings then
       Params := Params + ' --keep-settings';
-    Exec(ExpandConstant('{app}\arke.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(ExpandConstant('{app}\Arke-Q.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code);
     { Arke has quit, but Windows may hold its exe a moment longer: wait until it can go. }
     for I := 1 to 30 do
     begin
-      if not FileExists(ExpandConstant('{app}\arke.exe')) then
+      if not FileExists(ExpandConstant('{app}\Arke-Q.exe')) then
         Break;
-      if DeleteFile(ExpandConstant('{app}\arke.exe')) then
+      if DeleteFile(ExpandConstant('{app}\Arke-Q.exe')) then
         Break;
       Sleep(500);
     end;
   end;
-  { There was no arke.exe to undo it (#1723): folders would stay with a program that is gone. }
+  { There was no Arke-Q.exe to undo it (#1723): folders would stay with a program that is gone. }
   if CurUninstallStep = usPostUninstall then
   begin
-    Exe := ExpandConstant('{app}\arke.exe');
+    Exe := ExpandConstant('{app}\Arke-Q.exe');
     if not FileExists(Exe) then
       HandFoldersBack;
   end;

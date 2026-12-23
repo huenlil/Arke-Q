@@ -316,7 +316,7 @@ fn beside(url: &RemoteUrl, what: &str) -> Result<RemoteUrl, RemoteError> {
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
     let folder = url.parent().ok_or(RemoteError::NotFound)?;
-    Ok(folder.join(&format!("arke-{what}-{stamp}-{n}.tmp")))
+    Ok(folder.join(&format!("arke-q-{what}-{stamp}-{n}.tmp")))
 }
 
 /// Puts `new`, already on the server, in the place of what is at `url`. That is renamed out of
@@ -1134,8 +1134,8 @@ fn system_portable() -> Arc<dyn arke_remote::mtp::Portable> {
     system
 }
 
-/// The app's remote hub: host keys in `%APPDATA%\Arke\known_hosts`, downloads
-/// under `%TEMP%\Arke\remote`, passwords in Credential Manager. Applies the saved locations' key
+/// The app's remote hub: host keys in `%APPDATA%\Arke-Q\known_hosts`, downloads
+/// under `%TEMP%\Arke-Q\remote`, passwords in Credential Manager. Applies the saved locations' key
 /// files. Touches no network.
 pub(crate) fn start(
     store: &gpui::Entity<crate::settings::SettingsStore>,

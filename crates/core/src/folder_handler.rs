@@ -26,7 +26,7 @@
 //!
 //! Everything goes through the [`Registry`] trait (the app implements it with the Win32 registry
 //! API; tests use [`MemoryRegistry`]) and the [`BackupStore`] trait (the previous values are saved
-//! to `%APPDATA%\Arke\folder-handler-backup.json` before the first write). Turning it off puts
+//! to `%APPDATA%\Arke-Q\folder-handler-backup.json` before the first write). Turning it off puts
 //! every value back exactly as it was and deletes only the keys Arke created. All operations are
 //! idempotent and safe to repeat after a partial run.
 
@@ -53,7 +53,7 @@ const WIN_E_CLSID: &str = "{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
 /// The shell then calls the running Arke over COM, or COM starts `arke.exe -Embedding`, instead of
 /// the caller starting `arke.exe "%1"` itself, which some programs can't (they block every
 /// program they would start).
-pub const ARKE_CLSID: &str = "{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}";
+pub const ARKE_CLSID: &str = "{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}";
 /// The verb of File Explorer's "Open in new window" (#1528). The shell tells Arke's COM class
 /// which verb it was made for by this name.
 pub const NEW_WINDOW_VERB: &str = "opennewwindow";
@@ -270,7 +270,7 @@ pub fn is_arke_exe(name: &str) -> bool {
     let stem = path
         .file_stem()
         .map_or_default(|s| s.to_string_lossy().to_ascii_lowercase());
-    exe && (stem == "arke" || (stem.starts_with("arke-") && stem != "arke-indexd"))
+    exe && (stem == "arke-q" || (stem.starts_with("arke-q-") && stem != "arke-q-indexd"))
 }
 
 /// The exe path inside `"<exe>"<suffix>`.
@@ -1242,7 +1242,7 @@ mod tests {
     const WIN_E_CMD: &str = r"Software\Classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwindow\command";
     const STOCK_DELEGATE: &str = "{11dbb47c-a525-400b-9e80-a54615a090c0}";
     const COM_SERVER: &str =
-        r"Software\Classes\CLSID\{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}\LocalServer32";
+        r"Software\Classes\CLSID\{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}\LocalServer32";
 
     fn exe() -> &'static Path {
         Path::new(EXE)
@@ -1608,17 +1608,20 @@ mod tests {
     #[test]
     fn release_file_names_count_as_arke() {
         for name in [
-            "arke.exe",
-            "Arke.exe",
-            "arke-0.1.1.exe",
-            "arke-0.1.1-arm64.exe",
-            "arke-0.2.0-nightly.20261112.exe",
+            "Arke-Q.exe",
+            "arke-q.exe",
+            "Arke-Q-1.0.0.exe",
+            "Arke-Q-1.0.0-arm64.exe",
+            "Arke-Q-1.1.0-nightly.20261112.exe",
         ] {
             assert!(is_arke_exe(name), "{name}");
         }
         for name in [
             "fm.exe",
-            "arke-indexd.exe",
+            // Upstream Arke's exe is another program's, never Arke-Q's to undo.
+            "arke.exe",
+            "arke-0.1.1.exe",
+            "arke-q-indexd.exe",
             "arkeology.exe",
             "arke-0.1.1.txt",
         ] {
@@ -1630,7 +1633,7 @@ mod tests {
     fn a_release_exe_is_undone_completely() {
         let reg = MemoryRegistry::default();
         let backup = MemoryBackup::default();
-        let release = Path::new(r"C:\Users\me\Downloads\arke-0.1.1.exe");
+        let release = Path::new(r"C:\Users\me\Downloads\Arke-Q-1.0.0.exe");
         apply(&reg, &backup, release).unwrap();
         let done = restore(&reg, &backup).unwrap();
         assert_eq!(done.left_alone, 0, "nothing mistaken for another program's");
@@ -1642,7 +1645,7 @@ mod tests {
         let reg = MemoryRegistry::default();
         let backup = MemoryBackup::default();
         // What an older build left: its own command recorded as the value before Arke.
-        let old = r#""D:\dist\arke-0.2.0-nightly.20261112.exe" "%1""#;
+        let old = r#""D:\dist\Arke-Q-1.1.0-nightly.20261112.exe" "%1""#;
         backup
             .save(&Backup {
                 version: 1,

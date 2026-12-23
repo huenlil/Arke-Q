@@ -288,6 +288,18 @@ pub(crate) static COMMANDS: &[Command] = &[
         crate::workspace::OpenWorkspaces
     ),
     command!(
+        files "import_qdr_preset",
+        WORKSPACE,
+        [],
+        crate::workspace::ImportQdrPreset
+    ),
+    command!(
+        files "export_qdr_preset",
+        WORKSPACE,
+        [],
+        crate::workspace::ExportQdrPreset
+    ),
+    command!(
         "open_settings",
         WORKSPACE,
         ["ctrl-,"],

@@ -729,8 +729,8 @@ fn the_whats_new_star_line_only_opens_github(cx: &mut TestAppContext) {
 fn release(version: &str) -> Release {
     Release {
         version: version.into(),
-        exe_url: format!("https://example.test/arke-{version}.exe"),
-        exe_name: format!("arke-{version}.exe"),
+        exe_url: format!("https://example.test/Arke-Q-{version}.exe"),
+        exe_name: format!("Arke-Q-{version}.exe"),
         size: 1,
         sha_url: None,
         sig_url: String::new(),

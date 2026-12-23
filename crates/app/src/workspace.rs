@@ -124,6 +124,10 @@ actions!(
         SelectDifferences,
         /// The saved workspaces panel.
         OpenWorkspaces,
+        /// Imports a Q-Dir preset file (.qdr) as a saved workspace and opens it.
+        ImportQdrPreset,
+        /// Exports the open tabs as a Q-Dir preset file (.qdr) to Downloads.
+        ExportQdrPreset,
         /// Collapses the sidebar to a column of icons, or expands it (Ctrl+B, #91).
         ToggleSidebar,
         /// The welcome page (`workspace/welcome.rs`), again, in a tab of its own.

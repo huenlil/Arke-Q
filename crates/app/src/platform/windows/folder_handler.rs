@@ -31,7 +31,7 @@ pub(crate) struct Handler {
 }
 
 impl Handler {
-    /// The real thing: this exe, the current user's registry, `%APPDATA%\Arke`'s backup file.
+    /// The real thing: this exe, the current user's registry, `%APPDATA%\Arke-Q`'s backup file.
     /// `None` when the exe or the settings folder is unknown, or when a test environment asks to
     /// keep the shell alone.
     pub(crate) fn real() -> Option<Self> {
@@ -213,7 +213,7 @@ const fn verbs_without_com() -> VerbMode {
     VerbMode::Command
 }
 
-/// `%APPDATA%\Arke`.
+/// `%APPDATA%\Arke-Q`.
 fn settings_dir() -> Option<PathBuf> {
     crate::settings::default_path()?
         .parent()
@@ -464,7 +464,7 @@ pub(crate) fn describe() -> Vec<String> {
 ///
 /// The one time a portable copy changes the registry (#345): it may be the only Arke left when
 /// the one that opened folders was deleted, and then no folder opens. What it undoes is the other
-/// copy's, so it goes by that one's backup and settings in `%APPDATA%\Arke`, not its own.
+/// copy's, so it goes by that one's backup and settings in `%APPDATA%\Arke-Q`, not its own.
 pub(crate) fn restore_cli() -> bool {
     if !allowed_here(|name| std::env::var_os(name).is_some()) {
         return false;
@@ -482,7 +482,7 @@ pub(crate) fn restore_cli() -> bool {
 /// A portable copy at `exe` starts ([`follow_registration`]): when the per-user registration names
 /// an Arke exe that is gone, or this one (`folder_handler::leftover`), File Explorer opens folders
 /// again, the way `--restore-explorer` does it: by the backup and settings of the copy that
-/// registered (`dir`, `%APPDATA%\Arke`, where a copy that isn't portable keeps them), which turns
+/// registered (`dir`, `%APPDATA%\Arke-Q`, where a copy that isn't portable keeps them), which turns
 /// that setting off, and with only Arke's own values removed, never another program's. Nothing is
 /// registered. Returns whether it restored.
 fn clean_leftover(
@@ -571,7 +571,7 @@ mod tests {
     const DIR_CMD: &str = r"Software\Classes\Folder\shell\open\command";
     const EXPLORE_CMD: &str = r"Software\Classes\Folder\shell\explore\command";
     const COM_SERVER: &str =
-        r"Software\Classes\CLSID\{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}\LocalServer32";
+        r"Software\Classes\CLSID\{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}\LocalServer32";
     const STOCK_DELEGATE: &str = "{11dbb47c-a525-400b-9e80-a54615a090c0}";
 
     fn wait_for(cx: &mut TestAppContext, what: &str, done: impl Fn() -> bool) {

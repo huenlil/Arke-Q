@@ -115,13 +115,13 @@ pub fn agreed(sent: &Request, reply: &Reply) -> Option<Agreed> {
 }
 /// Pipe the installed service listens on.
 #[cfg(windows)]
-pub const PIPE_NAME: &str = r"\\.\pipe\arke-indexd";
+pub const PIPE_NAME: &str = r"\\.\pipe\arke-q-indexd";
 /// Windows service name (SCM).
 #[cfg(windows)]
-pub const SERVICE_NAME: &str = "ArkeIndex";
+pub const SERVICE_NAME: &str = "ArkeQIndex";
 /// Socket the installed service listens on (systemd's `RuntimeDirectory`).
 #[cfg(target_os = "linux")]
-pub const SOCKET_PATH: &str = "/run/arke-indexd/socket";
+pub const SOCKET_PATH: &str = "/run/arke-q-indexd/socket";
 /// Maximum message length.
 pub const MAX_FRAME: usize = 16 * 1024 * 1024;
 

@@ -47,10 +47,10 @@ const BUCKETS: [(u32, &str); 4] = [
 ];
 
 /// Arke's own folder of failures, under the cache's `fail`.
-const FAIL_DIR: &str = "arke";
+const FAIL_DIR: &str = "arke-q";
 
 /// What the cache's pictures Arke writes say made them.
-const SOFTWARE: &str = "Arke";
+const SOFTWARE: &str = "Arke-Q";
 
 /// Largest cached picture read: thumbnails are a few hundred kilobytes at most.
 const MAX_CACHED: u64 = 32 * 1024 * 1024;
@@ -938,7 +938,7 @@ mod tests {
         .unwrap();
         let second = with_text(
             &first,
-            &[("Thumb::URI", "file:///new"), ("Software", "Arke")],
+            &[("Thumb::URI", "file:///new"), ("Software", "Arke-Q")],
         )
         .unwrap();
         let mut text = png_text(&second);
@@ -947,7 +947,7 @@ mod tests {
             text,
             [
                 ("Other".to_owned(), "kept".to_owned()),
-                ("Software".to_owned(), "Arke".to_owned()),
+                ("Software".to_owned(), "Arke-Q".to_owned()),
                 ("Thumb::URI".to_owned(), "file:///new".to_owned()),
             ]
         );
@@ -1044,7 +1044,7 @@ mod tests {
         // No temporary file left behind.
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
         let text = png_text(&std::fs::read(&file).unwrap());
-        assert!(text.contains(&("Software".to_owned(), "Arke".to_owned())));
+        assert!(text.contains(&("Software".to_owned(), "Arke-Q".to_owned())));
         assert!(text.contains(&("Thumb::Size".to_owned(), "1234".to_owned())));
         // Found for its size and smaller ones, from the bigger folder.
         assert!(cache.find(&source, 256).is_some());

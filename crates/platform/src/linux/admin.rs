@@ -63,9 +63,9 @@ use crate::types::{
 /// The argument that starts Arke's program as the helper (and as nothing else, under `pkexec`).
 pub const HELPER_ARG: &str = "--admin-helper";
 /// The polkit action the packages install for the helper ([`policy`]).
-pub const ACTION_ID: &str = "io.github.koimsurai.Arke.file-operations";
+pub const ACTION_ID: &str = "io.github.huenlil.Arke-Q.file-operations";
 /// Where the packages put the program, which the polkit action names.
-pub const PACKAGED_PROGRAM: &str = "/usr/bin/arke";
+pub const PACKAGED_PROGRAM: &str = "/usr/bin/Arke-Q";
 
 /// The longest request line the helper reads: room for a copy of a large selection.
 pub const MAX_REQUEST: usize = 64 * 1024 * 1024;
@@ -1379,7 +1379,7 @@ fn xml(text: &str) -> String {
 }
 
 /// The polkit action file the packages install
-/// (`/usr/share/polkit-1/actions/io.github.koimsurai.Arke.policy`): running the helper of
+/// (`/usr/share/polkit-1/actions/io.github.huenlil.Arke-Q.policy`): running the helper of
 /// [`PACKAGED_PROGRAM`] needs an administrator's password, which the session keeps for a few
 /// minutes (`auth_admin_keep`), and the prompt says why in the user's language. Without it (a
 /// copy installed in the home folder), `pkexec` asks with its own words, every time.
@@ -2052,7 +2052,7 @@ mod tests {
             },
         ]);
         assert!(text.contains("<allow_active>auth_admin_keep</allow_active>"));
-        assert!(text.contains(">/usr/bin/arke</annotate>"));
+        assert!(text.contains(">/usr/bin/Arke-Q</annotate>"));
         assert!(text.contains(">--admin-helper</annotate>"));
         assert!(text.contains("<message>Arke needs &lt;permission&gt; &amp; more</message>"));
         assert!(text.contains("<description xml:lang=\"zh_TW\">"));

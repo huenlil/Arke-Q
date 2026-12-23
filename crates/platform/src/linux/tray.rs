@@ -224,7 +224,7 @@ impl ksni::Tray for Item {
     }
 
     fn title(&self) -> String {
-        "Arke".to_owned()
+        "Arke-Q".to_owned()
     }
 
     /// Arke's icon name only when the icon theme has it: GNOME's AppIndicator extension shows a
@@ -244,7 +244,7 @@ impl ksni::Tray for Item {
 
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
-            title: "Arke".to_owned(),
+            title: "Arke-Q".to_owned(),
             ..Default::default()
         }
     }
