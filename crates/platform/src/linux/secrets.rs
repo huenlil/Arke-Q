@@ -303,7 +303,7 @@ mod tests {
         assert_eq!(attributes.get("server"), Some(&"nas.local"));
         assert_eq!(attributes.get("user"), Some(&"me"));
         assert_eq!(attributes.len(), 3);
-        assert_eq!(label("nas.local"), "Arke: nas.local");
+        assert_eq!(label("nas.local"), "Arke-Q: nas.local");
     }
 
     /// Against a real keyring: run alone on a session bus of its own with an unlocked keyring

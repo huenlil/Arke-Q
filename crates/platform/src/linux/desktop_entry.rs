@@ -540,8 +540,8 @@ mod tests {
         let root = dir.path();
         let icon = format!("icons/hicolor/48x48/apps/{APP_ID}.png");
         // A bundle with nothing in it but what the installer looks for.
-        let app = root.join("bundle/arke.app");
-        script(&app.join("bin"), "arke", "echo arke 0.0.0");
+        let app = root.join("bundle/Arke-Q.app");
+        script(&app.join("bin"), "Arke-Q", "echo Arke-Q 0.0.0");
         for (file, text) in [
             (icon.clone(), "png"),
             (format!("applications/{APP_ID}.desktop"), "Exec=arke %U\n"),
@@ -556,7 +556,7 @@ mod tests {
             .arg(&tarball)
             .arg("-C")
             .arg(root.join("bundle"))
-            .arg("arke.app")
+            .arg("Arke-Q.app")
             .status()
             .unwrap();
         assert!(packed.success());

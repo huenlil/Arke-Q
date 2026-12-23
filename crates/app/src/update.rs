@@ -2518,7 +2518,7 @@ mod tests {
             for (path, data) in [
                 ("./arke.app/share/doc/arke/LICENSE", &b"license"[..]),
                 ("./Arke-Q.app/bin/Arke-Q", &b"new program"[..]),
-                ("./Arke-Q.app/bin/Arke-Q-video-host", &b"new host"[..]),
+                ("./Arke-Q.app/bin/arke-q-video-host", &b"new host"[..]),
             ] {
                 let mut header = tar::Header::new_gnu();
                 header.set_size(data.len() as u64);

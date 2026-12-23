@@ -547,7 +547,7 @@ mod tests {
             out.contains(r#"<bookmark:application name="gedit" exec="&apos;gedit %u&apos;" modified="2024-05-02T10:00:00Z" count="1"/>"#),
             "{out}"
         );
-        assert!(out.contains(r#"name="Arke""#));
+        assert!(out.contains(r#"name="Arke-Q""#));
         assert_eq!(parse(&out)[0].path, path);
         assert_eq!(parse(&out).len(), 3);
     }

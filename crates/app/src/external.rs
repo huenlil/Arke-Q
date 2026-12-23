@@ -913,9 +913,9 @@ mod tests {
             String::from_utf8(bytes[3..].to_vec()).unwrap(),
             "C:\\相片\\a.jpg\r\nD:\\b\r\n"
         );
-        assert!(is_list_name(OsStr::new("arke-list-12-0.txt")));
+        assert!(is_list_name(OsStr::new("arke-q-list-12-0.txt")));
         assert!(is_list_name(OsStr::new("arke-teracopy-12-0.TXT")));
-        assert!(!is_list_name(OsStr::new("arke-list-12-0.log")));
+        assert!(!is_list_name(OsStr::new("arke-q-list-12-0.log")));
         assert!(!is_list_name(OsStr::new("notes.txt")));
     }
 
