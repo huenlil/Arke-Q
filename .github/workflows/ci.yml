@@ -1,11 +1,7 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
   pull_request:
-  schedule:
-    - cron: "0 19 * * *" # nightly run catches new advisories and records coverage
   workflow_dispatch:
 
 permissions:
@@ -214,7 +210,7 @@ jobs:
 
   coverage:
     name: coverage
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
