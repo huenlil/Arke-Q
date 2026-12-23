@@ -1265,13 +1265,6 @@ fn cmd_build(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
             exe.display(),
             len as f64 / 1_048_576.0
         );
-        // The inherited release workflow's size-budget step globs
-        // dist/arke-*.exe and fails under `bash -e` when nothing matches;
-        // leave a same-bytes alias for it. It is not in `packaged`, so
-        // publish never uploads it.
-        let alias = dist.join(format!("arke-{version}{}.exe", arch.suffix));
-        std::fs::copy(&exe, &alias)
-            .with_context(|| format!("copying {} to {}", exe.display(), alias.display()))?;
         packaged.push(exe);
         // Its symbols, from the same link: only these match this exe's offsets.
         let pdb = dist.join(pdb_name(&version, arch));

@@ -1,8 +1,7 @@
 //! Arke-Q's mark in the UI: 16 px at the top of the sidebar and a larger one on the About page.
 //!
 //! The mark is multi-color, so it is a PNG (`cargo run -p genicon` renders it from the SVGs at 2x)
-//! rather than an SVG drawn as a one-color mask like the UI icons. The PNGs are embedded as
-//! base64 text (assets/brand/*.b64) so the build needs no binary icon files in the repo.
+//! rather than an SVG drawn as a one-color mask like the UI icons.
 
 use std::sync::{Arc, LazyLock};
 
@@ -10,36 +9,12 @@ use gpui::{AnyElement, Image, ImageFormat, IntoElement, ParentElement, Styled, d
 
 use crate::theme;
 
-include!("../assets/brand/base64_decode.rs");
+static SMALL: LazyLock<Arc<Image>> =
+    LazyLock::new(|| png(include_bytes!("../assets/brand/arke-q-32.png")));
+static LARGE: LazyLock<Arc<Image>> =
+    LazyLock::new(|| png(include_bytes!("../assets/brand/arke-q-96.png")));
 
-static SMALL: LazyLock<Arc<Image>> = LazyLock::new(|| {
-    png(&decode_base64(include_str!(
-        "../assets/brand/arke-q-32.png.b64"
-    )))
-});
-static LARGE: LazyLock<Arc<Image>> = LazyLock::new(|| {
-    png(&decode_base64(include_str!(
-        "../assets/brand/arke-q-96.png.b64"
-    )))
-});
-
-/// The 96 px mark as PNG bytes (Linux tray icon), decoded from the embedded
-/// base64 copy.
-pub(crate) fn icon_png_96() -> &'static [u8] {
-    static BYTES: LazyLock<Vec<u8>> =
-        LazyLock::new(|| decode_base64(include_str!("../assets/brand/arke-q-96.png.b64")));
-    &BYTES
-}
-
-/// The Windows .ico bytes (Linux menu icons are its PNG images), decoded
-/// from the embedded base64 copy.
-pub(crate) fn icon_ico() -> &'static [u8] {
-    static BYTES: LazyLock<Vec<u8>> =
-        LazyLock::new(|| decode_base64(include_str!("../assets/brand/arke-q.ico.b64")));
-    &BYTES
-}
-
-fn png(bytes: &[u8]) -> Arc<Image> {
+fn png(bytes: &'static [u8]) -> Arc<Image> {
     Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))
 }
 
