@@ -4,7 +4,7 @@ use super::*;
 
 #[gpui::test]
 fn restores_last_session_tabs(cx: &mut TestAppContext) {
-    use crate::settings::{Session, SessionTab};
+    use crate::settings::{LayoutPreset, Session, SessionTab};
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\t", vec![dir("one"), dir("two")]);
     fs.insert_many(r"C:\t\one", 1);
@@ -30,6 +30,8 @@ fn restores_last_session_tabs(cx: &mut TestAppContext) {
                 home: false,
                 page: None,
                 expanded: Vec::new(),
+                quadrant: 0,
+                quad_active: false,
                 other: serde_json::Map::new(),
             },
             SessionTab {
@@ -42,11 +44,14 @@ fn restores_last_session_tabs(cx: &mut TestAppContext) {
                 home: false,
                 page: None,
                 expanded: Vec::new(),
+                quadrant: 0,
+                quad_active: true,
                 other: serde_json::Map::new(),
             },
         ],
         active: 1,
-        other: serde_json::Map::new(),
+        pane_layout: Some(LayoutPreset::ClassicDual),
+        ..crate::settings::Session::default()
     };
     let services = Services {
         fs,
@@ -97,7 +102,7 @@ fn restores_last_session_tabs(cx: &mut TestAppContext) {
 /// A window closed while Home showed comes back on Home, over the folder it was opened from (#98).
 #[gpui::test]
 fn restores_home_from_the_last_session(cx: &mut TestAppContext) {
-    use crate::settings::{Session, SessionTab};
+    use crate::settings::{LayoutPreset, Session, SessionTab};
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\t", vec![dir("one")]);
     arke_core::fs::mark_ui_thread();
@@ -120,10 +125,13 @@ fn restores_home_from_the_last_session(cx: &mut TestAppContext) {
             home: true,
             page: None,
             expanded: Vec::new(),
+            quadrant: 0,
+            quad_active: true,
             other: serde_json::Map::new(),
         }],
         active: 0,
-        other: serde_json::Map::new(),
+        pane_layout: Some(LayoutPreset::ClassicSingle),
+        ..crate::settings::Session::default()
     };
     let services = Services {
         fs,
@@ -195,7 +203,7 @@ fn the_cold_start_is_timed_on_the_tab_shown(cx: &mut TestAppContext) {
         workspace: None,
         tabs: vec![saved_tab(r"C:\a", false), saved_tab(r"C:\b", false)],
         active: 1,
-        other: serde_json::Map::new(),
+        ..crate::settings::Session::default()
     };
     let process_start = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
     let (ws, cx) = cold_window(cx, fs, session, process_start, None);
@@ -224,7 +232,7 @@ fn a_folder_under_home_is_not_a_cold_start(cx: &mut TestAppContext) {
         workspace: None,
         tabs: vec![saved_tab(r"C:\a", true)],
         active: 0,
-        other: serde_json::Map::new(),
+        ..crate::settings::Session::default()
     };
     let process_start = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
     let (ws, cx) = cold_window(cx, fs, session, process_start, None);
@@ -246,7 +254,7 @@ fn a_later_folder_is_not_the_cold_starts_listing(cx: &mut TestAppContext) {
         workspace: None,
         tabs: vec![saved_tab(r"C:\a", false)],
         active: 0,
-        other: serde_json::Map::new(),
+        ..crate::settings::Session::default()
     };
     let process_start = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
     let (ws, cx) = cold_window(cx, Arc::clone(&fs), session, process_start, None);
@@ -277,7 +285,7 @@ fn a_window_opened_on_request_is_timed_from_the_request(cx: &mut TestAppContext)
         workspace: None,
         tabs: vec![saved_tab(r"C:\a", false)],
         active: 0,
-        other: serde_json::Map::new(),
+        ..crate::settings::Session::default()
     };
     let hours_ago = Instant::now().checked_sub(Duration::from_hours(2)).unwrap();
     crate::explorer::mark_process_start(hours_ago);

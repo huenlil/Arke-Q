@@ -175,6 +175,13 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.is_quad() {
+            // "Open in split pane" in quad: a new tab in the next quadrant, shown there.
+            let quadrant = (self.tabs[tab_ix].quadrant + 1) % 4;
+            let at = self.quadrant_span(quadrant).1;
+            self.insert_tab_in_quadrant(path, quadrant, at, true, window, cx);
+            return;
+        }
         if self.tabs[tab_ix].is_split() {
             let other = 1 - from_pane.min(1);
             let view = self.tabs[tab_ix].panes[other].view.clone();
@@ -235,7 +242,7 @@ impl Workspace {
             let from_pane = self.tabs[tab_ix].active_pane;
             self.open_in_split(tab_ix, from_pane, path, window, cx);
         } else {
-            let at = self.tabs.len();
+            let at = self.new_tab_slot();
             if *source == Source::Current {
                 // "New tab here" (the row of an empty box) asks for a second tab on this folder.
                 // The same path typed goes through the one-tab-per-folder check like any other.

@@ -35,6 +35,8 @@ pub(crate) struct MovedTab {
     name: Option<String>,
     synced: bool,
     home: bool,
+    /// Quad layouts: the quadrant it came from (a classic window keeps it for later).
+    quadrant: usize,
 }
 
 impl MovedTab {
@@ -376,6 +378,7 @@ impl Workspace {
             name: tab.name.clone().filter(|_| tab.pinned),
             synced: tab.synced && panes.len() > 1,
             home: self.tab_has_home(ix),
+            quadrant: tab.quadrant,
             panes,
         })
     }
@@ -392,12 +395,25 @@ impl Workspace {
         let Some(first) = moved.first_folder().map(Path::to_path_buf) else {
             return;
         };
-        let at = if moved.pinned {
+        // Quad: it lands in the quadrant it was dropped on (the tab before the drop
+        // point), or the active quadrant at the end of the list.
+        let quadrant = if self.is_quad() {
+            if at == 0 {
+                self.tabs.first().map_or(0, |t| t.quadrant)
+            } else if at >= self.tabs.len() {
+                self.quad_active_quadrant
+            } else {
+                self.tabs[at - 1].quadrant
+            }
+        } else {
+            moved.quadrant
+        };
+        let at = if moved.pinned && !self.is_quad() {
             at.min(self.pinned_count())
         } else {
             at
         };
-        let ix = self.insert_tab(first, at, true, window, cx);
+        let ix = self.insert_tab_in_quadrant(first, quadrant, at, true, window, cx);
         let id = self.tabs[ix].id;
         if moved.pinned {
             self.tabs[ix].pinned = true;
@@ -437,8 +453,22 @@ impl Workspace {
             return;
         };
         let second = panes.next();
-        if let Some((path, _)) = &second {
-            self.split(ix, path.clone(), window, cx);
+        if let Some((path, history)) = &second {
+            if self.is_quad() {
+                // Quad tabs have one pane: the other side is a tab in the same quadrant.
+                let quadrant = self.tabs[ix].quadrant;
+                let at = self.quadrant_span(quadrant).1;
+                let second_ix =
+                    self.insert_tab_in_quadrant(path.clone(), quadrant, at, false, window, cx);
+                let view = self.tabs[second_ix].view().clone();
+                let history = history.clone();
+                view.update(cx, |e, cx| {
+                    e.history = history;
+                    cx.notify();
+                });
+            } else {
+                self.split(ix, path.clone(), window, cx);
+            }
         }
         let histories = std::iter::once(first).chain(second.map(|(_, h)| h));
         let Some(tab) = self.tabs.get_mut(ix) else {
@@ -474,10 +504,22 @@ impl Workspace {
             window.remove_window();
             return;
         }
-        self.tabs.remove(ix);
+        // Quad: its quadrant keeps a Home tab when this was its last.
+        if self.is_quad() && self.quadrant_tabs(self.tabs[ix].quadrant).len() <= 1 {
+            let quadrant = self.tabs[ix].quadrant;
+            let at = self.quadrant_span(quadrant).1;
+            self.insert_tab_in_quadrant(super::home(), quadrant, at, false, window, cx);
+            let Some(ix) = self.tabs.iter().position(|t| t.id == id) else {
+                return;
+            };
+            self.tabs.remove(ix);
+        } else {
+            self.tabs.remove(ix);
+        }
         if self.active > ix || self.active >= self.tabs.len() {
             self.active = self.active.saturating_sub(1);
         }
+        self.note_active_tab();
         self.focus_active(window, cx);
         cx.notify();
     }

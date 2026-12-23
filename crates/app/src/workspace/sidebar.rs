@@ -111,6 +111,16 @@ pub(super) enum SidebarAction {
     /// Names a pinned tab in place.
     RenameTab(usize),
     TogglePinTab(usize),
+    /// Quad: moves tab `tab` to quadrant `quadrant`.
+    MoveTabToQuadrant {
+        tab: usize,
+        quadrant: usize,
+    },
+    /// A layout preset row (the Tabs heading's menu); `current` is checked.
+    SetLayout {
+        layout: crate::settings::LayoutPreset,
+        current: bool,
+    },
     ReopenClosedTab,
     Unsplit(usize),
     /// Close a split tab's active side (Ctrl+W).
@@ -328,6 +338,9 @@ pub(super) struct TabRow {
     /// The page over the active pane, whose icon the tab shows instead of a folder's.
     pub(super) page: Option<Icon>,
     pub(super) pinned: bool,
+    /// Quad layouts: the quadrant this tab belongs to, badged Q1–Q4 in the list (the
+    /// list is grouped by quadrant). `None` in classic layouts.
+    pub(super) quadrant: Option<usize>,
     /// The side of a split tab that has the keyboard.
     pub(super) active_pane: usize,
     /// The full path of its folders, on hover (`Workspace::tip_of`).
@@ -406,6 +419,8 @@ pub(super) struct TabsSnapshot {
     pub(super) rows: Vec<TabRow>,
     /// The active tab.
     pub(super) active: usize,
+    /// The window's layout preset (the layout button in the Tabs heading).
+    pub(super) pane_layout: crate::settings::LayoutPreset,
     /// The tab being dragged (`TabDrag::tab`).
     pub(super) dragged: Option<usize>,
     /// The tabs' slides (`TabDrag::tabs`).
@@ -418,6 +433,7 @@ impl PartialEq for TabsSnapshot {
     fn eq(&self, other: &Self) -> bool {
         self.rows == other.rows
             && self.active == other.active
+            && self.pane_layout == other.pane_layout
             && self.dragged == other.dragged
             && Rc::ptr_eq(&self.reorder, &other.reorder)
             && Rc::ptr_eq(&self.layout, &other.layout)
@@ -1078,6 +1094,7 @@ impl Workspace {
                     .collect(),
                 titles,
                 pinned: tab.pinned,
+                quadrant: self.is_quad().then_some(tab.quadrant),
                 active_pane: tab.active_pane,
                 flash: self.tab_flash(ix),
                 drop_folder: self.tab_drop_folder(ix, cx),
@@ -1087,6 +1104,7 @@ impl Workspace {
         let tabs = TabsSnapshot {
             rows,
             active: self.active,
+            pane_layout: self.layout,
             dragged: self.tab_drag.tab,
             reorder: Rc::clone(&self.tab_drag.tabs),
             layout: Rc::clone(&self.tab_layout),
@@ -1285,6 +1303,7 @@ mod tab_row_tests {
             folders: Vec::new(),
             page: None,
             pinned,
+            quadrant: None,
             active_pane: 0,
             tip: tip.map(str::to_owned),
             flash: None,

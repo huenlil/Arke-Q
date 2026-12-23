@@ -404,7 +404,7 @@ impl Explorer {
                     let preview = preview_button(self.display.preview_pane, cx);
                     tools.push(self.bar_item(Item::Preview, preview, cx));
                 }
-                Item::Split if shown => {
+                Item::Split if shown && self.pane.quadrant.is_none() => {
                     let split = split_button(
                         self.pane.split,
                         cx.listener(|_, _: &ClickEvent, _, cx| {
@@ -737,7 +737,10 @@ impl Explorer {
         };
         // The preview and split toggles, which never fold, unless hidden.
         let fixed = toggle
-            * f32::from(u8::from(bar.shows(Item::Preview)) + u8::from(bar.shows(Item::Split)));
+            * f32::from(
+                u8::from(bar.shows(Item::Preview))
+                    + u8::from(bar.shows(Item::Split) && self.pane.quadrant.is_none()),
+            );
         // The view options button: padding, the view's icon, a gap and the chevron.
         let view = theme::s_6() * 2. + theme::icon() + theme::s_2() + theme::icon_sm();
         let parts = RowParts {

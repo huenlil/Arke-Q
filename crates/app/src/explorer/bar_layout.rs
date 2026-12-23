@@ -242,6 +242,8 @@ impl Explorer {
                         Item::Sort => !self.search.mode,
                         Item::Sync => self.pane.pair_toggles && self.pane.syncable,
                         Item::Compare => self.pane.pair_toggles,
+                        // Quad has no split toggle: quadrants are the panes.
+                        Item::Split => self.pane.quadrant.is_none(),
                         _ => true,
                     };
                     // Hidden, the view switcher still has View options in its place.

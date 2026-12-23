@@ -63,6 +63,7 @@ impl Workspace {
         let shown = self.saved.shown();
         let mut tabs: Vec<crate::settings::SessionTab> = Vec::with_capacity(self.tabs.len());
         let mut shown_tabs = Vec::new();
+        let mut active_kept = 0;
         for (ix, tab) in self.tabs.iter().enumerate() {
             let panes: Vec<PathBuf> = tab
                 .panes
@@ -74,6 +75,9 @@ impl Workspace {
             }
             if shown.is_some_and(|s| s.has(tab.id)) {
                 shown_tabs.push(tabs.len());
+            }
+            if ix <= self.active {
+                active_kept = tabs.len();
             }
             // One list per pane kept above (those with a path), none when nothing is expanded.
             let folds: Vec<Vec<String>> = if expanded {
@@ -100,6 +104,8 @@ impl Workspace {
                 synced: tab.synced && panes.len() > 1,
                 home: self.tab_has_home(ix),
                 page: self.tab_page(ix),
+                quadrant: tab.quadrant,
+                quad_active: self.quadrant_active_ix(tab.quadrant) == Some(ix),
                 panes,
                 other: serde_json::Map::new(),
             });
@@ -113,8 +119,12 @@ impl Workspace {
                     other: serde_json::Map::new(),
                 });
         crate::settings::Session {
-            active: self.active.min(tabs.len().saturating_sub(1)),
+            active: active_kept.min(tabs.len().saturating_sub(1)),
             tabs,
+            pane_layout: Some(self.layout),
+            quad_col_ratio: self.quad_col_ratio,
+            quad_row_ratio: self.quad_row_ratio,
+            quad_active_quadrant: self.quad_active_quadrant,
             workspace,
             other: serde_json::Map::new(),
         }
@@ -129,6 +139,7 @@ impl Workspace {
         // workspace.
         let mut kept = 0;
         let mut shown_tabs = Vec::new();
+        let mut active_kept = 0;
         for (ix, tab) in self.tabs.iter().enumerate() {
             let saved_tab = saved.tabs.get(kept);
             let mut panes = 0;
@@ -150,6 +161,9 @@ impl Workspace {
                 return false;
             };
             // Compared exactly, as the derived `PartialEq` of `SessionTab` does (the ratio too).
+            if ix <= self.active {
+                active_kept = kept;
+            }
             let want = (
                 tab.active_pane.min(panes - 1),
                 tab.ratio,
@@ -157,6 +171,8 @@ impl Workspace {
                 tab.synced && panes > 1,
                 self.tab_has_home(ix),
                 self.tab_page(ix),
+                tab.quadrant,
+                self.quadrant_active_ix(tab.quadrant) == Some(ix),
             );
             let have = (
                 saved_tab.active_pane,
@@ -165,6 +181,8 @@ impl Workspace {
                 saved_tab.synced,
                 saved_tab.home,
                 saved_tab.page,
+                saved_tab.quadrant,
+                saved_tab.quad_active,
             );
             let own_name = tab.name.as_deref().filter(|_| tab.pinned);
             if saved_tab.panes.len() != panes
@@ -182,7 +200,11 @@ impl Workspace {
             .filter(|_| !shown_tabs.is_empty())
             .map(|s| (s.name(), shown_tabs.as_slice()));
         kept == saved.tabs.len()
-            && saved.active == self.active.min(kept.saturating_sub(1))
+            && saved.active == active_kept.min(kept.saturating_sub(1))
+            && saved.pane_layout == Some(self.layout)
+            && saved.quad_col_ratio.to_bits() == self.quad_col_ratio.to_bits()
+            && saved.quad_row_ratio.to_bits() == self.quad_row_ratio.to_bits()
+            && saved.quad_active_quadrant == self.quad_active_quadrant
             && saved
                 .workspace
                 .as_ref()

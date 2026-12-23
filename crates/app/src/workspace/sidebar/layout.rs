@@ -443,7 +443,7 @@ impl Sidebar {
             .on_mouse_down(
                 MouseButton::Right,
                 self.on_window(|this, e: &MouseDownEvent, _, cx| {
-                    let items = Workspace::tabs_heading_menu(cx);
+                    let items = Workspace::tabs_heading_menu(this.layout, cx);
                     this.open_sidebar_menu(e.position, items, cx);
                 }),
             )
@@ -484,6 +484,11 @@ impl Sidebar {
                     )
                     .child(self.new_tab_button(cx))
                     .child(Workspace::workspaces_button(self.workspace.clone()))
+                    .child(Workspace::layout_cycle_button_for(
+                        self.props.tabs.pane_layout,
+                        self.workspace.clone(),
+                        cx,
+                    ))
                     .child(tab_layout_button(false)),
             });
         self.nav_row(
@@ -497,7 +502,10 @@ impl Sidebar {
                 // Ctrl+Tab.
                 open: Rc::new(|_, _, _| {}),
                 expand: None,
-                menu: Some(Rc::new(|_, cx| Workspace::tabs_heading_menu(cx))),
+                menu: Some(Rc::new({
+                    let current = self.props.tabs.pane_layout;
+                    move |_, cx| Workspace::tabs_heading_menu(current, cx)
+                })),
                 pin: None,
                 section: Some(Item::Tabs),
             },

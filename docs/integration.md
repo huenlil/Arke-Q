@@ -121,9 +121,13 @@ ignored.
     {
       "hwnd": "0x1A2B3C",
       "active": true,
+      "layout": "classic_dual",
+      "active_quadrant": 0,
       "tabs": [
         {
           "active": true,
+          "quadrant": 0,
+          "active_in_quadrant": true,
           "panes": [
             {
               "active": true,
@@ -139,6 +143,8 @@ ignored.
         },
         {
           "active": false,
+          "quadrant": 0,
+          "active_in_quadrant": false,
           "panes": [
             { "active": true, "location": { "kind": "home" }, "selection": [] }
           ]
@@ -152,6 +158,11 @@ ignored.
 - The structure is Arke's own: windows, their tabs, and each tab's panes (two in split view).
 - Each level has exactly one `active: true`. `windows` are front to back (Z-order), so the first,
   active window is the one used last.
+- `layout` is the window's layout preset: `classic_single`, `classic_dual`, `quad_grid` or
+  `quad_columns`. In a quad layout each tab's `quadrant` (0–3) says which quadrant it belongs
+  to, `active_in_quadrant` marks each quadrant's active tab, and the window's
+  `active_quadrant` is the one with the keyboard; `tabs[].active` still marks exactly one tab,
+  the active quadrant's. In classic layouts `quadrant` is the tab's remembered quadrant.
 - `hwnd` is the window's handle in hex, for sending it `WM_COPYDATA` or activating it.
 - `selection` holds full paths (URLs on a server), in list order. In search results it is the
   result under the cursor, also as a full path.

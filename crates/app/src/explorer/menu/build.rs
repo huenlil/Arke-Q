@@ -878,11 +878,16 @@ impl Explorer {
                 C::MoveToNewFolder,
             ));
         }
-        // Split view: Alt+C / Alt+M are hard to find from the keyboard alone.
+        // Split view (quad: the next quadrant): Alt+C / Alt+M are hard to find alone.
         if self.pane.peer.is_some() {
             entries.push(MenuEntry::Separator);
-            entries.push(item(t!("menu.copy_to_other_pane"), KEYED, C::CopyToPeer));
-            entries.push(item(t!("menu.move_to_other_pane"), KEYED, C::MoveToPeer));
+            if self.pane.quadrant.is_some() {
+                entries.push(item(t!("menu.copy_to_next_quadrant"), KEYED, C::CopyToPeer));
+                entries.push(item(t!("menu.move_to_next_quadrant"), KEYED, C::MoveToPeer));
+            } else {
+                entries.push(item(t!("menu.copy_to_other_pane"), KEYED, C::CopyToPeer));
+                entries.push(item(t!("menu.move_to_other_pane"), KEYED, C::MoveToPeer));
+            }
         }
         entries.push(MenuEntry::Separator);
         if all_folders {
@@ -893,7 +898,11 @@ impl Explorer {
             ));
         }
         if single && *is_dir {
-            entries.push(item(t!("menu.open_in_split"), None, C::OpenInSplit));
+            if self.pane.quadrant.is_some() {
+                entries.push(item(t!("menu.open_in_next_quadrant"), None, C::OpenInSplit));
+            } else {
+                entries.push(item(t!("menu.open_in_split"), None, C::OpenInSplit));
+            }
         }
         // Into this folder, when the clipboard has something to paste (a format check only). It
         // has no key of its own on the right: Ctrl+V pastes into the folder shown (#1087).

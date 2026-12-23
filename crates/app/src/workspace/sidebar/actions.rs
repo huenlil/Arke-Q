@@ -292,6 +292,12 @@ impl Workspace {
             SidebarAction::CloseDuplicateTabs => self.close_duplicate_tabs(window, cx),
             SidebarAction::RenameTab(ix) => self.start_tab_rename(ix, window, cx),
             SidebarAction::TogglePinTab(ix) => self.toggle_pin(ix, cx),
+            SidebarAction::MoveTabToQuadrant { tab, quadrant } => {
+                self.move_tab_to_quadrant(tab, quadrant, window, cx);
+            }
+            SidebarAction::SetLayout { layout, .. } => {
+                self.apply_layout(layout, window, cx);
+            }
             SidebarAction::ReopenClosedTab => {
                 self.reopen_closed_tab(&super::super::ReopenClosedTab, window, cx);
             }

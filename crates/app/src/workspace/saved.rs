@@ -264,8 +264,7 @@ impl Workspace {
         }
         let snapshot = self.workspace_snapshot(cx);
         let base = self.name_from_tabs(snapshot.tabs.len(), cx);
-        let panel =
-            cx.new(|cx| WorkspacesPanel::new(snapshot.tabs, snapshot.active, &base, window, cx));
+        let panel = cx.new(|cx| WorkspacesPanel::new(snapshot, &base, window, cx));
         let events = cx.subscribe_in(&panel, window, |this, panel, event, window, cx| {
             if let PanelEvent::Renamed { from, to } = event {
                 // The panel stays open; the name shown beside the tabs follows.
@@ -399,6 +398,11 @@ impl Workspace {
         let Some(saved) = saved.filter(|w| !w.tabs.is_empty()) else {
             return;
         };
+        // The preset's layout comes with its tabs (old presets: classic).
+        self.layout = saved.layout_preset();
+        self.quad_col_ratio = saved.quad_col_ratio;
+        self.quad_row_ratio = saved.quad_row_ratio;
+        self.quad_active_quadrant = saved.quad_active_quadrant.min(3);
         let replaced: Vec<u64> = self
             .tabs
             .iter()
@@ -428,7 +432,16 @@ impl Workspace {
                 })
                 .flatten();
             let id = match already {
-                Some((id, _)) => *id,
+                Some((id, _)) => {
+                    // A pinned tab already open takes the preset's quadrant for it.
+                    if let Some(open) = self.tabs.iter_mut().find(|t| t.id == *id) {
+                        open.quadrant = tab.quadrant.min(3);
+                        if tab.quad_active {
+                            self.quad_active_tabs[open.quadrant] = Some(*id);
+                        }
+                    }
+                    *id
+                }
                 None => match self.open_saved_tab(tab, window, cx) {
                     Some(id) => id,
                     None => continue,
@@ -442,6 +455,7 @@ impl Workspace {
         }
         self.close_replaced(&replaced, cx);
         self.keep_pins_first();
+        self.ensure_quadrants(window, cx);
         self.saved.shown = (!opened.is_empty()).then(|| ShownWorkspace {
             name: saved.name.clone(),
             tabs: opened,
@@ -452,11 +466,12 @@ impl Workspace {
             .iter()
             .position(|t| Some(t.id) == active)
             .unwrap_or(0);
+        self.note_active_tab();
         self.focus_active(window, cx);
         cx.notify();
     }
 
-    /// Opens one saved tab at the end; returns its id.
+    /// Opens one saved tab at the end of its quadrant; returns its id.
     fn open_saved_tab(
         &mut self,
         saved: &SessionTab,
@@ -464,10 +479,20 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Option<u64> {
         let first = saved.panes.first()?.clone();
-        let at = self.tabs.len();
-        let ix = self.insert_tab(first, at, false, window, cx);
+        let quadrant = saved.quadrant.min(3);
+        let at = if self.is_quad() {
+            self.quadrant_span(quadrant).1
+        } else {
+            self.tabs.len()
+        };
+        let ix = self.insert_tab_in_quadrant(first, quadrant, at, false, window, cx);
         if let Some(second) = saved.panes.get(1) {
-            self.split(ix, second.clone(), window, cx);
+            if self.is_quad() {
+                // Quad tabs have one pane: the other side is a tab in the same quadrant.
+                self.insert_tab_in_quadrant(second.clone(), quadrant, ix + 1, false, window, cx);
+            } else {
+                self.split(ix, second.clone(), window, cx);
+            }
         }
         let tab = self.tabs.get_mut(ix)?;
         if tab.is_split() {
@@ -477,6 +502,10 @@ impl Workspace {
         }
         tab.pinned = saved.pinned;
         tab.name = saved.name.clone().filter(|_| saved.pinned);
+        tab.quadrant = quadrant;
+        if saved.quad_active {
+            self.quad_active_tabs[quadrant] = Some(tab.id);
+        }
         // The folders that were expanded in each side's list open again once it is listed (#760).
         for (pane, (path, names)) in tab
             .panes
@@ -640,9 +669,9 @@ pub(crate) enum PanelEvent {
 /// and edits the list itself; only opening one, and Undo after updating or deleting one, go back
 /// to the window.
 pub(crate) struct WorkspacesPanel {
-    /// The open tabs when the panel opened (it is modal, so they can't change meanwhile).
-    tabs: Vec<SessionTab>,
-    active: usize,
+    /// The open tabs and layout when the panel opened (it is modal, so they can't change
+    /// meanwhile): a folder preset saves the layout with the tabs.
+    snapshot: crate::settings::Session,
     name: Entity<TextInput>,
     /// The dialog's own focus, which keeps Tab inside it (#795).
     focus: gpui::FocusHandle,
@@ -660,8 +689,7 @@ impl EventEmitter<PanelEvent> for WorkspacesPanel {}
 impl WorkspacesPanel {
     /// `base`: the name offered for the open tabs, made free of the saved ones' names.
     fn new(
-        tabs: Vec<SessionTab>,
-        active: usize,
+        snapshot: crate::settings::Session,
         base: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -690,8 +718,7 @@ impl WorkspacesPanel {
         let mut subscriptions = crate::redraw::follow(crate::redraw::Stores::WORKSPACES, cx);
         subscriptions.push(events);
         Self {
-            tabs,
-            active,
+            snapshot,
             name,
             focus: cx.focus_handle(),
             error: None,
@@ -722,9 +749,22 @@ impl WorkspacesPanel {
 
     fn save_tabs(&mut self, cx: &mut Context<Self>) {
         let name = self.name.read(cx).committed_text();
-        let (tabs, active) = (self.tabs.clone(), self.active);
+        let snapshot = self.snapshot.clone();
         let result = WorkspaceStore::global(cx).update(cx, |store, cx| {
-            store.update(|w| w.save(&name, tabs, active), cx)
+            store.update(
+                |w| {
+                    w.save_layout(
+                        &name,
+                        snapshot.tabs,
+                        snapshot.active,
+                        snapshot.pane_layout,
+                        snapshot.quad_col_ratio,
+                        snapshot.quad_row_ratio,
+                        snapshot.quad_active_quadrant,
+                    )
+                },
+                cx,
+            )
         });
         match result {
             Ok(name) => cx.emit(PanelEvent::Saved(name)),
@@ -787,11 +827,24 @@ impl WorkspacesPanel {
     /// and its place in the list (#445). Only when asked: a workspace is a starting point that
     /// stays as saved. Undo is offered on the toast, as for deleting.
     fn update_with_tabs(&mut self, name: &str, cx: &mut Context<Self>) {
-        let (tabs, active) = (self.tabs.clone(), self.active);
+        let snapshot = self.snapshot.clone();
         let before = WorkspaceStore::global(cx).update(cx, |store, cx| {
             let before = store.workspaces().get(name).cloned()?;
             store
-                .update(|w| w.save(&before.name, tabs, active), cx)
+                .update(
+                    |w| {
+                        w.save_layout(
+                            &before.name,
+                            snapshot.tabs,
+                            snapshot.active,
+                            snapshot.pane_layout,
+                            snapshot.quad_col_ratio,
+                            snapshot.quad_row_ratio,
+                            snapshot.quad_active_quadrant,
+                        )
+                    },
+                    cx,
+                )
                 .ok()?;
             Some(before)
         });
@@ -807,6 +860,23 @@ impl WorkspacesPanel {
             WorkspaceStore::global(cx).update(cx, |store, cx| store.update(|w| w.take(name), cx));
         if let Some((ix, saved)) = taken {
             cx.emit(PanelEvent::Deleted { ix, saved });
+        }
+    }
+
+    /// A saved workspace row's detail: its tab count, with the layout first for a preset
+    /// saved in a quad (or dual) layout.
+    fn row_detail(saved: &SavedWorkspace) -> String {
+        let panes: usize = saved.tabs.iter().map(|t| t.panes.len()).sum();
+        let tabs_detail = if panes > saved.tabs.len() {
+            tn!("workspaces.tabs_split", saved.tabs.len(), panes = panes).into_owned()
+        } else {
+            tn!("workspaces.tabs", saved.tabs.len()).into_owned()
+        };
+        match saved.pane_layout {
+            Some(layout) if layout != crate::settings::LayoutPreset::ClassicSingle => {
+                format!("{} · {tabs_detail}", Workspace::layout_name(layout))
+            }
+            _ => tabs_detail,
         }
     }
 
@@ -836,12 +906,7 @@ impl WorkspacesPanel {
         let update = saved.name.clone();
         let rename = saved.name.clone();
         let delete = saved.name.clone();
-        let panes: usize = saved.tabs.iter().map(|t| t.panes.len()).sum();
-        let detail = if panes > saved.tabs.len() {
-            tn!("workspaces.tabs_split", saved.tabs.len(), panes = panes).into_owned()
-        } else {
-            tn!("workspaces.tabs", saved.tabs.len()).into_owned()
-        };
+        let detail = Self::row_detail(saved);
         let spoken = (saved.name.clone(), detail.clone());
         div()
             .id(("ws-row", ix))

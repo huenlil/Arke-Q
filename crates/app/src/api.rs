@@ -439,10 +439,21 @@ pub(crate) fn state_json(snapshot: &Snapshot, selection: bool) -> Value {
                             value
                         })
                         .collect();
-                    json!({ "active": t == window.active_tab, "panes": panes })
+                    json!({
+                        "active": t == window.active_tab,
+                        "quadrant": tab.quadrant,
+                        "active_in_quadrant": tab.active_in_quadrant,
+                        "panes": panes,
+                    })
                 })
                 .collect();
-            json!({ "hwnd": hwnd_text(window.hwnd), "active": w == 0, "tabs": tabs })
+            json!({
+                "hwnd": hwnd_text(window.hwnd),
+                "active": w == 0,
+                "layout": window.layout,
+                "active_quadrant": window.active_quadrant,
+                "tabs": tabs,
+            })
         })
         .collect();
     json!({ "v": VERSION, "windows": windows })
@@ -783,6 +794,10 @@ pub(crate) struct PaneState {
 pub(crate) struct TabState {
     pub(crate) panes: Vec<PaneState>,
     pub(crate) active_pane: usize,
+    /// Quad layouts: which quadrant (0..=3) the tab belongs to.
+    pub(crate) quadrant: usize,
+    /// Quad layouts: the tab is its quadrant's active tab.
+    pub(crate) active_in_quadrant: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -790,6 +805,10 @@ pub(crate) struct WindowState {
     pub(crate) hwnd: isize,
     pub(crate) tabs: Vec<TabState>,
     pub(crate) active_tab: usize,
+    /// The layout preset's name (`LayoutPreset::api_name`).
+    pub(crate) layout: &'static str,
+    /// Quad layouts: the quadrant with the keyboard (0..=3).
+    pub(crate) active_quadrant: usize,
 }
 
 /// The windows a reply describes.
@@ -807,6 +826,8 @@ pub(crate) struct PaneInput<'a> {
 pub(crate) struct TabInput<'a> {
     pub(crate) panes: Vec<PaneInput<'a>>,
     pub(crate) active_pane: usize,
+    pub(crate) quadrant: usize,
+    pub(crate) active_in_quadrant: bool,
 }
 
 /// What a pane's state is made from. Every frame compares it with the pane in place
@@ -899,38 +920,64 @@ impl PaneKey {
 struct WindowKey {
     hwnd: isize,
     active_tab: usize,
-    tabs: Vec<(usize, Vec<PaneKey>)>,
+    layout: &'static str,
+    active_quadrant: usize,
+    tabs: Vec<(usize, usize, bool, Vec<PaneKey>)>,
 }
 
 impl WindowKey {
-    fn of(hwnd: isize, active_tab: usize, tabs: &[TabInput<'_>]) -> Self {
+    fn of(
+        hwnd: isize,
+        active_tab: usize,
+        layout: &'static str,
+        active_quadrant: usize,
+        tabs: &[TabInput<'_>],
+    ) -> Self {
         Self {
             hwnd,
             active_tab,
+            layout,
+            active_quadrant,
             tabs: tabs
                 .iter()
-                .map(|tab| (tab.active_pane, tab.panes.iter().map(PaneKey::of).collect()))
+                .map(|tab| {
+                    (
+                        tab.active_pane,
+                        tab.quadrant,
+                        tab.active_in_quadrant,
+                        tab.panes.iter().map(PaneKey::of).collect(),
+                    )
+                })
                 .collect(),
         }
     }
 
     /// Whether the key taken now would be this one, compared in place.
-    fn matches(&self, hwnd: isize, active_tab: usize, tabs: &[TabInput<'_>]) -> bool {
+    fn matches(
+        &self,
+        hwnd: isize,
+        active_tab: usize,
+        layout: &'static str,
+        active_quadrant: usize,
+        tabs: &[TabInput<'_>],
+    ) -> bool {
         self.hwnd == hwnd
             && self.active_tab == active_tab
+            && self.layout == layout
+            && self.active_quadrant == active_quadrant
             && self.tabs.len() == tabs.len()
-            && self
-                .tabs
-                .iter()
-                .zip(tabs)
-                .all(|((active_pane, panes), tab)| {
+            && self.tabs.iter().zip(tabs).all(
+                |((active_pane, quadrant, active_in_quadrant, panes), tab)| {
                     *active_pane == tab.active_pane
+                        && *quadrant == tab.quadrant
+                        && *active_in_quadrant == tab.active_in_quadrant
                         && panes.len() == tab.panes.len()
                         && panes
                             .iter()
                             .zip(&tab.panes)
                             .all(|(key, pane)| key.matches(pane))
-                })
+                },
+            )
     }
 }
 
@@ -1080,29 +1127,52 @@ fn selection_of(pane: &PaneInput<'_>) -> Vec<String> {
 /// Keeps the state of one window fresh; called as it renders. When nothing it is made from
 /// changed (nearly every frame) nothing is built: the last key is compared with the panes in
 /// place. Returns whether the state was built and published again.
-pub(crate) fn publish(window: u64, hwnd: isize, active_tab: usize, tabs: &[TabInput<'_>]) -> bool {
-    let same = WINDOWS
-        .lock()
-        .get(&window)
-        .is_some_and(|p| p.key.matches(hwnd, active_tab, tabs));
+pub(crate) fn publish(
+    window: u64,
+    hwnd: isize,
+    active_tab: usize,
+    layout: &'static str,
+    active_quadrant: usize,
+    tabs: &[TabInput<'_>],
+) -> bool {
+    let same = WINDOWS.lock().get(&window).is_some_and(|p| {
+        p.key
+            .matches(hwnd, active_tab, layout, active_quadrant, tabs)
+    });
     if same {
         return false;
     }
-    let key = WindowKey::of(hwnd, active_tab, tabs);
-    let state = Arc::new(window_state(hwnd, active_tab, tabs));
+    let key = WindowKey::of(hwnd, active_tab, layout, active_quadrant, tabs);
+    let state = Arc::new(window_state(
+        hwnd,
+        active_tab,
+        layout,
+        active_quadrant,
+        tabs,
+    ));
     WINDOWS.lock().insert(window, Published { key, state });
     true
 }
 
 /// A window's state, selections listed.
-pub(crate) fn window_state(hwnd: isize, active_tab: usize, tabs: &[TabInput<'_>]) -> WindowState {
+pub(crate) fn window_state(
+    hwnd: isize,
+    active_tab: usize,
+    layout: &'static str,
+    active_quadrant: usize,
+    tabs: &[TabInput<'_>],
+) -> WindowState {
     WindowState {
         hwnd,
         active_tab,
+        layout,
+        active_quadrant,
         tabs: tabs
             .iter()
             .map(|tab| TabState {
                 active_pane: tab.active_pane,
+                quadrant: tab.quadrant,
+                active_in_quadrant: tab.active_in_quadrant,
                 panes: tab
                     .panes
                     .iter()
@@ -1499,8 +1569,12 @@ mod tests {
                         selection: Vec::new(),
                     }],
                     active_pane: 0,
+                    quadrant: 0,
+                    active_in_quadrant: true,
                 }],
                 active_tab: 0,
+                layout: "classic_single",
+                active_quadrant: 0,
             })
         };
         let snapshot = Snapshot {
