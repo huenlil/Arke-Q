@@ -21,9 +21,9 @@
 //!                                                 the tool that adds a language (i18n.rs)
 //! cargo xtask licenses                            regenerate THIRD_PARTY_LICENSES.md (cargo-about)
 //! cargo xtask build <stable|rc|nightly> [--number N] [--arch x64] [--fast]
-//!                                                 package the exes into dist/ (exe, installer,
-//!                                                 each with a .sha256, the exe's .pdb, notes,
-//!                                                 THIRD_PARTY_LICENSES.md); --fast builds the
+//!                                                 package the exes into dist/ (exe with a
+//!                                                 .sha256, THIRD_PARTY_LICENSES.md); --fast
+//!                                                 builds the
 //!                                                 `release-fast` profile into dist-fast/, for
 //!                                                 trying a build on a device, never published
 //! cargo xtask publish <stable|rc|nightly> [--number N] [--arch x64] [--prebuilt]
@@ -47,7 +47,7 @@
 //! On Linux `build` makes this machine's architecture (`--arch x86_64|aarch64`):
 //! `Arke-Q-<version>-linux-<arch>.tar.gz` and, with nFPM, the .deb, .rpm and Arch packages of the
 //! same program (`packaging/linux/bundle.sh`, see `packaging/linux/README.md`) with its video
-//! host `arke-video-host` beside it, and copies install.sh next to them; `publish --prebuilt`
+//! host `arke-video-host` beside it, `publish --prebuilt`
 //! uploads the Linux files it finds in dist/.
 //!
 //! Windows releases are x64 only: `Arke-Q-<version>.exe`. Arke-Q releases are portable-only:
@@ -849,12 +849,8 @@ fn linux_names(version: &str, arch: Arch) -> Vec<String> {
         .collect()
 }
 
-/// The per-user Linux installer (`packaging/linux/install.sh`), published with each release, so
-/// `releases/latest/download/install.sh` is the latest one.
-const INSTALL_SCRIPT: &str = "install.sh";
-
 /// Packages the Linux `program` for `arch` into `dist` with `packaging/linux/bundle.sh`, each file
-/// with a .sha256, and puts install.sh next to them. Returns the files, the tarball first.
+/// with a .sha256. Returns the files, the tarball first.
 fn package_linux(version: &str, arch: Arch, program: &Path, dist: &Path) -> Result<Vec<PathBuf>> {
     let status = Command::new("sh")
         .arg(root().join("packaging").join("linux").join("bundle.sh"))
@@ -885,27 +881,12 @@ fn package_linux(version: &str, arch: Arch, program: &Path, dist: &Path) -> Resu
         "{} was not made",
         tarball.display()
     );
-    let script = dist.join(INSTALL_SCRIPT);
-    std::fs::copy(
-        root().join("packaging").join("linux").join(INSTALL_SCRIPT),
-        &script,
-    )
-    .with_context(|| format!("copying install.sh to {}", script.display()))?;
-    write_sha256(&script)?;
-    made.push(script);
     Ok(made)
 }
 
 /// Release asset name of the exe for `arch`.
 fn exe_name(version: &str, arch: Arch) -> String {
     format!("Arke-Q-{version}{}.exe", arch.suffix)
-}
-
-/// Release asset name of the symbols (PDB) of the exe for `arch`: the function names that turn a
-/// crash log's `arke.exe+0x…` offsets into code (#1356). Public symbols only (`strip =
-/// "debuginfo"`): names, no source lines.
-fn pdb_name(version: &str, arch: Arch) -> String {
-    format!("Arke-Q-{version}{}.pdb", arch.suffix)
 }
 
 /// The exes of a stable release by the name without a version that the README's
@@ -1168,34 +1149,6 @@ fn arke_keys() -> Result<Vec<minisign::PublicKey>> {
     Ok(keys)
 }
 
-/// Release asset name of the notes in `lang`: the English release notes, or the changelog in
-/// another language (Arke shows the new version's part of it before updating).
-fn notes_asset(version: &str, lang: &str) -> String {
-    if lang == "en" {
-        format!("Arke-Q-{version}-notes.md")
-    } else {
-        format!("Arke-Q-{version}-changelog.{lang}.md")
-    }
-}
-
-/// The PDB the linker left for `built` (the exe path): normally the same stem
-/// (`Arke-Q.exe` -> `Arke-Q.pdb`), otherwise any `.pdb` in the same directory.
-fn find_pdb(built: &Path) -> Option<PathBuf> {
-    let exact = built.with_extension("pdb");
-    if exact.is_file() {
-        return Some(exact);
-    }
-    let dir = built.parent()?;
-    let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
-        .ok()?
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == "pdb"))
-        .collect();
-    found.sort();
-    found.into_iter().next()
-}
-
 /// Packages release builds as dist/Arke-Q-<version>.exe (portable-only, no
 /// installer), each with a .sha256, plus release notes. Returns (version, file paths). On Linux
 /// it builds for this machine's architecture and packages with [`package_linux`] instead.
@@ -1272,22 +1225,6 @@ fn cmd_build(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
             len as f64 / 1_048_576.0
         );
         packaged.push(exe);
-        // Its symbols, from the same link: only these match this exe's offsets. The linker
-        // names the PDB after the exe (Arke-Q.pdb); fall back to any .pdb beside it, and if
-        // there is none (a profile without debug info) warn and ship without symbols rather
-        // than fail the whole release after the exe is built.
-        let pdb = dist.join(pdb_name(&version, arch));
-        match find_pdb(&built) {
-            Some(built_pdb) => {
-                std::fs::copy(&built_pdb, &pdb).with_context(|| {
-                    format!("copying {} to {}", built_pdb.display(), pdb.display())
-                })?;
-            }
-            None => println!(
-                "(warning: no .pdb next to {}; packaging without symbols)",
-                built.display()
-            ),
-        }
         // Portable-only release: no installer, whatever the inherited
         // workflow asks for.
         if std::env::var_os("ARKE_REQUIRE_SETUP").is_some() {
@@ -1334,7 +1271,7 @@ fn prebuilt(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
     Ok((version, packaged))
 }
 
-/// The Linux files in `dist` for `version`, and install.sh (the repo's when there are none).
+/// The Linux files in `dist` for `version` (none for a Windows-only release).
 fn prebuilt_linux(dist: &Path, version: &str) -> Result<Vec<PathBuf>> {
     let required = std::env::var_os("ARKE_REQUIRE_LINUX").is_some();
     let mut found = Vec::new();
@@ -1354,17 +1291,6 @@ fn prebuilt_linux(dist: &Path, version: &str) -> Result<Vec<PathBuf>> {
             }
         }
     }
-    // In every release, Linux files or not: `releases/latest/download/install.sh` must work while
-    // the stable releases are for Windows alone (it then installs the newest RC).
-    let script = dist.join(INSTALL_SCRIPT);
-    if found.is_empty() {
-        let own = root().join("packaging").join("linux").join(INSTALL_SCRIPT);
-        std::fs::copy(&own, &script)
-            .with_context(|| format!("copying {} to {}", own.display(), script.display()))?;
-        write_sha256(&script)?;
-    }
-    ensure!(script.is_file(), "{} not found", script.display());
-    found.push(script);
     Ok(found)
 }
 
@@ -1478,39 +1404,7 @@ fn cmd_publish(args: &[String]) -> Result<()> {
             uploads.push((sig, format!("{name}.minisig")));
         }
     }
-    for lang in LANGS {
-        let file = if lang == "en" {
-            notes_path.clone()
-        } else {
-            root().join(notes::changelog_file(lang))
-        };
-        let name = notes_asset(&version, lang);
-        uploads.push((file.clone(), name.clone()));
-        if let Some(key) = &key {
-            let sig = sign(&file, &name, &version, key)?;
-            uploads.push((sig, format!("{name}.minisig")));
-        }
-    }
     uploads.push((root().join("dist").join(LICENSES), LICENSES.to_owned()));
-    // Each Windows exe's symbols, for reading crash logs (#1356). Not signed: Arke never downloads
-    // them, and a PDB that doesn't belong to the exe simply matches nothing.
-    for arch in arches(args)? {
-        let exe = root().join("dist").join(exe_name(&version, arch));
-        if !packaged.contains(&exe) {
-            continue;
-        }
-        let name = pdb_name(&version, arch);
-        let pdb = root().join("dist").join(&name);
-        // Symbols are optional: a build that produced no PDB still publishes.
-        if pdb.is_file() {
-            uploads.push((pdb, name));
-        } else {
-            println!(
-                "(warning: {} not found; publishing without symbols)",
-                pdb.display()
-            );
-        }
-    }
     for (file, name) in &uploads {
         ensure!(file.is_file(), "{} not found for {name}", file.display());
     }
@@ -1586,7 +1480,12 @@ fn cmd_publish(args: &[String]) -> Result<()> {
     let published = api(
         "PATCH",
         &format!("releases/{id}"),
-        Some(&serde_json::json!({ "draft": false })),
+        Some(&serde_json::json!({
+            "draft": false,
+            // Also for a release created by hand before the tag (its body starts empty):
+            // the notes live on the release page, not in asset files.
+            "body": release_page(&repo, &version, &packaged, &notes, key.is_some()),
+        })),
     )?;
     ensure!(
         published["draft"] == false,
@@ -1711,21 +1610,13 @@ mod tests {
         assert!(linux_arch(&args(&["stable", "--arch", "x64"])).is_err());
     }
 
-    /// `publish --prebuilt` takes the Linux files the Linux jobs left in dist/, and install.sh.
+    /// `publish --prebuilt` takes the Linux files the Linux jobs left in dist/; a
+    /// Windows-only release has none (no install.sh asset).
     #[test]
-    fn prebuilt_linux_files_are_published_with_install_sh() {
+    fn prebuilt_linux_files_are_published() {
         let dir = tempfile::tempdir().unwrap();
-        // A release for Windows alone still has install.sh, the repo's.
-        assert_eq!(
-            prebuilt_linux(dir.path(), "0.13.0").unwrap(),
-            [dir.path().join(INSTALL_SCRIPT)]
-        );
-        // With its checksum, which is uploaded beside it (0.13.0 stopped there).
-        assert!(dir.path().join("install.sh.sha256").is_file());
-        for name in linux_names("0.13.0", LINUX_ARCHES[0])
-            .into_iter()
-            .chain([INSTALL_SCRIPT.to_owned()])
-        {
+        assert!(prebuilt_linux(dir.path(), "0.13.0").unwrap().is_empty());
+        for name in linux_names("0.13.0", LINUX_ARCHES[0]) {
             std::fs::write(dir.path().join(name), b"x").unwrap();
         }
         let found = prebuilt_linux(dir.path(), "0.13.0").unwrap();
@@ -1740,7 +1631,6 @@ mod tests {
                 "Arke-Q-0.13.0-linux-x86_64.deb",
                 "Arke-Q-0.13.0-linux-x86_64.rpm",
                 "Arke-Q-0.13.0-linux-x86_64.pkg.tar.zst",
-                "install.sh",
             ]
         );
     }
@@ -2153,12 +2043,7 @@ mod tests {
     }
 
     #[test]
-    fn notes_have_an_asset_per_language() {
-        assert_eq!(notes_asset("0.9.0", "en"), "Arke-Q-0.9.0-notes.md");
-        assert_eq!(
-            notes_asset("0.9.0", "zh-TW"),
-            "Arke-Q-0.9.0-changelog.zh-TW.md"
-        );
+    fn trusted_comment_names_file_and_version() {
         assert_eq!(
             trusted_comment("Arke-Q-0.9.0.exe", "0.9.0"),
             "file:Arke-Q-0.9.0.exe version:0.9.0"
