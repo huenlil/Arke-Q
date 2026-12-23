@@ -543,13 +543,16 @@ mod tests {
         let tmp = Path::new("/tmp");
         assert_eq!(
             socket_dir_for(Some("/run/user/1000".into()), tmp, 1000),
-            Path::new("/run/user/1000/arke")
+            Path::new("/run/user/1000/arke-q")
         );
-        assert_eq!(socket_dir_for(None, tmp, 1000), Path::new("/tmp/arke-1000"));
+        assert_eq!(
+            socket_dir_for(None, tmp, 1000),
+            Path::new("/tmp/arke-q-1000")
+        );
         // A relative value counts as unset.
         assert_eq!(
             socket_dir_for(Some("run/user".into()), tmp, 7),
-            Path::new("/tmp/arke-7")
+            Path::new("/tmp/arke-q-7")
         );
     }
 
@@ -601,7 +604,7 @@ mod tests {
         let wayland = OsStr::new("wayland-0");
         let name = socket_name(false, Some(home), Some(wayland));
         assert!(
-            name.starts_with("arke-") && name.len() == "arke-".len() + 16,
+            name.starts_with("arke-q-") && name.len() == "arke-q-".len() + 16,
             "{name}"
         );
         // The same every time: later launches find it.
@@ -609,7 +612,7 @@ mod tests {
         assert_ne!(name, socket_name(false, Some(portable), Some(wayland)));
         assert_ne!(name, socket_name(false, Some(home), Some(OsStr::new(":0"))));
         assert_ne!(name, socket_name(false, Some(home), None));
-        assert!(socket_name(true, Some(home), Some(wayland)).starts_with("arke-dbg-"));
+        assert!(socket_name(true, Some(home), Some(wayland)).starts_with("arke-q-dbg-"));
         // Short enough for a socket path in any runtime folder.
         let path = Endpoint::in_dir(Path::new("/run/user/4294967294/arke"), &name);
         assert!(path.socket().as_os_str().len() < 100);

@@ -390,6 +390,10 @@ const STAYS_LOCAL: &[&str] = &[
     "workspace/tabstrip.rs strip_scroll_button",
     // The bubble every tooltip draws in: a tooltip, not a control.
     "workspace/tooltips.rs tooltip_card",
+    // Arke-Q's layout-cycle and Presets pills: icon-and-text pills sized to the tab strip
+    // and sidebar heading they sit in; no component has that look.
+    "workspace/quad.rs layout_cycle_button",
+    "workspace/saved.rs workspaces_button",
 ];
 /// What drawing through a component looks like in a function's body.
 const COMPONENTS: &[&str] = &[
@@ -875,6 +879,12 @@ const DROPS: &[(&str, usize, usize, &str)] = &[
         "a tab showing a folder, or a page; tabs reordered",
     ),
     ("workspace/title_bar.rs", 1, 0, "a tab after the last one"),
+    (
+        "workspace/quad.rs",
+        1,
+        0,
+        "a tab on a quadrant's tab strip: the tab moves to that quadrant",
+    ),
 ];
 
 /// [`every_file_drop_asks_the_drop_policy`] knows a file drop by the type its handler names, which
@@ -1525,10 +1535,6 @@ const SHARED_STATE: &[(&str, &str)] = &[
     (
         "update.rs LAST_LOOK",
         "when the program file was last checked for a replacement; never drawn",
-    ),
-    (
-        "update.rs MISSING",
-        "whether a package install has Arke's repository, read once",
     ),
     (
         "update.rs JUST_UPDATED",

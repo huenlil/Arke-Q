@@ -1070,7 +1070,7 @@ mod tests {
         assert!(cache.failed(&source));
         assert!(
             dir.path()
-                .join("fail/arke")
+                .join("fail/arke-q")
                 .join(cache_name(&source.uri))
                 .is_file()
         );
