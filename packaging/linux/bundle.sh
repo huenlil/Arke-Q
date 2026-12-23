@@ -67,14 +67,8 @@ sed -e "s/@VERSION@/$version/" -e "s/@DATE@/$release_date/" \
     "$here/$app_id.metainfo.xml" >"$work/metainfo.xml"
 install -Dm644 "$work/metainfo.xml" "$app/share/metainfo/$app_id.metainfo.xml"
 for size in 48 128 256; do
-    # The PNG icons may be absent (text-only repo state); the scalable SVG
-    # below still ships. Regenerate with: cargo run -p genicon
-    if [ -f "$here/icons/arke-q-$size.png" ]; then
-        install -Dm644 "$here/icons/arke-q-$size.png" \
-            "$app/share/icons/hicolor/${size}x$size/apps/$app_id.png"
-    else
-        echo "warning: icons/arke-q-$size.png missing, skipping" >&2
-    fi
+    install -Dm644 "$here/icons/arke-q-$size.png" \
+        "$app/share/icons/hicolor/${size}x$size/apps/$app_id.png"
 done
 install -Dm644 "$root/crates/app/assets/brand/arke-q.svg" \
     "$app/share/icons/hicolor/scalable/apps/$app_id.svg"

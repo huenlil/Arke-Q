@@ -75,6 +75,11 @@ fn readmes(root: &Path, found: &mut Vec<String>) {
         }
     }
     for lang in &with_readme {
+        // Arke-Q's README.md hides the language line (the translated READMEs
+        // still describe upstream Arke); the translations keep theirs.
+        if lang.code == "en" {
+            continue;
+        }
         let name = readme_name(lang.code);
         let Ok(text) = read(root, &name) else {
             continue;

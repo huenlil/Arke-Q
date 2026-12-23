@@ -8,11 +8,13 @@ use crate::platform::tray::TrayCommand;
 
 pub(crate) use icon::{available, remove, set_takeover, set_update, set_visible};
 
-/// Sets up the command receiver (once); the icon is shown separately with [`set_visible`].
-/// The icon PNG is for a desktop that has none of Arke-Q's in its icon theme (a portable
+/// The icon as a PNG, for a desktop that has none of Arke's in its icon theme (a portable
 /// copy, an install not yet run through the icon cache).
+const ICON: &[u8] = include_bytes!("../../../assets/brand/arke-q-96.png");
+
+/// Sets up the command receiver (once); the icon is shown separately with [`set_visible`].
 pub(crate) fn install() -> Option<flume::Receiver<TrayCommand>> {
-    icon::install(labels, crate::brand::icon_png_96())
+    icon::install(labels, ICON)
 }
 
 /// Gives GPUI the activation token the desktop sent with the click being handled, for the window

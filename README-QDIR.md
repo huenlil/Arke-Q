@@ -273,21 +273,15 @@ pending changesets in `.changeset/`). Releases are published to this fork
 ### Build locally
 
 Releases are **portable-only**: no installer is built or published
-(`installer/arke-q.iss` and the wizard images stay in the repo unused). The inherited
-release workflow still installs Inno Setup and sets `ARKE_REQUIRE_SETUP=1`; xtask ignores
-that with a warning. The workflow file itself is upstream's, unmodified — its comments
-still name `arke-<version>*.exe` artifacts, and its exe size-budget step still globs
-`dist/arke-*.exe` — xtask leaves a same-bytes `arke-<version>.exe` alias in `dist/` for
-that glob (never published), so the Windows portable release is unaffected (Linux jobs run only for
-RC tags, or stable with `LINUX_STABLE=true`).
+(`installer/arke-q.iss` and the wizard images stay in the repo unused). The release
+workflow still installs Inno Setup and sets `ARKE_REQUIRE_SETUP=1`; xtask ignores
+that with a warning. Linux jobs run only for RC tags, or stable with
+`LINUX_STABLE=true`.
 
-The red icons need no binary files in the repo: `crates/app/assets/brand/*.b64` are the
-base64 text of what `cargo run -p genicon` renders from the SVGs, decoded by `build.rs`
-(exe icon, when `arke-q.ico` itself is absent) and `brand.rs` (sidebar/About PNGs).
-Regenerate after changing the SVGs: `cargo run -p genicon`, then
-`base64 -w 76 <file> > <file>.b64` for the ico and both PNGs. Linux PNG icons
-(`packaging/linux/icons/arke-q-*.png`) may likewise be absent; `bundle.sh` warns and
-ships the scalable SVG alone.
+The red icons are binary files in the repo (`crates/app/assets/brand/arke-q.ico`,
+`arke-q-32.png`, `arke-q-96.png`, `packaging/linux/icons/arke-q-*.png`, installer
+wizard images), rendered from the SVGs by `cargo run -p genicon`; commit the
+regenerated files after changing the SVGs.
 
 On Windows (both architectures):
 
