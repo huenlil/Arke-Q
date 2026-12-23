@@ -272,13 +272,28 @@ pending changesets in `.changeset/`). Releases are published to this fork
 
 ### Build locally
 
-On Windows (both architectures; Inno Setup 6.7.4+ installed for the installers, or set
-`ISCC` to its `ISCC.exe`):
+Releases are **portable-only**: no installer is built or published
+(`installer/arke-q.iss` and the wizard images stay in the repo unused). The inherited
+release workflow still installs Inno Setup and sets `ARKE_REQUIRE_SETUP=1`; xtask ignores
+that with a warning. The workflow file itself is upstream's, unmodified — its comments
+still name `arke-<version>*.exe` artifacts, and its exe size-budget step still globs
+`dist/arke-*.exe` — xtask leaves a same-bytes `arke-<version>.exe` alias in `dist/` for
+that glob (never published), so the Windows portable release is unaffected (Linux jobs run only for
+RC tags, or stable with `LINUX_STABLE=true`).
+
+The red icons need no binary files in the repo: `crates/app/assets/brand/*.b64` are the
+base64 text of what `cargo run -p genicon` renders from the SVGs, decoded by `build.rs`
+(exe icon, when `arke-q.ico` itself is absent) and `brand.rs` (sidebar/About PNGs).
+Regenerate after changing the SVGs: `cargo run -p genicon`, then
+`base64 -w 76 <file> > <file>.b64` for the ico and both PNGs. Linux PNG icons
+(`packaging/linux/icons/arke-q-*.png`) may likewise be absent; `bundle.sh` warns and
+ships the scalable SVG alone.
+
+On Windows (both architectures):
 
 ```powershell
 cargo xtask build stable              # x64 + ARM64 into dist\
 cargo xtask build stable --arch x64   # just one architecture
-$env:ARKE_REQUIRE_SETUP = "1"; cargo xtask build stable   # fail if Inno Setup is missing
 ```
 
 On Linux, `cargo xtask build stable --arch x86_64` (or `aarch64`) makes the tarball and,
@@ -302,15 +317,13 @@ that variable is set first.
 Release artifacts (each downloadable file also has a `.sha256`, and a `.minisig` when
 signed — see Signing below):
 
-- `Arke-Q-1.0.0.exe` (x64) and `Arke-Q-1.0.0-arm64.exe` — portable
-- `Arke-Q-1.0.0-setup.exe` and `Arke-Q-1.0.0-arm64-setup.exe` — installers (Start-menu /
-  desktop shortcut and uninstall entry are named Arke-Q; the installed program file is
-  still `arke.exe`)
+- `Arke-Q-1.0.0.exe` (x64) and `Arke-Q-1.0.0-arm64.exe` — portable (the only program
+  download; there is no installer)
 - `Arke-Q-1.0.0[-arm64].pdb` — symbols for crash logs
 - `Arke-Q-1.0.0-notes.md`, `Arke-Q-1.0.0-changelog.zh-TW.md`,
   `Arke-Q-1.0.0-changelog.zh-CN.md`, `THIRD_PARTY_LICENSES.md`, `install.sh`
-- Stable only, the same four exes/installers without the version (`Arke-Q.exe`,
-  `Arke-Q-arm64.exe`, `Arke-Q-setup.exe`, `Arke-Q-arm64-setup.exe`) for
+- Stable only, the same two exes without the version (`Arke-Q.exe`,
+  `Arke-Q-arm64.exe`) for
   `releases/latest/download/…` links
 - With Linux: `Arke-Q-1.0.0-linux-<arch>.tar.gz` / `.deb` / `.rpm` / `.pkg.tar.zst`
 
@@ -337,8 +350,7 @@ If the workflow is unavailable, build locally (above) and upload `dist/` yoursel
 with the GitHub CLI from the repository root:
 
 ```bash
-gh release create v1.0.0 dist/Arke-Q-1.0.0.exe dist/Arke-Q-1.0.0.exe.sha256 \
-  dist/Arke-Q-1.0.0-setup.exe dist/Arke-Q-1.0.0-setup.exe.sha256 # …and the rest of dist/
+gh release create v1.0.0 dist/Arke-Q-1.0.0.exe dist/Arke-Q-1.0.0.exe.sha256 # …and the rest of dist/
 ```
 
 (or create the release on the GitHub web page for tag `v1.0.0` and attach the files).
@@ -356,8 +368,8 @@ files are uploaded, the workflow log warns, and the release notes state the rele
 unsigned. The `.sha256` files are still published. Consequences: downloads should be
 verified by SHA-256 as above, and the in-app updater, which only installs signed
 updates, will not install an unsigned release — users update by downloading the new
-version themselves. (Minisign is also not Windows Authenticode signing; the exe and
-installer are not Authenticode-signed either way.)
+version themselves. (Minisign is also not Windows Authenticode signing; the exe is not
+Authenticode-signed either way.)
 
 To sign future releases with your own key, set this up **before** tagging:
 

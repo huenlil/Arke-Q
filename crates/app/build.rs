@@ -18,6 +18,8 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+include!("assets/brand/base64_decode.rs");
+
 fn env_or(name: &str, default: impl FnOnce() -> String) -> String {
     println!("cargo:rerun-if-env-changed={name}");
     std::env::var(name)
@@ -336,6 +338,7 @@ fn main() {
 
     println!("cargo:rerun-if-changed=arke-q.rc");
     println!("cargo:rerun-if-changed=assets/brand/arke-q.ico");
+    println!("cargo:rerun-if-changed=assets/brand/arke-q.ico.b64");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
@@ -354,7 +357,22 @@ fn main() {
         .map(u32::to_string)
         .collect::<Vec<_>>()
         .join(",");
-    let icon = manifest.join("assets/brand/arke-q.ico");
+    // The binary icon when present; otherwise decode the embedded base64
+    // copy into OUT_DIR (the repo may carry only the text form).
+    let icon = {
+        let file = manifest.join("assets/brand/arke-q.ico");
+        if file.is_file() {
+            file
+        } else {
+            let text = std::fs::read_to_string(manifest.join("assets/brand/arke-q.ico.b64"))
+                .unwrap_or_else(|err| panic!("cannot read arke-q.ico.b64: {err}"));
+            let out =
+                PathBuf::from(std::env::var("OUT_DIR").unwrap_or_default()).join("arke-q.ico");
+            std::fs::write(&out, decode_base64(&text))
+                .unwrap_or_else(|err| panic!("cannot write {}: {err}", out.display()));
+            out
+        }
+    };
     let template = std::fs::read_to_string(manifest.join("arke-q.rc"))
         .unwrap_or_else(|err| panic!("cannot read arke-q.rc: {err}"));
     let rc = template

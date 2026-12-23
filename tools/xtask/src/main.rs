@@ -51,10 +51,9 @@
 //! uploads the Linux files it finds in dist/.
 //!
 //! Both architectures are built unless `--arch` picks one: `Arke-Q-<version>.exe` (x64) and
-//! `Arke-Q-<version>-arm64.exe`, and with Inno Setup 6.7.4+ installed (or `ISCC` pointing at
-//! `ISCC.exe`) their installers `Arke-Q-<version>[-arm64]-setup.exe` (`installer/arke-q.iss`).
-//! (The program inside is `Arke-Q.exe`, so it never collides with upstream Arke.)
-//! `ARKE_REQUIRE_SETUP` makes a missing Inno Setup an error, as the release workflow wants. ARM64 needs the MSVC ARM64 build tools (Visual Studio component
+//! `Arke-Q-<version>-arm64.exe`. Arke-Q releases are portable-only: no installer is built or
+//! published (`installer/arke-q.iss` stays in the repo unused). `ARKE_REQUIRE_SETUP`, which
+//! the inherited release workflow still sets, is ignored with a warning. ARM64 needs the MSVC ARM64 build tools (Visual Studio component
 //! "MSVC ARM64/ARM64EC build tools") and `rustup target add aarch64-pc-windows-msvc`.
 //!
 //! Versions: stable is the `Cargo.toml` version; RC is the version the pending changesets lead to
@@ -918,29 +917,18 @@ fn pdb_name(version: &str, arch: Arch) -> String {
     format!("Arke-Q-{version}{}.pdb", arch.suffix)
 }
 
-/// Release asset name of the installer for `arch`.
-fn setup_name(version: &str, arch: Arch) -> String {
-    format!("Arke-Q-{version}{}-setup.exe", arch.suffix)
-}
-
-/// The exes and installers of a stable release by the name without a version that the README's
+/// The exes of a stable release by the name without a version that the README's
 /// `https://github.com/<repo>/releases/latest/download/<name>` links use: (name with the version,
 /// name without it), `Arke-Q-1.0.0-setup.exe` and `Arke-Q-setup.exe`,
 /// `Arke-Q-1.0.0-arm64.exe` and `Arke-Q-arm64.exe`. GitHub's `latest` link needs one name
 /// that stays the same from release to release. The Linux tarballs too
 /// (`Arke-Q-linux-x86_64.tar.gz`), for install.sh.
 fn latest_names(version: &str) -> Vec<(String, String)> {
-    let windows = ARCHES.iter().flat_map(|arch| {
-        [
-            (
-                setup_name(version, *arch),
-                format!("Arke-Q{}-setup.exe", arch.suffix),
-            ),
-            (
-                exe_name(version, *arch),
-                format!("Arke-Q{}.exe", arch.suffix),
-            ),
-        ]
+    let windows = ARCHES.iter().map(|arch| {
+        (
+            exe_name(version, *arch),
+            format!("Arke-Q{}.exe", arch.suffix),
+        )
     });
     let linux = LINUX_ARCHES.iter().map(|arch| {
         (
@@ -994,7 +982,7 @@ fn release_page(
     }
 }
 
-/// The table that opens the release page: the installer and the portable exe for each
+/// The table that opens the release page: the portable exe for each
 /// architecture, linked to this release's files (`repo` is `owner/name`); with `linux`, a row
 /// with the Linux tarball and packages too (x86_64 under x64, aarch64 under ARM64).
 fn download_table(repo: &str, version: &str, linux: bool) -> String {
@@ -1012,8 +1000,7 @@ fn download_table(repo: &str, version: &str, linux: bool) -> String {
         format!("| **{label}** | {} |", cells.join(" | "))
     };
     let mut table = format!(
-        "| | x64 | ARM64 |\n| --- | --- | --- |\n{}\n{}",
-        row("Installer", setup_name),
+        "| | x64 | ARM64 |\n| --- | --- | --- |\n{}",
         row("Portable", exe_name)
     );
     if linux {
@@ -1033,26 +1020,6 @@ fn download_table(repo: &str, version: &str, linux: bool) -> String {
         let _ = write!(table, "\n| **Linux** | {} |", cells.join(" | "));
     }
     table
-}
-
-/// Inno Setup's compiler: `ISCC`, or where its installer puts it.
-fn iscc() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("ISCC") {
-        return Some(PathBuf::from(path));
-    }
-    ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"]
-        .iter()
-        .filter_map(std::env::var_os)
-        .map(|base| {
-            let base = PathBuf::from(base);
-            if base.ends_with("Local") {
-                base.join("Programs")
-            } else {
-                base
-            }
-        })
-        .map(|base| base.join("Inno Setup 6").join("ISCC.exe"))
-        .find(|path| path.is_file())
 }
 
 /// Writes `<file>.sha256` next to `file` and returns the hash.
@@ -1223,25 +1190,8 @@ fn notes_asset(version: &str, lang: &str) -> String {
     }
 }
 
-/// Builds the installer around `exe` with Inno Setup; returns its path.
-fn build_setup(iscc: &Path, version: &str, arch: Arch, exe: &Path, dist: &Path) -> Result<PathBuf> {
-    let status = Command::new(iscc)
-        .arg("/Q")
-        .arg(format!("/DAppVersion={version}"))
-        .arg(format!("/DArch={}", arch.name))
-        .arg(format!("/DSourceExe={}", exe.display()))
-        .arg(format!("/O{}", dist.display()))
-        .arg(root().join("installer").join("arke-q.iss"))
-        .status()
-        .with_context(|| format!("running {}", iscc.display()))?;
-    ensure!(status.success(), "Inno Setup failed");
-    let setup = dist.join(setup_name(version, arch));
-    ensure!(setup.is_file(), "{} was not made", setup.display());
-    Ok(setup)
-}
-
-/// Packages release builds as dist/Arke-Q-<version>[-arm64].exe and, with Inno Setup, the
-/// installers, each with a .sha256, plus release notes. Returns (version, file paths). On Linux
+/// Packages release builds as dist/Arke-Q-<version>[-arm64].exe (portable-only, no
+/// installer), each with a .sha256, plus release notes. Returns (version, file paths). On Linux
 /// it builds for this machine's architecture and packages with [`package_linux`] instead.
 fn cmd_build(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
     let channel = args.first().map_or_default(String::as_str);
@@ -1315,27 +1265,23 @@ fn cmd_build(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
             exe.display(),
             len as f64 / 1_048_576.0
         );
-        packaged.push(exe.clone());
+        // The inherited release workflow's size-budget step globs
+        // dist/arke-*.exe and fails under `bash -e` when nothing matches;
+        // leave a same-bytes alias for it. It is not in `packaged`, so
+        // publish never uploads it.
+        let alias = dist.join(format!("arke-{version}{}.exe", arch.suffix));
+        std::fs::copy(&exe, &alias)
+            .with_context(|| format!("copying {} to {}", exe.display(), alias.display()))?;
+        packaged.push(exe);
         // Its symbols, from the same link: only these match this exe's offsets.
         let pdb = dist.join(pdb_name(&version, arch));
         let built_pdb = built.with_extension("pdb");
         std::fs::copy(&built_pdb, &pdb)
             .with_context(|| format!("copying {} to {}", built_pdb.display(), pdb.display()))?;
-        match iscc() {
-            Some(iscc) => {
-                let setup = build_setup(&iscc, &version, arch, &exe, &dist)?;
-                let (hash, len) = write_sha256(&setup)?;
-                println!(
-                    "done: {} ({:.1} MB, SHA-256 {hash})",
-                    setup.display(),
-                    len as f64 / 1_048_576.0
-                );
-                packaged.push(setup);
-            }
-            None if std::env::var_os("ARKE_REQUIRE_SETUP").is_some() => {
-                bail!("Inno Setup not found (install it or set ISCC)")
-            }
-            None => println!("(Inno Setup not found: no installer)"),
+        // Portable-only release: no installer, whatever the inherited
+        // workflow asks for.
+        if std::env::var_os("ARKE_REQUIRE_SETUP").is_some() {
+            println!("(ARKE_REQUIRE_SETUP set: ignored, Arke-Q releases are portable-only)");
         }
     }
     let notes_path = dist.join(format!("Arke-Q-{version}.md"));
@@ -1365,16 +1311,8 @@ fn prebuilt(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
             exe.display()
         );
         packaged.push(exe);
-        let setup = dist.join(setup_name(&version, arch));
-        if setup.is_file() {
-            packaged.push(setup);
-        } else {
-            ensure!(
-                std::env::var_os("ARKE_REQUIRE_SETUP").is_none(),
-                "{} not found",
-                setup.display()
-            );
-        }
+        // Portable-only: a setup file in dist/ is not published, and
+        // ARKE_REQUIRE_SETUP (inherited workflow) does not require one.
     }
     // After the exes: a reader taking the first `Arke-Q-*.exe` asset gets the x64 one.
     packaged.extend(prebuilt_linux(&dist, &version)?);
@@ -1729,15 +1667,7 @@ mod tests {
         assert_eq!(
             latest_names("0.12.0"),
             [
-                (
-                    "Arke-Q-0.12.0-setup.exe".to_owned(),
-                    "Arke-Q-setup.exe".to_owned()
-                ),
                 ("Arke-Q-0.12.0.exe".to_owned(), "Arke-Q.exe".to_owned()),
-                (
-                    "Arke-Q-0.12.0-arm64-setup.exe".to_owned(),
-                    "Arke-Q-arm64-setup.exe".to_owned()
-                ),
                 (
                     "Arke-Q-0.12.0-arm64.exe".to_owned(),
                     "Arke-Q-arm64.exe".to_owned()
@@ -1854,7 +1784,7 @@ mod tests {
             .collect();
         let copies = make_latest_copies(&packaged, "0.12.0");
         let copies = copies.unwrap();
-        assert_eq!(copies.len(), 6);
+        assert_eq!(copies.len(), 4);
         for ((versioned, fixed), copy) in latest_names("0.12.0").iter().zip(&copies) {
             assert_eq!(copy, &dir.join(fixed));
             assert_eq!(
@@ -1865,8 +1795,7 @@ mod tests {
             let sha = std::fs::read_to_string(dir.join(format!("{fixed}.sha256"))).unwrap();
             assert_eq!(sha, format!("{hash}  {fixed}\n"));
         }
-        // An installer that wasn't built (no Inno Setup) has no fixed copy either, nor does a
-        // Linux tarball a release doesn't have.
+        // A Linux tarball a release doesn't have has no fixed copy either.
         let exes: Vec<PathBuf> = packaged
             .iter()
             .filter(|f| !f.to_string_lossy().contains("setup"))
@@ -1881,21 +1810,14 @@ mod tests {
     fn the_release_page_opens_on_a_download_table() {
         let table = download_table("Koimsurai/Arke", "0.12.0", false);
         let lines: Vec<&str> = table.lines().collect();
-        assert_eq!(lines.len(), 4);
+        assert_eq!(lines.len(), 3);
         assert_eq!(lines[0], "| | x64 | ARM64 |");
         let base = "https://github.com/Koimsurai/Arke/releases/download/v0.12.0";
-        assert_eq!(
-            lines[2],
-            format!(
-                "| **Installer** | [Arke-Q-0.12.0-setup.exe]({base}/Arke-Q-0.12.0-setup.exe) | \
-                 [Arke-Q-0.12.0-arm64-setup.exe]({base}/Arke-Q-0.12.0-arm64-setup.exe) |"
-            )
-        );
-        assert!(lines[3].starts_with("| **Portable** | [Arke-Q-0.12.0.exe]("));
-        assert!(lines[3].contains("[Arke-Q-0.12.0-arm64.exe]("));
+        assert!(lines[2].starts_with("| **Portable** | [Arke-Q-0.12.0.exe]("));
+        assert!(lines[2].contains("[Arke-Q-0.12.0-arm64.exe]("));
         // A release with Linux files has a row for them.
         let table = download_table("Koimsurai/Arke", "0.12.0", true);
-        let linux = table.lines().nth(4).unwrap();
+        let linux = table.lines().nth(3).unwrap();
         assert_eq!(
             linux,
             format!(
@@ -2215,7 +2137,8 @@ mod tests {
     fn an_unsigned_release_page_says_so() {
         let unsigned = release_page("huenlil/Arke-Q", "1.0.0", &[], "notes", false);
         assert!(unsigned.contains("Unsigned release"), "{unsigned}");
-        assert!(unsigned.contains("Arke-Q-1.0.0-setup.exe"), "{unsigned}");
+        assert!(unsigned.contains("Arke-Q-1.0.0.exe"), "{unsigned}");
+        assert!(!unsigned.contains("-setup.exe"), "{unsigned}");
         let signed = release_page("huenlil/Arke-Q", "1.0.0", &[], "notes", true);
         assert!(!signed.contains("Unsigned release"), "{signed}");
     }
