@@ -185,7 +185,8 @@ mod lenient {
         pane_layout,
         quadrant,
         quad_active,
-        quad_active_quadrant
+        quad_active_quadrant,
+        preview
     );
 }
 
@@ -593,6 +594,15 @@ pub(crate) struct SessionTab {
         deserialize_with = "lenient::quad_active"
     )]
     pub(crate) quad_active: bool,
+    /// The preview pane of each of this tab's panes, in pane order: each pane (a quadrant in
+    /// quad layouts, a side in dual) opens its own preview, as Q-Dir's views do. Empty in
+    /// older files: every pane then follows the `preview_pane` setting, as it did before.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "lenient::preview"
+    )]
+    pub(crate) preview: Vec<bool>,
     /// Keys this version doesn't know, such as a later version's: kept and written back as they
     /// were, as [`Settings::other`] is.
     #[serde(flatten)]
@@ -5008,7 +5018,7 @@ mod tests {
             single
                 .tabs
                 .iter()
-                .all(|t| t.quadrant == 0 && !t.quad_active)
+                .all(|t| t.quadrant == 0 && !t.quad_active && t.preview.is_empty())
         );
         let dual: Session = from(serde_json::json!({
             "tabs": [{"panes": ["C:\\a", "C:\\b"]}],
@@ -5023,7 +5033,7 @@ mod tests {
     fn a_quad_session_round_trips() {
         let session: Session = from(serde_json::json!({
             "tabs": [
-                {"panes": ["C:\\a"], "quadrant": 0, "quad_active": true},
+                {"panes": ["C:\\a"], "quadrant": 0, "quad_active": true, "preview": [true]},
                 {"panes": ["C:\\b"], "quadrant": 1, "pinned": true, "name": "Docs"},
                 {"panes": ["C:\\c"], "quadrant": 1, "quad_active": true},
                 {"panes": ["C:\\d"], "quadrant": 3, "quad_active": true},
@@ -5045,13 +5055,14 @@ mod tests {
     #[test]
     fn an_unknown_layout_or_quadrant_falls_back() {
         let session: Session = from(serde_json::json!({
-            "tabs": [{"panes": ["C:\\a"], "quadrant": "left"}],
+            "tabs": [{"panes": ["C:\\a"], "quadrant": "left", "preview": "on"}],
             "active": 0,
             "pane_layout": "hexagon",
             "quad_col_ratio": "wide",
         }));
         assert_eq!(session.layout_preset(), LayoutPreset::ClassicSingle);
         assert_eq!(session.tabs[0].quadrant, 0);
+        assert!(session.tabs[0].preview.is_empty());
         assert_eq!(session.quad_col_ratio, 0.5);
     }
 

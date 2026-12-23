@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use gpui::{App, Context, Subscription, Window};
 
-use super::{Startup, Workspace};
+use super::{Startup, Tab, Workspace};
 use crate::settings::{KeepsUnknownKeys, SettingsStore};
 
 /// What a window saves of itself: its tabs in the session, again only when they change, and its
@@ -44,6 +44,25 @@ impl Workspace {
             Some(SessionPage::Recycle)
         } else {
             None
+        }
+    }
+
+    /// Each kept pane's own preview state, in pane order; empty when every pane follows the
+    /// `preview_pane` setting, which is what an older file (no `preview`) restores to.
+    fn preview_snapshot(tab: &Tab, cx: &App) -> Vec<bool> {
+        let panes: Vec<_> = tab
+            .panes
+            .iter()
+            .map(|p| p.view.read(cx))
+            .filter(|e| e.display_path().is_some())
+            .collect();
+        if panes
+            .iter()
+            .all(|e| e.display.preview_pane == e.display.preview_setting())
+        {
+            Vec::new()
+        } else {
+            panes.iter().map(|e| e.display.preview_pane).collect()
         }
     }
 
@@ -95,6 +114,7 @@ impl Workspace {
             } else {
                 folds
             };
+            let preview = Self::preview_snapshot(tab, cx);
             tabs.push(crate::settings::SessionTab {
                 expanded: folds,
                 active_pane: tab.active_pane.min(panes.len() - 1),
@@ -106,6 +126,7 @@ impl Workspace {
                 page: self.tab_page(ix),
                 quadrant: tab.quadrant,
                 quad_active: self.quadrant_active_ix(tab.quadrant) == Some(ix),
+                preview,
                 panes,
                 other: serde_json::Map::new(),
             });
@@ -188,6 +209,7 @@ impl Workspace {
             if saved_tab.panes.len() != panes
                 || have != want
                 || saved_tab.name.as_deref() != own_name
+                || saved_tab.preview != Self::preview_snapshot(tab, cx)
             {
                 return false;
             }

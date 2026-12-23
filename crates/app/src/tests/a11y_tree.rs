@@ -279,7 +279,7 @@ fn the_sidebar_is_usable_from_the_keyboard_when_the_tree_does_not_follow(cx: &mu
 /// Escape goes back to the list (#322).
 #[gpui::test]
 fn the_pane_row_works_from_the_keyboard(cx: &mut TestAppContext) {
-    let (_ws, cx) = window(cx);
+    let (ws, cx) = window(cx);
     // The list, the sidebar, the path bar, then the row.
     for _ in 0..3 {
         cx.simulate_keystrokes("f6");
@@ -313,16 +313,26 @@ fn the_pane_row_works_from_the_keyboard(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("right");
         path.push(focused(&tree(cx)));
     }
-    let before = settings_now(cx).preview_pane;
+    // The button toggles this pane's own preview, not the shared setting.
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    let before = view.update(cx, |v, _| v.display.preview_pane);
     press(cx, "space");
-    assert_eq!(settings_now(cx).preview_pane, !before, "Space presses it");
+    assert_eq!(
+        view.update(cx, |v, _| v.display.preview_pane),
+        !before,
+        "Space presses it"
+    );
     let after = focused(&tree(cx));
     assert!(
         after.1.starts_with("Preview pane"),
         "the focus stays: {after:?}"
     );
     press(cx, "enter");
-    assert_eq!(settings_now(cx).preview_pane, before, "and so does Enter");
+    assert_eq!(
+        view.update(cx, |v, _| v.display.preview_pane),
+        before,
+        "and so does Enter"
+    );
 
     cx.simulate_keystrokes("end");
     let last = focused(&tree(cx));

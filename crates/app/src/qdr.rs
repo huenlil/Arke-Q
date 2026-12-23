@@ -262,6 +262,7 @@ fn session_tab(path: PathBuf, quadrant: usize, quad_active: bool) -> SessionTab 
         expanded: Vec::new(),
         quadrant,
         quad_active,
+        preview: Vec::new(),
         other: serde_json::Map::new(),
     }
 }

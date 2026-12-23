@@ -46,7 +46,10 @@ is highlighted; clicking anywhere in a quadrant focuses it.
   the sidebar's Tabs heading and at the end of the tab strip.
 - Home renders inside its quadrant. Settings, Recycle Bin, What's New and Welcome remain
   whole-window pages (see limitations).
-- Preview is per quadrant in quad layouts instead of the classic shared preview.
+- Preview is per quadrant in quad layouts instead of the classic shared preview: each
+  quadrant's Preview button toggles only its own preview (several can be open at once, as
+  in Q-Dir), and the state is saved with the session and presets. The Settings panel's
+  preview switch is the default for new panes and applies to every pane when changed.
 
 Switching layouts never loses tabs: entering quad turns a split tab's second pane into a
 tab of its own in the same quadrant (a tab merged from two tabs gives the dragged tab its

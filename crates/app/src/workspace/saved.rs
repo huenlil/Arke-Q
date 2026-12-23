@@ -443,6 +443,9 @@ impl Workspace {
                             self.quad_active_tabs[open.quadrant] = Some(*id);
                         }
                     }
+                    if let Some(open_ix) = self.tabs.iter().position(|t| t.id == *id) {
+                        self.apply_saved_preview(open_ix, tab, cx);
+                    }
                     *id
                 }
                 None => match self.open_saved_tab(tab, window, cx) {
@@ -739,7 +742,21 @@ impl Workspace {
         if let Some(second) = saved.panes.get(1) {
             if self.is_quad() {
                 // Quad tabs have one pane: the other side is a tab in the same quadrant.
-                self.insert_tab_in_quadrant(second.clone(), quadrant, ix + 1, false, window, cx);
+                let second_ix = self.insert_tab_in_quadrant(
+                    second.clone(),
+                    quadrant,
+                    ix + 1,
+                    false,
+                    window,
+                    cx,
+                );
+                if let Some(&on) = saved.preview.get(1)
+                    && let Some(tab) = self.tabs.get(second_ix)
+                {
+                    tab.view()
+                        .clone()
+                        .update(cx, |e, cx| e.set_preview_pane(on, cx));
+                }
             } else {
                 self.split(ix, second.clone(), window, cx);
             }
@@ -767,7 +784,9 @@ impl Workspace {
                     .update(cx, |e, _| e.restore_expanded(path.clone(), names));
             }
         }
-        Some(tab.id)
+        let id = tab.id;
+        self.apply_saved_preview(ix, saved, cx);
+        Some(id)
     }
 }
 
