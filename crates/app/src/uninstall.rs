@@ -1011,7 +1011,7 @@ mod tests {
             ))
         }));
         assert!(steps.contains(&Step::KeepSettings(PathBuf::from(
-            r"C:\Users\me\AppData\Roaming\Arke"
+            r"C:\Users\me\AppData\Roaming\Arke-Q"
         ))));
         assert!(
             !steps.iter().any(|s| matches!(s, Step::DeleteSettings(_))),
@@ -1051,7 +1051,7 @@ mod tests {
                 .any(|s| matches!(s, Step::DeleteShortcut(..) | Step::DeleteSettings(_)))
         );
         assert!(steps.contains(&Step::DeleteData(PathBuf::from(
-            r"C:\Temp\arke-test\Local\Arke"
+            r"C:\Temp\arke-test\Local\Arke-Q"
         ))));
     }
 

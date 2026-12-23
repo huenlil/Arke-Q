@@ -322,7 +322,7 @@ mod tests {
     fn a_password_is_saved_for_its_location() {
         assert_eq!(
             target_name(&url("sftp://bob@NAS.local/home")),
-            "Arke:sftp://bob@nas.local:22"
+            "Arke-Q:sftp://bob@nas.local:22"
         );
         let names = [
             target_name(&url("sftp://bob@nas.local")),
@@ -338,7 +338,7 @@ mod tests {
         }
         assert_eq!(
             target_name(&url("sftp://bob@[::1]:2222")),
-            "Arke:sftp://bob@[::1]:2222"
+            "Arke-Q:sftp://bob@[::1]:2222"
         );
     }
 
@@ -358,7 +358,7 @@ mod tests {
             .into_iter()
             .map(target_name)
             .collect();
-        assert_eq!(owners, ["Arke:sftp://bob@solo.local:22"]);
+        assert_eq!(owners, ["Arke-Q:sftp://bob@solo.local:22"]);
     }
 
     #[cfg(windows)]
@@ -379,10 +379,14 @@ mod tests {
 
     #[test]
     fn only_arke_targets_are_forgotten() {
-        assert!(is_arke_target("Arke:nas.local"));
-        assert!(is_arke_target("arke:files.example.com"));
-        assert!(!is_arke_target("Arke:"));
-        assert!(!is_arke_target("Arkey:host"));
+        assert!(is_arke_target("Arke-Q:nas.local"));
+        assert!(is_arke_target("arke-q:files.example.com"));
+        assert!(!is_arke_target("Arke-Q:"));
+        assert!(
+            !is_arke_target("Arke:nas.local"),
+            "upstream Arke's are not ours"
+        );
+        assert!(!is_arke_target("Arke-Qx:host"));
         assert!(!is_arke_target("git:https://github.com"));
         assert!(!is_arke_target("Ark"));
     }
