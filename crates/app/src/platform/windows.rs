@@ -3590,8 +3590,8 @@ mod tests {
     #[test]
     fn arke_temp_copies_are_not_recorded_as_recent() {
         let temp = Path::new(r"C:\Users\u\AppData\Local\Temp");
-        assert!(in_arke_temp(&temp.join(r"Arke\remote\h\a.txt"), temp));
-        assert!(in_arke_temp(&temp.join(r"ARKE\Remote\a.txt"), temp));
+        assert!(in_arke_temp(&temp.join(r"Arke-Q\remote\h\a.txt"), temp));
+        assert!(in_arke_temp(&temp.join(r"ARKE-Q\Remote\a.txt"), temp));
         assert!(in_arke_temp(&temp.join(r"Arke-Q drops\1\a.txt"), temp));
         assert!(!in_arke_temp(&temp.join("a.txt"), temp));
         assert!(!in_arke_temp(&temp.join(r"Arkeology\a.txt"), temp));

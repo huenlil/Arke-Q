@@ -1233,7 +1233,7 @@ impl BackupStore for FileBackup {
 mod tests {
     use super::*;
 
-    const EXE: &str = r"C:\Apps\Arke\arke.exe";
+    const EXE: &str = r"C:\Apps\Arke-Q\Arke-Q.exe";
     const OPEN_CMD: &str = r"Software\Classes\Folder\shell\open\command";
     const EXPLORE_CMD: &str = r"Software\Classes\Folder\shell\explore\command";
     const NEW_WINDOW_CMD: &str = r"Software\Classes\Folder\shell\opennewwindow\command";
@@ -1267,7 +1267,7 @@ mod tests {
         reg.put(
             EXPLORE_CMD,
             "",
-            r#""C:\Users\me\Downloads\arke-0.2.0.exe" "%1""#,
+            r#""C:\Users\me\Downloads\Arke-Q-1.0.0.exe" "%1""#,
         );
         reg.put(EXPLORE_CMD, "DelegateExecute", STOCK_DELEGATE);
         reg.put(NEW_WINDOW_CMD, "", &format!(r#""{EXE}" --new-window "%1""#));
@@ -1279,7 +1279,7 @@ mod tests {
             describe(&reg, exe()),
             [
                 "- folder open: this Arke, DelegateExecute empty",
-                "- folder explore: another exe (arke-0.2.0.exe), DelegateExecute set (the shell's own handler runs)",
+                "- folder explore: another exe (Arke-Q-1.0.0.exe), DelegateExecute set (the shell's own handler runs)",
                 "- folder opennewwindow: this Arke, DelegateExecute Arke's COM class",
                 "- Win+E: another program, DelegateExecute empty",
                 "- COM class: this Arke",
@@ -1344,7 +1344,7 @@ mod tests {
         assert_eq!(check(false), ComServer::This);
         assert!(asked.lock().is_empty(), "this exe needs no file check");
 
-        let other = r"D:\Tools\arke-0.11.0.exe";
+        let other = r"D:\Tools\Arke-Q-1.0.0.exe";
         reg.put(COM_SERVER, "", &format!(r#""{other}""#));
         assert_eq!(check(true), ComServer::Other(PathBuf::from(other)));
         assert_eq!(check(false), ComServer::Gone(PathBuf::from(other)));
@@ -1368,13 +1368,13 @@ mod tests {
     fn repairs_a_broken_com_registration_without_backing_it_up() {
         let reg = MemoryRegistry::default();
         let backup = MemoryBackup::default();
-        apply(&reg, &backup, Path::new(r"D:\Gone\arke.exe")).unwrap();
+        apply(&reg, &backup, Path::new(r"D:\Gone\Arke-Q.exe")).unwrap();
         reg.put_raw(
             COM_SERVER,
             "",
             RegValue {
                 kind: 2,
-                ..RegValue::sz(r"%LOCALAPPDATA%\Gone\arke.exe")
+                ..RegValue::sz(r"%LOCALAPPDATA%\Gone\Arke-Q.exe")
             },
         );
         reg.put(COM_SERVER, "Leftover", "x");
@@ -1401,9 +1401,9 @@ mod tests {
     /// another copy that is still there, nor another program.
     #[test]
     fn finds_a_registration_left_for_an_exe_that_is_gone() {
-        let portable = Path::new(r"D:\Arke\arke.exe");
-        let gone = Path::new(r"C:\Users\me\Desktop\arke.exe");
-        let installed = Path::new(r"C:\Program Files\Arke\arke.exe");
+        let portable = Path::new(r"D:\Arke-Q\Arke-Q.exe");
+        let gone = Path::new(r"C:\Users\me\Desktop\Arke-Q.exe");
+        let installed = Path::new(r"C:\Program Files\Arke-Q\Arke-Q.exe");
         let exists = |path: &Path| path != gone;
         let reg = MemoryRegistry::default();
         assert_eq!(
@@ -1451,7 +1451,7 @@ mod tests {
         let reg = MemoryRegistry::default();
         assert!(!handled_by(&reg, exe()));
         // Another copy of Arke registered itself.
-        reg.put(OPEN_CMD, "", r#""C:\Users\me\Tools\arke.exe" "%1""#);
+        reg.put(OPEN_CMD, "", r#""C:\Users\me\Tools\Arke-Q.exe" "%1""#);
         assert!(!handled_by(&reg, exe()));
         // Win+E alone is enough, and case doesn't matter.
         reg.put(WIN_E_CMD, "", &format!("\"{}\" --home", EXE.to_uppercase()));
@@ -1466,7 +1466,7 @@ mod tests {
         let base = tmp_dir.path().to_path_buf();
         let version = base.join("0.8.0");
         std::fs::create_dir_all(&version).unwrap();
-        std::fs::write(version.join("arke.exe"), b"x").unwrap();
+        std::fs::write(version.join("Arke-Q.exe"), b"x").unwrap();
         let current = base.join("current");
         let linked = std::process::Command::new("cmd")
             .args(["/c", "mklink", "/J"])
@@ -1479,10 +1479,10 @@ mod tests {
         reg.put(
             OPEN_CMD,
             "",
-            &cmd(&current.join("arke.exe").display().to_string()),
+            &cmd(&current.join("Arke-Q.exe").display().to_string()),
         );
-        let mine = handled_by(&reg, &version.join("arke.exe"));
-        let other = handled_by(&reg, &base.join("other").join("arke.exe"));
+        let mine = handled_by(&reg, &version.join("Arke-Q.exe"));
+        let other = handled_by(&reg, &base.join("other").join("Arke-Q.exe"));
         let _ = std::fs::remove_dir(&current);
         assert!(mine);
         assert!(!other);
@@ -1513,7 +1513,7 @@ mod tests {
         // Windows' own, flag and all.
         assert_eq!(
             reg.text(NEW_WINDOW_CMD, "").as_deref(),
-            Some(r#""C:\Apps\Arke\arke.exe" --new-window "%1""#)
+            Some(r#""C:\Apps\Arke-Q\Arke-Q.exe" --new-window "%1""#)
         );
         assert_eq!(
             reg.text(NEW_WINDOW_CMD, "DelegateExecute").as_deref(),
@@ -1531,7 +1531,7 @@ mod tests {
         );
         assert_eq!(
             reg.text(WIN_E_CMD, "").as_deref(),
-            Some(r#""C:\Apps\Arke\arke.exe" --home"#)
+            Some(r#""C:\Apps\Arke-Q\Arke-Q.exe" --home"#)
         );
         assert_eq!(reg.text(WIN_E_CMD, "DelegateExecute").as_deref(), Some(""));
         for (key, _, _) in reg.snapshot() {
@@ -1567,7 +1567,7 @@ mod tests {
         apply_scoped(&reg, &backup, exe(), true).unwrap();
         assert_eq!(
             reg.text(WIN_E_CMD, "").as_deref(),
-            Some(r#""C:\Apps\Arke\arke.exe" --home"#)
+            Some(r#""C:\Apps\Arke-Q\Arke-Q.exe" --home"#)
         );
         let off = apply_scoped(&reg, &backup, exe(), false).unwrap();
         assert_eq!(off.written, 0);
@@ -1658,7 +1658,7 @@ mod tests {
                 created_keys: Vec::new(),
             })
             .unwrap();
-        reg.put(OPEN_CMD, "", &cmd(r"C:\Apps\arke-0.1.1.exe"));
+        reg.put(OPEN_CMD, "", &cmd(r"C:\Apps\Arke-Q-1.0.0.exe"));
         restore(&reg, &backup).unwrap();
         assert_eq!(
             reg.text(OPEN_CMD, ""),
@@ -1672,9 +1672,9 @@ mod tests {
         let reg = MemoryRegistry::default();
         let backup = MemoryBackup::default();
         // An older build created the keys; the backup it left only knows another Arke's values.
-        let old_home = r#""D:\dist\arke-test.exe" --home"#;
+        let old_home = r#""D:\dist\arke-q-test.exe" --home"#;
         reg.put(WIN_E_CMD, "", old_home);
-        reg.put(OPEN_CMD, "", &cmd(r"D:\dist\arke-test.exe"));
+        reg.put(OPEN_CMD, "", &cmd(r"D:\dist\arke-q-test.exe"));
         reg.put(OPEN_CMD, "DelegateExecute", STOCK_DELEGATE);
         reg.put(
             r"Software\Classes\Folder\shell\open",
@@ -1791,7 +1791,7 @@ mod tests {
         assert_eq!((applied.written, applied.repaired), (13, 0));
         assert_eq!(
             reg.text(NEW_WINDOW_CMD, "").as_deref(),
-            Some(r#""C:\Apps\Arke\arke.exe" --new-window "%1""#)
+            Some(r#""C:\Apps\Arke-Q\Arke-Q.exe" --new-window "%1""#)
         );
         restore(&reg, &backup).unwrap();
         assert_eq!(reg.snapshot(), before);
@@ -1802,7 +1802,7 @@ mod tests {
         let reg = MemoryRegistry::default();
         let backup = MemoryBackup::default();
         apply(&reg, &backup, exe()).unwrap();
-        let moved = Path::new(r"E:\Portable\arke.exe");
+        let moved = Path::new(r"E:\Portable\Arke-Q.exe");
         let applied = apply(&reg, &backup, moved).unwrap();
         assert_eq!(
             applied,
@@ -1814,11 +1814,11 @@ mod tests {
         );
         assert_eq!(
             reg.text(EXPLORE_CMD, "").unwrap(),
-            cmd(r"E:\Portable\arke.exe")
+            cmd(r"E:\Portable\Arke-Q.exe")
         );
         assert_eq!(
             reg.text(WIN_E_CMD, "").as_deref(),
-            Some(r#""E:\Portable\arke.exe" --home"#)
+            Some(r#""E:\Portable\Arke-Q.exe" --home"#)
         );
         // The repair did not turn Arke's old command into the "original".
         restore(&reg, &backup).unwrap();
@@ -1980,10 +1980,10 @@ mod tests {
             "- folder open: this Arke, DelegateExecute Arke's COM class"
         );
         assert_eq!(lines[4], "- COM class: this Arke");
-        reg.put(COM_SERVER, "", r#""D:\Old\arke.exe""#);
+        reg.put(COM_SERVER, "", r#""D:\Old\Arke-Q.exe""#);
         assert_eq!(
             describe(&reg, exe())[4],
-            "- COM class: another exe (arke.exe)"
+            "- COM class: another exe (Arke-Q.exe)"
         );
     }
 
@@ -2054,7 +2054,7 @@ mod tests {
     #[test]
     fn patterns_recognise_only_arke_commands() {
         let cmd_pattern = Pattern::Command(r#" "%1""#.into());
-        assert!(cmd_pattern.matches(&RegValue::sz(&cmd(r"C:\x y\Arke.EXE"))));
+        assert!(cmd_pattern.matches(&RegValue::sz(&cmd(r"C:\x y\Arke-Q.EXE"))));
         assert!(!cmd_pattern.matches(&RegValue::sz(&cmd(r"C:\x\other.exe"))));
         assert!(!cmd_pattern.matches(&RegValue::sz(r#""C:\x\arke.exe" --home"#)));
         assert!(!cmd_pattern.matches(&RegValue::sz(r"C:\x\arke.exe %1")));
