@@ -14,6 +14,7 @@ use gpui::{
 };
 use rust_i18n::t;
 
+use super::sidebar::{SidebarAction, SidebarRow};
 use super::{DraggedTab, Tab, Workspace, home, sidebar};
 use crate::assets::Icon;
 use crate::components::{IconButton, IconButtonSize};
@@ -369,21 +370,45 @@ impl Workspace {
         .into_owned()
     }
 
-    /// The button that cycles the layout presets (the sidebar's Tabs heading and the tab
-    /// strip's end): its tooltip names the layout now and the key that changes it.
-    pub(super) fn layout_cycle_button(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
-        Self::layout_cycle_button_for(self.layout, cx.entity().downgrade(), cx)
+    /// The layout presets as menu rows, the current one checked: the layout button's
+    /// dropdown and the Tabs heading's menu share them.
+    pub(super) fn layout_menu_rows(current: LayoutPreset) -> Vec<SidebarRow> {
+        [
+            LayoutPreset::ClassicSingle,
+            LayoutPreset::ClassicDual,
+            LayoutPreset::QuadGrid,
+            LayoutPreset::QuadColumns,
+        ]
+        .into_iter()
+        .map(|layout| {
+            (
+                Self::layout_name(layout).into(),
+                SidebarAction::SetLayout {
+                    layout,
+                    current: layout == current,
+                },
+            )
+        })
+        .collect()
     }
 
-    /// [`Self::layout_cycle_button`] for the sidebar, which draws from a snapshot.
-    pub(super) fn layout_cycle_button_for(
+    /// The layout button (the title bar, the sidebar's Tabs heading and the tab strip's
+    /// end, each time just before the Presets button): opens a dropdown of the layouts to
+    /// pick from, the current one checked. Its tooltip names the layout now and the key
+    /// that cycles it (Ctrl+Alt+Q still cycles).
+    pub(super) fn layout_menu_button(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        Self::layout_menu_button_for(self.layout, cx.entity().downgrade(), cx)
+    }
+
+    /// [`Self::layout_menu_button`] for the sidebar, which draws from a snapshot.
+    pub(super) fn layout_menu_button_for(
         layout: LayoutPreset,
         workspace: gpui::WeakEntity<Self>,
         cx: &App,
     ) -> gpui::Stateful<gpui::Div> {
         let label = t!("quad.cycle_layout", layout = Self::layout_name(layout)).into_owned();
         let tip = crate::commands::with_key(label.clone(), "cycle_layout", cx);
-        IconButton::new("layout-cycle", Icon::ViewGrid, label)
+        IconButton::new("layout-menu", Icon::ViewGrid, label)
             .size(IconButtonSize::Compact)
             .icon_color(if layout.is_quad() {
                 theme::signal()
@@ -394,8 +419,12 @@ impl Workspace {
             .when_some(crate::commands::key_now("cycle_layout", cx), |d, key| {
                 d.aria_keyshortcuts(key)
             })
-            .on_click(move |_: &gpui::ClickEvent, window, cx| {
-                let _ = workspace.update(cx, |this, cx| this.cycle_layout(window, cx));
+            .on_click(move |e: &gpui::ClickEvent, _, cx| {
+                let position = e.position();
+                let _ = workspace.update(cx, |this, cx| {
+                    let items = Self::layout_menu_rows(this.layout);
+                    this.open_sidebar_menu(position, items, cx);
+                });
             })
             .tooltip_below(tip)
     }

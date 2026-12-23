@@ -390,9 +390,9 @@ const STAYS_LOCAL: &[&str] = &[
     "workspace/tabstrip.rs strip_scroll_button",
     // The bubble every tooltip draws in: a tooltip, not a control.
     "workspace/tooltips.rs tooltip_card",
-    // Arke-Q's layout-cycle and Presets pills: icon-and-text pills sized to the tab strip
+    // Arke-Q's layout-menu and Presets pills: icon-and-text pills sized to the tab strip
     // and sidebar heading they sit in; no component has that look.
-    "workspace/quad.rs layout_cycle_button",
+    "workspace/quad.rs layout_menu_button",
     "workspace/saved.rs workspaces_button",
 ];
 /// What drawing through a component looks like in a function's body.

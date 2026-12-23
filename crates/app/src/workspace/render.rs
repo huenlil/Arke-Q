@@ -784,8 +784,8 @@ impl Workspace {
                 .max_w(crate::theme::scaled_px(160.))
                 .into_any_element()
         }));
+        end.push(self.layout_menu_button(cx).into_any_element());
         end.push(Self::workspaces_button(cx.entity().downgrade()).into_any_element());
-        end.push(self.layout_cycle_button(cx).into_any_element());
         end.push(sidebar::tab_layout_button(true).into_any_element());
         // After the tabs, so it reads their layout of this frame.
         end.push(self.strip_watch(edges));

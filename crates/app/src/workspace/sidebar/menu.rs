@@ -1560,20 +1560,7 @@ impl Workspace {
     ) -> Vec<SidebarRow> {
         let mut items = Self::workspace_menu_rows(cx);
         // The layout presets: classic single/dual and the Q-Dir quad layouts.
-        for layout in [
-            crate::settings::LayoutPreset::ClassicSingle,
-            crate::settings::LayoutPreset::ClassicDual,
-            crate::settings::LayoutPreset::QuadGrid,
-            crate::settings::LayoutPreset::QuadColumns,
-        ] {
-            items.push((
-                Self::layout_name(layout).into(),
-                SidebarAction::SetLayout {
-                    layout,
-                    current: layout == current,
-                },
-            ));
-        }
+        items.extend(Self::layout_menu_rows(current));
         items.extend(super::sections::item_menu(crate::layout::Item::Tabs, cx));
         items
     }

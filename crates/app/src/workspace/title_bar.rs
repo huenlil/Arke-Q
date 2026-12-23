@@ -1,7 +1,8 @@
 //! The window's title row when the tab strip is placed in the title bar (tabs on top,
 //! `Settings::tab_strip_place`).
 //!
-//! Tabs in the title bar, the row reads, left to right: the Workspaces button, the tabs, "All tabs" once they don't fit, "+" right after them, the
+//! Tabs in the title bar, the row reads, left to right: the layout dropdown, the Workspaces
+//! (Presets) button right after it, the tabs, "All tabs" once they don't fit, "+" right after them, the
 //! empty drag area (what the tabs at their own widths leave, never narrower than
 //! [`tabstrip::drag_min`]), the button that moves the tabs to the sidebar, the operations button
 //! and the window buttons. The tab strip's own row goes away, and the search moves into each
@@ -131,7 +132,8 @@ impl Workspace {
         let cells = &self.strip.title;
         tabstrip::title_fold(
             cells.row.get(),
-            cells.tail.get() + tabstrip::title_chrome(),
+            // The layout button always stays, before the Presets button.
+            cells.tail.get() + tabstrip::title_chrome() + theme::h_ctl(),
             crate::theme::scaled_px(96.),
             theme::h_ctl(),
             theme::h_ctl(),
@@ -153,8 +155,10 @@ impl Workspace {
         let fold = self.title_fold();
         let gap = theme::s_4();
         // The row's other parts, as `title_fold` counts them: the list button is always counted.
-        let mut other =
-            cells.tail.get() + tabstrip::title_chrome() + theme::h_ctl() + tabstrip::drag_min();
+        let mut other = cells.tail.get()
+            + tabstrip::title_chrome()
+            + theme::h_ctl() * 2.
+            + tabstrip::drag_min();
         if fold.workspaces {
             other += crate::theme::scaled_px(96.);
         }
@@ -177,13 +181,24 @@ impl Workspace {
     }
 
     /// The window's title row with the tab strip in it (see the module docs), over the panes or
-    /// the page the active tab shows.
+    /// the page the active tab shows. In a quad layout the quadrant strips are the tabs, so
+    /// the row keeps only the Presets button, the drag area and the window buttons: no strip,
+    /// no "All tabs" list and no "+" duplicating them, and the Presets button never folds
+    /// away (nothing competes for the row).
     pub(super) fn render_title_tabs(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let quad = self.is_quad();
         let cells = self.strip.title.clone();
-        let fold = self.title_fold();
+        let fold = if quad {
+            tabstrip::TitleFold {
+                workspaces: true,
+                new_tab: false,
+            }
+        } else {
+            self.title_fold()
+        };
         let edges = tabstrip::StripEdges::of(&self.strip.scroll);
         // The list shows the tabs that don't fit, and what the row had no room for.
-        let list = edges.overflow || !fold.workspaces || !fold.new_tab;
+        let list = !quad && (edges.overflow || !fold.workspaces || !fold.new_tab);
         let ops = self
             .active_view()
             .clone()
@@ -206,11 +221,13 @@ impl Workspace {
             // Without the sidebar's column, what its top row had first: the mark and Settings.
             .when(theme::sidebar_gone(), |d| d.child(Self::window_lead(cx)))
             .child(drag_area("title-start", cx).flex_none().w(theme::s_8()).h_full())
+            // The layout dropdown, with the Presets button right after it.
+            .child(self.layout_menu_button(cx))
             .when(fold.workspaces, |d| {
                 d.child(Self::workspaces_button(cx.entity().downgrade()))
                     .child(drag_area("title-ws-end", cx).flex_none().w(theme::s_4()).h_full())
             })
-            .child(self.render_tab_strip(true, window, cx))
+            .when(!quad, |d| d.child(self.render_tab_strip(true, window, cx)))
             .when(list, |d| d.child(Self::all_tabs_list(fold, cx)))
             .when(fold.new_tab, |d| d.child(Self::title_new_tab(cx)))
             // The empty title bar: the window's drag area, never narrower than its minimum.
@@ -229,7 +246,6 @@ impl Workspace {
                     .items_center()
                     .h_full()
                     .child(tabstrip::measure_width(&cells.tail))
-                    .child(self.layout_cycle_button(cx))
                     // Back to the sidebar, as at the end of the strip's own row.
                     .child(super::sidebar::tab_layout_button(true))
                     .children(ops)
