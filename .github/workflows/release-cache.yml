@@ -67,7 +67,7 @@ jobs:
         shell: bash
         env:
           CARGO_TARGET_DIR: target/dist
-        run: cargo build --locked --release -p arke-app --bin arke --target ${{ matrix.target }}
+        run: cargo build --locked --release -p arke-app --bin Arke-Q --target ${{ matrix.target }}
 
   # The same for release.yml's build-linux: its container, key and target directory.
   cache-linux:
@@ -112,5 +112,5 @@ jobs:
           CARGO_TARGET_DIR: target/dist
           TARGET: ${{ matrix.arch }}-unknown-linux-gnu
         run: >
-          cargo build --locked --release -p arke-app --bin arke
-          -p arke-video-host --bin arke-video-host --target "$TARGET"
+          cargo build --locked --release -p arke-app --bin Arke-Q
+          -p arke-video-host --bin arke-q-video-host --target "$TARGET"
