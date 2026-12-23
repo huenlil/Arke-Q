@@ -483,12 +483,12 @@ impl Sidebar {
                             ),
                     )
                     .child(self.new_tab_button(cx))
-                    .child(Workspace::workspaces_button(self.workspace.clone()))
-                    .child(Workspace::layout_cycle_button_for(
+                    .child(Workspace::layout_menu_button_for(
                         self.props.tabs.pane_layout,
                         self.workspace.clone(),
                         cx,
                     ))
+                    .child(Workspace::workspaces_button(self.workspace.clone()))
                     .child(tab_layout_button(false)),
             });
         self.nav_row(

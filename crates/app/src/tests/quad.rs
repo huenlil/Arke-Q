@@ -191,3 +191,145 @@ fn a_quad_folder_preset_opens_with_its_layout(cx: &mut TestAppContext) {
     assert_eq!(snapshot.quad_col_ratio, 0.4);
     assert_eq!(snapshot.quad_row_ratio, 0.6);
 }
+
+fn drawn(cx: &mut VisualTestContext, selector: &str) -> bool {
+    let id: &'static str = selector.to_owned().leak();
+    cx.debug_bounds(id).is_some()
+}
+
+fn settle(cx: &mut VisualTestContext) {
+    for _ in 0..4 {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+}
+
+/// Quad with the tabs placed in the title bar: the quadrant strips are the tabs, so the
+/// title row keeps the Presets button but no strip, "All tabs" list or "+" duplicating them.
+#[gpui::test]
+fn quad_title_bar_has_no_duplicate_tab_strip(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.tab_layout = crate::settings::TabLayout::Horizontal;
+                    st.tab_strip_place = crate::settings::TabStripPlace::TitleBar;
+                },
+                cx,
+            );
+        });
+    });
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+    });
+    settle(cx);
+    assert!(drawn(cx, "title-row"), "the title row stays");
+    assert!(drawn(cx, "open-workspaces"), "the Presets button stays");
+    let layout_button = cx.debug_bounds("layout-menu").expect("layout button");
+    let presets = cx.debug_bounds("open-workspaces").expect("Presets button");
+    assert!(
+        layout_button.right() <= presets.left() + gpui::px(0.5),
+        "Presets right after the layout dropdown: {layout_button:?} then {presets:?}"
+    );
+    assert!(
+        !drawn(cx, "tab-strip"),
+        "no duplicate strip in the title bar"
+    );
+    assert!(!drawn(cx, "all-tabs"), "no All tabs list");
+    assert!(!drawn(cx, "strip-new-tab"), "no duplicate +");
+    for quadrant in 0..4 {
+        assert!(
+            drawn(cx, &format!("quadrant-strip-{quadrant}")),
+            "quadrant {quadrant}'s own strip is drawn"
+        );
+    }
+    // Classic layouts keep the title-bar strip.
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::ClassicSingle, window, cx);
+    });
+    settle(cx);
+    assert!(drawn(cx, "tab-strip"), "classic keeps its title-bar tabs");
+    // The layout button opens a dropdown of the four layouts; picking quad applies it.
+    let at = cx
+        .debug_bounds("layout-menu")
+        .expect("layout button")
+        .center();
+    cx.simulate_click(at, gpui::Modifiers::none());
+    settle(cx);
+    let labels = super::side_menus::labels(cx).expect("the layout dropdown opens");
+    assert_eq!(labels.len(), 4, "the four layouts: {labels:?}");
+    super::side_menus::pick_row(cx, 2);
+    settle(cx);
+    assert_eq!(
+        ws.update(cx, |ws, _| ws.layout()),
+        LayoutPreset::QuadGrid,
+        "picking from the dropdown applies the layout"
+    );
+    assert!(!drawn(cx, "tab-strip"), "and the title strip goes again");
+}
+
+/// The layout editor's preview bar shows in every folder quadrant, not just the active
+/// one and whichever non-active quadrant happened to note its bar last.
+#[gpui::test]
+fn quad_layout_editor_previews_every_quadrant_bar(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b", r"C:\c", r"C:\d"] {
+        fs.insert_many(dir, 1);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    cx.update(|_, cx| {
+        WorkspaceStore::global(cx).update(cx, |store, cx| {
+            let tab = |path: &str, quadrant: usize| crate::settings::SessionTab {
+                panes: vec![p(path)],
+                active_pane: 0,
+                ratio: 0.5,
+                pinned: false,
+                name: None,
+                synced: false,
+                home: false,
+                page: None,
+                expanded: Vec::new(),
+                quadrant,
+                quad_active: true,
+                other: serde_json::Map::new(),
+            };
+            store
+                .update(
+                    |w| {
+                        w.save_layout(
+                            "QuadBars",
+                            vec![
+                                tab(r"C:\a", 0),
+                                tab(r"C:\b", 1),
+                                tab(r"C:\c", 2),
+                                tab(r"C:\d", 3),
+                            ],
+                            0,
+                            Some(LayoutPreset::QuadGrid),
+                            0.5,
+                            0.5,
+                            0,
+                        )
+                    },
+                    cx,
+                )
+                .expect("saved");
+        });
+    });
+    ws.update_in(cx, |ws, window, cx| {
+        ws.open_saved_workspace("QuadBars", window, cx);
+    });
+    settle(cx);
+    cx.dispatch_action(crate::layout::EditLayout);
+    settle(cx);
+    assert!(drawn(cx, "layout-pane-bar"), "the active quadrant's bar");
+    for quadrant in 1..4 {
+        assert!(
+            drawn(cx, &format!("layout-pane-bar-other-{quadrant}")),
+            "quadrant {quadrant}'s preview bar"
+        );
+    }
+}
