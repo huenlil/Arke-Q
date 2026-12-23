@@ -233,10 +233,8 @@ debug = "full"
 
 [profile.release]
 # No panic = "abort": a panic on a worker thread should fail that job, not the whole app
-# Line tables so the MSVC linker emits Arke-Q.pdb for crash logs (xtask packages it);
-# strip = "debuginfo" below keeps it out of the exe itself. Without this, debug defaults
-# to 0 and no .pdb is produced at all.
-debug = "line-tables-only"
+# No debug info: Arke-Q releases don't ship a .pdb, so line tables would only slow
+# the link. (Upstream added them for crash-log symbols.)
 lto = "fat"
 codegen-units = 1
 opt-level = 3

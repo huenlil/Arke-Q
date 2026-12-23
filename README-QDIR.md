@@ -313,9 +313,9 @@ signed — see Signing below):
 
 - `Arke-Q-1.0.0.exe` (x64 only; no ARM64 build) — portable (the only program
   download; there is no installer)
-- `Arke-Q-1.0.0.pdb` — symbols for crash logs
-- `Arke-Q-1.0.0-notes.md`, `Arke-Q-1.0.0-changelog.zh-TW.md`,
-  `Arke-Q-1.0.0-changelog.zh-CN.md`, `THIRD_PARTY_LICENSES.md`, `install.sh`
+- `THIRD_PARTY_LICENSES.md`
+- Release notes are on the release page itself, not separate files; no `.pdb`
+  symbols or `install.sh` are published
 - Stable only, the same exe without the version (`Arke-Q.exe`) for
   `releases/latest/download/…` links
 - With Linux: `Arke-Q-1.0.0-linux-<arch>.tar.gz` / `.deb` / `.rpm` / `.pkg.tar.zst`
