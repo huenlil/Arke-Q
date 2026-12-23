@@ -834,7 +834,7 @@ fn service_outdated(installed: Option<String>) -> Option<String> {
         Some(v) if service_adequate(&v, crate::build_info::VERSION, MIN_SERVICE_VERSION) => None,
         Some(v) => {
             log::info!(
-                "search service is version {v}, too old for Arke {}: Settings › Search offers to \
+                "search service is version {v}, too old for Arke-Q {}: Settings › Search offers to \
                  update it",
                 crate::build_info::VERSION
             );

@@ -2,9 +2,9 @@
 
 <p align="center"><a href="CONTRIBUTING.md">English</a> · <a href="CONTRIBUTING.zh-CN.md">简体中文</a> · <a href="CONTRIBUTING.zh-TW.md">繁體中文</a> · <a href="CONTRIBUTING.ja.md">日本語</a> · <a href="CONTRIBUTING.de.md">Deutsch</a> · <a href="CONTRIBUTING.es.md">Español</a> · <a href="CONTRIBUTING.pt-BR.md">Português (Brasil)</a> · <a href="CONTRIBUTING.ru.md">Русский</a> · <a href="CONTRIBUTING.fr.md">Français</a> · <b>한국어</b></p>
 
-버그 보고, 아이디어, 의견은 [issue](https://github.com/Koimsurai/Arke/issues)로 언제든 환영합니다. 사용법 질문은
-[Discussions](https://github.com/Koimsurai/Arke/discussions)에 남겨 주세요. 같은 요청이 이미 있다면 새로 만들지 말고 그 issue에
-👍를 눌러 주세요. 고정된 [가장 많이 요청된 기능](https://github.com/Koimsurai/Arke/issues/1716)은 그 수로 정해집니다.
+버그 보고, 아이디어, 의견은 [issue](https://github.com/huenlil/Arke-Q/issues)로 언제든 환영합니다. 사용법 질문은
+[Discussions](https://github.com/huenlil/Arke-Q/issues)에 남겨 주세요. 같은 요청이 이미 있다면 새로 만들지 말고 그 issue에
+👍를 눌러 주세요. 고정된 [가장 많이 요청된 기능](https://github.com/huenlil/Arke-Q/issues)은 그 수로 정해집니다.
 
 ## 끌어오기 요청(pull request)
 
@@ -19,7 +19,7 @@
 ## 번역
 
 Arke의 각 언어는 AI로 번역한 뒤 사람이 확인합니다. 그래서 그 언어를 쓰는 분의 수정이 가장 큰 도움이 됩니다.
-[번역 양식](https://github.com/Koimsurai/Arke/issues/new?template=translation.yml)으로 언어, Arke의 어디인지, 지금 표시되는 문구,
+[번역 양식](https://github.com/huenlil/Arke-Q/issues/new/choose)으로 언어, Arke의 어디인지, 지금 표시되는 문구,
 바꿨으면 하는 문구를 적어 주세요. 같은 언어의 작은 수정 여러 개는 issue 하나에 적어도 됩니다.
 
 포크나 패치의 번역은 끌어오기 요청과 같은 이유로 받지 않습니다. 모든 문구가 같은 파일에 있고 다른 문구와 같은 검사를 거쳐야 하기
@@ -27,4 +27,4 @@ Arke의 각 언어는 AI로 번역한 뒤 사람이 확인합니다. 그래서 �
 
 ## 개발과 릴리스
 
-Arke 빌드, 코드 규칙, 릴리스 절차는 영어로만 있습니다: [CONTRIBUTING.md](CONTRIBUTING.md#development).
+Arke-Q 빌드, 코드 규칙, 릴리스 절차는 영어로만 있습니다: [CONTRIBUTING.md](CONTRIBUTING.md#development).

@@ -3124,21 +3124,21 @@ list.blank_disc:
   pl: Ta płyta jest pusta
   uk: Цей диск порожній
 list.blank_disc_hint:
-  en: Arke can't burn discs yet.
-  zh-TW: Arke 還不能燒錄光碟。
-  zh-CN: Arke 暂时还不能刻录光盘。
-  de: Arke kann noch keine Discs brennen.
-  es: Arke todavía no puede grabar discos.
-  pt-BR: O Arke ainda não consegue gravar discos.
-  ja: Arke はまだディスクに書き込めません。
-  ru: "Arke пока не умеет записывать диски."
-  fr: "Arke ne peut pas encore graver de disques."
-  ko: "Arke는 아직 디스크에 쓸 수 없습니다."
-  th: "Arke ยังไม่สามารถเขียนดิสก์ได้"
-  vi: Arke chưa thể ghi đĩa.
-  it: Arke non può ancora masterizzare dischi.
-  pl: Arke nie potrafi jeszcze nagrywać płyt.
-  uk: Arke поки що не вміє записувати диски.
+  en: Arke-Q can't burn discs yet.
+  zh-TW: Arke-Q 還不能燒錄光碟。
+  zh-CN: Arke-Q 暂时还不能刻录光盘。
+  de: Arke-Q kann noch keine Discs brennen.
+  es: Arke-Q todavía no puede grabar discos.
+  pt-BR: O Arke-Q ainda não consegue gravar discos.
+  ja: Arke-Q はまだディスクに書き込めません。
+  ru: "Arke-Q пока не умеет записывать диски."
+  fr: "Arke-Q ne peut pas encore graver de disques."
+  ko: "Arke-Q는 아직 디스크에 쓸 수 없습니다."
+  th: "Arke-Q ยังไม่สามารถเขียนดิสก์ได้"
+  vi: Arke-Q chưa thể ghi đĩa.
+  it: Arke-Q non può ancora masterizzare dischi.
+  pl: Arke-Q nie potrafi jeszcze nagrywać płyt.
+  uk: Arke-Q поки що не вміє записувати диски.
 list.burn_in_explorer:
   en: Burn with File Explorer
   zh-TW: 用檔案總管燒錄
@@ -5144,21 +5144,21 @@ search.index_live:
   pl: "Ten komputer: elementy: %{count} · na żywo"
   uk: "Цей ПК, елементи: %{count} · наживо"
 search.service_install:
-  en: "Live updates: install a background service so changes made while Arke is closed are picked up too (needs administrator approval)"
-  zh-TW: "即時更新：安裝背景服務，Arke 關閉期間的變更也能補上（需要系統管理員同意）"
-  zh-CN: "实时更新：安装后台服务，Arke 关闭期间的更改也能补上（需要管理员批准）"
-  de: "Live-Updates: Installieren Sie einen Hintergrunddienst, damit auch Änderungen bei geschlossenem Arke erfasst werden (erfordert Administratorgenehmigung)"
-  es: "Actualizaciones en vivo: instale un servicio en segundo plano para detectar también los cambios hechos con Arke cerrado (requiere aprobación de administrador)"
-  pt-BR: "Atualizações em tempo real: instale um serviço em segundo plano para captar também as alterações feitas com o Arke fechado (requer aprovação de administrador)"
-  ja: "ライブ更新: バックグラウンド サービスをインストールすると、Arke を閉じている間の変更も反映されます（管理者の承認が必要）"
-  ru: "Обновления в реальном времени: установите фоновую службу, чтобы учитывались и изменения, сделанные при закрытом Arke (требуется разрешение администратора)"
-  fr: "Mises à jour en direct : installez un service en arrière-plan pour que les modifications faites pendant qu'Arke est fermé soient aussi prises en compte (nécessite l'approbation d'un administrateur)"
-  ko: "실시간 업데이트: 백그라운드 서비스를 설치하면 Arke가 닫혀 있는 동안의 변경 사항도 반영됩니다(관리자 승인 필요)"
-  th: "อัปเดตแบบเรียลไทม์: ติดตั้งบริการเบื้องหลังเพื่อให้รับการเปลี่ยนแปลงที่เกิดขึ้นขณะปิด Arke ด้วย (ต้องได้รับอนุมัติจากผู้ดูแลระบบ)"
-  vi: "Cập nhật trực tiếp: cài đặt dịch vụ nền để cả các thay đổi khi Arke đang đóng cũng được ghi nhận (cần quản trị viên phê duyệt)"
-  it: "Aggiornamenti in tempo reale: installa un servizio in background per rilevare anche le modifiche fatte quando Arke è chiuso (richiede l’approvazione di un amministratore)"
-  pl: "Aktualizacje na żywo: zainstaluj usługę w tle, aby uwzględniać także zmiany wprowadzone, gdy Arke jest zamknięty (wymaga zgody administratora)"
-  uk: "Оновлення наживо: установіть фонову службу, щоб зміни, внесені, коли Arke закрито, теж враховувалися (потрібне підтвердження адміністратора)"
+  en: "Live updates: install a background service so changes made while Arke-Q is closed are picked up too (needs administrator approval)"
+  zh-TW: "即時更新：安裝背景服務，Arke-Q 關閉期間的變更也能補上（需要系統管理員同意）"
+  zh-CN: "实时更新：安装后台服务，Arke-Q 关闭期间的更改也能补上（需要管理员批准）"
+  de: "Live-Updates: Installieren Sie einen Hintergrunddienst, damit auch Änderungen bei geschlossenem Arke-Q erfasst werden (erfordert Administratorgenehmigung)"
+  es: "Actualizaciones en vivo: instale un servicio en segundo plano para detectar también los cambios hechos con Arke-Q cerrado (requiere aprobación de administrador)"
+  pt-BR: "Atualizações em tempo real: instale um serviço em segundo plano para captar também as alterações feitas com o Arke-Q fechado (requer aprovação de administrador)"
+  ja: "ライブ更新: バックグラウンド サービスをインストールすると、Arke-Q を閉じている間の変更も反映されます（管理者の承認が必要）"
+  ru: "Обновления в реальном времени: установите фоновую службу, чтобы учитывались и изменения, сделанные при закрытом Arke-Q (требуется разрешение администратора)"
+  fr: "Mises à jour en direct : installez un service en arrière-plan pour que les modifications faites pendant qu'Arke-Q est fermé soient aussi prises en compte (nécessite l'approbation d'un administrateur)"
+  ko: "실시간 업데이트: 백그라운드 서비스를 설치하면 Arke-Q가 닫혀 있는 동안의 변경 사항도 반영됩니다(관리자 승인 필요)"
+  th: "อัปเดตแบบเรียลไทม์: ติดตั้งบริการเบื้องหลังเพื่อให้รับการเปลี่ยนแปลงที่เกิดขึ้นขณะปิด Arke-Q ด้วย (ต้องได้รับอนุมัติจากผู้ดูแลระบบ)"
+  vi: "Cập nhật trực tiếp: cài đặt dịch vụ nền để cả các thay đổi khi Arke-Q đang đóng cũng được ghi nhận (cần quản trị viên phê duyệt)"
+  it: "Aggiornamenti in tempo reale: installa un servizio in background per rilevare anche le modifiche fatte quando Arke-Q è chiuso (richiede l’approvazione di un amministratore)"
+  pl: "Aktualizacje na żywo: zainstaluj usługę w tle, aby uwzględniać także zmiany wprowadzone, gdy Arke-Q jest zamknięty (wymaga zgody administratora)"
+  uk: "Оновлення наживо: установіть фонову службу, щоб зміни, внесені, коли Arke-Q закрито, теж враховувалися (потрібне підтвердження адміністратора)"
 search.service_live:
   en: "Updating live. Click to remove the background service."
   zh-TW: "即時更新中。按一下移除背景服務。"
