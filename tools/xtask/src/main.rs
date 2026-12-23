@@ -20,13 +20,13 @@
 //!                                                 translation helper for the locale files, and
 //!                                                 the tool that adds a language (i18n.rs)
 //! cargo xtask licenses                            regenerate THIRD_PARTY_LICENSES.md (cargo-about)
-//! cargo xtask build <stable|rc|nightly> [--number N] [--arch x64|arm64] [--fast]
+//! cargo xtask build <stable|rc|nightly> [--number N] [--arch x64] [--fast]
 //!                                                 package the exes into dist/ (exe, installer,
 //!                                                 each with a .sha256, the exe's .pdb, notes,
 //!                                                 THIRD_PARTY_LICENSES.md); --fast builds the
 //!                                                 `release-fast` profile into dist-fast/, for
 //!                                                 trying a build on a device, never published
-//! cargo xtask publish <stable|rc|nightly> [--number N] [--arch x64|arm64] [--prebuilt]
+//! cargo xtask publish <stable|rc|nightly> [--number N] [--arch x64] [--prebuilt]
 //!                                                 build (or with --prebuilt take what is in dist/),
 //!                                                 then upload to GitHub Releases (repo from
 //!                                                 release.toml; needs GITHUB_TOKEN; curl), each
@@ -50,11 +50,10 @@
 //! host `arke-video-host` beside it, and copies install.sh next to them; `publish --prebuilt`
 //! uploads the Linux files it finds in dist/.
 //!
-//! Both architectures are built unless `--arch` picks one: `Arke-Q-<version>.exe` (x64) and
-//! `Arke-Q-<version>-arm64.exe`. Arke-Q releases are portable-only: no installer is built or
-//! published (`installer/arke-q.iss` stays in the repo unused). `ARKE_REQUIRE_SETUP`, which
-//! the inherited release workflow still sets, is ignored with a warning. ARM64 needs the MSVC ARM64 build tools (Visual Studio component
-//! "MSVC ARM64/ARM64EC build tools") and `rustup target add aarch64-pc-windows-msvc`.
+//! Windows releases are x64 only: `Arke-Q-<version>.exe`. Arke-Q releases are portable-only:
+//! no installer is built or published (`installer/arke-q.iss` stays in the repo unused).
+//! `ARKE_REQUIRE_SETUP`, which the inherited release workflow still sets, is ignored with a
+//! warning.
 //!
 //! Versions: stable is the `Cargo.toml` version; RC is the version the pending changesets lead to
 //! plus `-rc.N`; nightly is that version plus `-nightly.YYYYMMDD`. So 0.2.0-nightly < 0.2.0-rc.1
@@ -793,20 +792,12 @@ struct Arch {
     suffix: &'static str,
 }
 
-/// x64 first: it is uploaded first, so a reader that takes the first `Arke-Q-*.exe` asset
-/// gets the x64 one.
-const ARCHES: [Arch; 2] = [
-    Arch {
-        name: "x64",
-        target: "x86_64-pc-windows-msvc",
-        suffix: "",
-    },
-    Arch {
-        name: "arm64",
-        target: "aarch64-pc-windows-msvc",
-        suffix: "-arm64",
-    },
-];
+/// Arke-Q ships Windows x64 only (no ARM64 build).
+const ARCHES: [Arch; 1] = [Arch {
+    name: "x64",
+    target: "x86_64-pc-windows-msvc",
+    suffix: "",
+}];
 
 /// The architectures `--arch` asks for (all by default).
 fn arches(args: &[String]) -> Result<Vec<Arch>> {
@@ -816,7 +807,7 @@ fn arches(args: &[String]) -> Result<Vec<Arch>> {
             .iter()
             .find(|a| a.name == name)
             .map(|a| vec![*a])
-            .with_context(|| format!("unknown --arch {name} (x64, arm64 or all)")),
+            .with_context(|| format!("unknown --arch {name} (x64 or all)")),
     }
 }
 
@@ -920,7 +911,7 @@ fn pdb_name(version: &str, arch: Arch) -> String {
 /// The exes of a stable release by the name without a version that the README's
 /// `https://github.com/<repo>/releases/latest/download/<name>` links use: (name with the version,
 /// name without it), `Arke-Q-1.0.0-setup.exe` and `Arke-Q-setup.exe`,
-/// `Arke-Q-1.0.0-arm64.exe` and `Arke-Q-arm64.exe`. GitHub's `latest` link needs one name
+/// `Arke-Q-1.0.0.exe` and `Arke-Q.exe`. GitHub's `latest` link needs one name
 /// that stays the same from release to release. The Linux tarballs too
 /// (`Arke-Q-linux-x86_64.tar.gz`), for install.sh.
 fn latest_names(version: &str) -> Vec<(String, String)> {
@@ -999,10 +990,7 @@ fn download_table(repo: &str, version: &str, linux: bool) -> String {
             .collect();
         format!("| **{label}** | {} |", cells.join(" | "))
     };
-    let mut table = format!(
-        "| | x64 | ARM64 |\n| --- | --- | --- |\n{}",
-        row("Portable", exe_name)
-    );
+    let mut table = format!("| | x64 |\n| --- | --- |\n{}", row("Portable", exe_name));
     if linux {
         let cells: Vec<String> = LINUX_ARCHES
             .iter()
@@ -1190,7 +1178,25 @@ fn notes_asset(version: &str, lang: &str) -> String {
     }
 }
 
-/// Packages release builds as dist/Arke-Q-<version>[-arm64].exe (portable-only, no
+/// The PDB the linker left for `built` (the exe path): normally the same stem
+/// (`Arke-Q.exe` -> `Arke-Q.pdb`), otherwise any `.pdb` in the same directory.
+fn find_pdb(built: &Path) -> Option<PathBuf> {
+    let exact = built.with_extension("pdb");
+    if exact.is_file() {
+        return Some(exact);
+    }
+    let dir = built.parent()?;
+    let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "pdb"))
+        .collect();
+    found.sort();
+    found.into_iter().next()
+}
+
+/// Packages release builds as dist/Arke-Q-<version>.exe (portable-only, no
 /// installer), each with a .sha256, plus release notes. Returns (version, file paths). On Linux
 /// it builds for this machine's architecture and packages with [`package_linux`] instead.
 fn cmd_build(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
@@ -1266,11 +1272,22 @@ fn cmd_build(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
             len as f64 / 1_048_576.0
         );
         packaged.push(exe);
-        // Its symbols, from the same link: only these match this exe's offsets.
+        // Its symbols, from the same link: only these match this exe's offsets. The linker
+        // names the PDB after the exe (Arke-Q.pdb); fall back to any .pdb beside it, and if
+        // there is none (a profile without debug info) warn and ship without symbols rather
+        // than fail the whole release after the exe is built.
         let pdb = dist.join(pdb_name(&version, arch));
-        let built_pdb = built.with_extension("pdb");
-        std::fs::copy(&built_pdb, &pdb)
-            .with_context(|| format!("copying {} to {}", built_pdb.display(), pdb.display()))?;
+        match find_pdb(&built) {
+            Some(built_pdb) => {
+                std::fs::copy(&built_pdb, &pdb).with_context(|| {
+                    format!("copying {} to {}", built_pdb.display(), pdb.display())
+                })?;
+            }
+            None => println!(
+                "(warning: no .pdb next to {}; packaging without symbols)",
+                built.display()
+            ),
+        }
         // Portable-only release: no installer, whatever the inherited
         // workflow asks for.
         if std::env::var_os("ARKE_REQUIRE_SETUP").is_some() {
@@ -1484,8 +1501,15 @@ fn cmd_publish(args: &[String]) -> Result<()> {
         }
         let name = pdb_name(&version, arch);
         let pdb = root().join("dist").join(&name);
-        ensure!(pdb.is_file(), "{} not found", pdb.display());
-        uploads.push((pdb, name));
+        // Symbols are optional: a build that produced no PDB still publishes.
+        if pdb.is_file() {
+            uploads.push((pdb, name));
+        } else {
+            println!(
+                "(warning: {} not found; publishing without symbols)",
+                pdb.display()
+            );
+        }
     }
     for (file, name) in &uploads {
         ensure!(file.is_file(), "{} not found for {name}", file.display());
@@ -1643,13 +1667,9 @@ mod tests {
         let args = |a: &[&str]| a.iter().map(ToString::to_string).collect::<Vec<_>>();
         let all = arches(&args(&["nightly"])).unwrap();
         let names: Vec<String> = all.iter().map(|a| exe_name("0.3.0-rc.1", *a)).collect();
-        assert_eq!(
-            names,
-            ["Arke-Q-0.3.0-rc.1.exe", "Arke-Q-0.3.0-rc.1-arm64.exe"]
-        );
-        let arm = arches(&args(&["stable", "--arch", "arm64"])).unwrap();
-        let targets: Vec<&str> = arm.iter().map(|a| a.target).collect();
-        assert_eq!(targets, ["aarch64-pc-windows-msvc"]);
+        assert_eq!(names, ["Arke-Q-0.3.0-rc.1.exe"]);
+        // Windows is x64 only; arm64 is not a shipped architecture.
+        assert!(arches(&args(&["stable", "--arch", "arm64"])).is_err());
         assert!(arches(&args(&["stable", "--arch", "x86"])).is_err());
     }
 
@@ -1661,10 +1681,6 @@ mod tests {
             latest_names("0.12.0"),
             [
                 ("Arke-Q-0.12.0.exe".to_owned(), "Arke-Q.exe".to_owned()),
-                (
-                    "Arke-Q-0.12.0-arm64.exe".to_owned(),
-                    "Arke-Q-arm64.exe".to_owned()
-                ),
                 (
                     "Arke-Q-0.12.0-linux-x86_64.tar.gz".to_owned(),
                     "Arke-Q-linux-x86_64.tar.gz".to_owned()
@@ -1777,7 +1793,7 @@ mod tests {
             .collect();
         let copies = make_latest_copies(&packaged, "0.12.0");
         let copies = copies.unwrap();
-        assert_eq!(copies.len(), 4);
+        assert_eq!(copies.len(), 3);
         for ((versioned, fixed), copy) in latest_names("0.12.0").iter().zip(&copies) {
             assert_eq!(copy, &dir.join(fixed));
             assert_eq!(
@@ -1795,7 +1811,7 @@ mod tests {
             .filter(|f| !f.to_string_lossy().contains("linux"))
             .cloned()
             .collect();
-        assert_eq!(make_latest_copies(&exes, "0.12.0").unwrap().len(), 2);
+        assert_eq!(make_latest_copies(&exes, "0.12.0").unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1804,10 +1820,10 @@ mod tests {
         let table = download_table("Koimsurai/Arke", "0.12.0", false);
         let lines: Vec<&str> = table.lines().collect();
         assert_eq!(lines.len(), 3);
-        assert_eq!(lines[0], "| | x64 | ARM64 |");
+        assert_eq!(lines[0], "| | x64 |");
         let base = "https://github.com/Koimsurai/Arke/releases/download/v0.12.0";
         assert!(lines[2].starts_with("| **Portable** | [Arke-Q-0.12.0.exe]("));
-        assert!(lines[2].contains("[Arke-Q-0.12.0-arm64.exe]("));
+        assert!(!lines[2].contains("arm64"));
         // A release with Linux files has a row for them.
         let table = download_table("Koimsurai/Arke", "0.12.0", true);
         let linux = table.lines().nth(3).unwrap();
