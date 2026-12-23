@@ -910,14 +910,17 @@ UnknownKey=whatever\n";
             .iter()
             .map(|tab| tab.panes[0].to_string_lossy().replace('\\', "/"))
             .collect();
+        // A drive item is `C:\`: pushing a folder gives `C:\First` on Windows, but on
+        // other platforms the backslash is part of the name (`C:\/First`).
+        let root = if cfg!(windows) { "C:/" } else { "C://" };
         assert_eq!(
             paths,
             [
-                "C://First",
-                "C://Work/Active One",
-                "C://Third",
-                "C://Other",
-                "C://Last Active"
+                format!("{root}First"),
+                format!("{root}Work/Active One"),
+                format!("{root}Third"),
+                format!("{root}Other"),
+                format!("{root}Last Active"),
             ]
         );
         let active: Vec<bool> = preset.tabs.iter().map(|tab| tab.quad_active).collect();

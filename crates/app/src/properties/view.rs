@@ -260,7 +260,7 @@ impl Properties {
             "props-act-copy",
             Icon::CopyPath,
             t!("menu.copy_path"),
-            cx.listener(|this, _: &ClickEvent, _, _| this.copy_path()),
+            cx.listener(|this, _: &ClickEvent, _, cx| this.copy_path(cx)),
         ));
         if let Some(item) = single {
             if item.entry.is_dir_like() && !self.is_drive() {

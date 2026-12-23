@@ -310,10 +310,7 @@ fn the_menu_and_drag_take_a_selection_from_two_folders(cx: &mut TestAppContext) 
     let text = shell.clipboard_text.lock().clone().unwrap_or_default();
     let mut lines: Vec<&str> = text.split("\r\n").collect();
     lines.sort_unstable();
-    assert_eq!(
-        lines,
-        [r#""C:\s\docs\report.txt""#, r#""C:\s\notes\report.txt""#]
-    );
+    assert_eq!(lines, [r"C:\s\docs\report.txt", r"C:\s\notes\report.txt"]);
 
     let dragged = view.update(cx, |v, _| sorted(v.drag_paths(notes)));
     assert_eq!(dragged, both_reports());

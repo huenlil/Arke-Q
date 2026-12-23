@@ -149,7 +149,7 @@ fn path_bar_suggests_folders(cx: &mut TestAppContext) {
     assert!(!super::path_bar::editing_path(cx));
 }
 
-/// Ctrl+Shift+C copies selected paths quoted, one per line, or the current folder if nothing is
+/// Ctrl+Shift+C copies selected paths plain (no quotes by default), one per line, or the current folder if nothing is
 /// selected (network locations start with \). The path bar menu has copy address (unquoted), copy
 /// as path, edit address and clear history.
 #[gpui::test]
@@ -165,7 +165,7 @@ fn copy_as_path_and_the_path_bar_menu(cx: &mut TestAppContext) {
     // Nothing selected: the current folder.
     cx.simulate_keystrokes("ctrl-shift-c");
     wait_shell("copy", || copied(&shell).is_some());
-    assert_eq!(copied(&shell).as_deref(), Some(r#""\\nas\share""#));
+    assert_eq!(copied(&shell).as_deref(), Some(r"\\nas\share"));
 
     // Two selected: one per line.
     *shell.clipboard_text.lock() = None;
@@ -173,11 +173,7 @@ fn copy_as_path_and_the_path_bar_menu(cx: &mut TestAppContext) {
     wait_shell("copy selection", || copied(&shell).is_some());
     assert_eq!(
         copied(&shell).as_deref(),
-        Some(concat!(
-            r#""\\nas\share\a.txt""#,
-            "\r\n",
-            r#""\\nas\share\b.txt""#
-        ))
+        Some(concat!(r"\\nas\share\a.txt", "\r\n", r"\\nas\share\b.txt"))
     );
 
     // Path bar context menu.
