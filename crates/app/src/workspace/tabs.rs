@@ -356,6 +356,21 @@ impl Workspace {
     }
 
     pub(crate) fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        // A dormant tab (Q4 in a three-pane layout): bringing it forward switches
+        // to the quad grid so it is actually shown.
+        if self.is_quad()
+            && self
+                .tabs
+                .get(ix)
+                .is_some_and(|tab| tab.quadrant >= self.pane_count())
+        {
+            let id = self.tabs[ix].id;
+            self.apply_layout(crate::settings::LayoutPreset::QuadGrid, window, cx);
+            if let Some(ix) = self.tabs.iter().position(|tab| tab.id == id) {
+                self.activate(ix, window, cx);
+            }
+            return;
+        }
         if ix < self.tabs.len() {
             if ix != self.active {
                 self.opener_run = None;
@@ -452,7 +467,10 @@ impl Workspace {
         // Quad: a quadrant never empties. Its last tab is replaced by a Home tab, and
         // closing the shown tab shows the replacement; closing another quadrant's last
         // tab leaves the keyboard where it was.
-        if self.is_quad() && self.quadrant_tabs(self.tabs[ix].quadrant).len() <= 1 {
+        if self.is_quad()
+            && self.tabs[ix].quadrant < self.pane_count()
+            && self.quadrant_tabs(self.tabs[ix].quadrant).len() <= 1
+        {
             let quadrant = self.tabs[ix].quadrant;
             let was_active = ix == self.active;
             let active_id = self.tabs[self.active].id;

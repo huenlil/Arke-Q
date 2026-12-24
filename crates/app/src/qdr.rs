@@ -14,7 +14,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use crate::settings::{LayoutPreset, SessionTab};
+use crate::settings::{LayoutPreset, SessionTab, TabColor};
 
 /// Tabs Q-Dir keeps per view.
 const MAX_TABS_PER_VIEW: usize = 16;
@@ -114,6 +114,8 @@ pub(crate) struct QdrPreset {
     pub(crate) active_quadrant: usize,
     /// Tabs whose folder couldn't be reconstructed (unknown shell location) and were skipped.
     pub(crate) skipped: usize,
+    /// Custom pane names from `ArkePaneNameN` extra keys.
+    pub(crate) pane_names: Vec<Option<String>>,
 }
 
 /// Why a `.qdr` file can't be imported. Display is the reason shown to the user.
@@ -263,6 +265,7 @@ fn session_tab(path: PathBuf, quadrant: usize, quad_active: bool) -> SessionTab 
         quadrant,
         quad_active,
         preview: Vec::new(),
+        color: None,
         other: serde_json::Map::new(),
     }
 }
@@ -501,6 +504,7 @@ fn collect_folder(
 
 /// Parse a `.qdr` file. Unknown keys, comments, sections and Q-Dir-only settings are ignored;
 /// a file with no `Dir` folders at all is an error, anything else imports best-effort.
+#[expect(clippy::too_many_lines, reason = "one pass over the file's keys")]
 pub(crate) fn parse(bytes: &[u8], folders: &ShellFolders) -> Result<QdrPreset, QdrError> {
     let text = decode(bytes);
     // view -> tab slot -> path text
@@ -513,6 +517,8 @@ pub(crate) fn parse(bytes: &[u8], folders: &ShellFolders) -> Result<QdrPreset, Q
     // their original indices (the active index is the gap, or past the end).
     let mut folder_slots: [Vec<Option<String>>; 4] = Default::default();
     let mut folder_active: [Option<String>; 4] = Default::default();
+    let mut pane_names: [Option<String>; 4] = Default::default();
+    let mut tab_colors: [Vec<Option<TabColor>>; 4] = Default::default();
     for line in text.lines() {
         let line = line.trim();
         if line.is_empty()
@@ -546,10 +552,34 @@ pub(crate) fn parse(bytes: &[u8], folders: &ShellFolders) -> Result<QdrPreset, Q
                 arke_layout = match value.to_ascii_lowercase().as_str() {
                     "classic_single" => Some(LayoutPreset::ClassicSingle),
                     "classic_dual" => Some(LayoutPreset::ClassicDual),
+                    "triple_left" => Some(LayoutPreset::TripleLeft),
+                    "triple_right" => Some(LayoutPreset::TripleRight),
+                    "triple_columns" => Some(LayoutPreset::TripleColumns),
                     "quad_grid" | "quad_2x2" => Some(LayoutPreset::QuadGrid),
                     "quad_columns" => Some(LayoutPreset::QuadColumns),
                     _ => None,
                 };
+            }
+            _ if key.starts_with("arkepanename") => {
+                if let Ok(view) = key["arkepanename".len()..].parse::<usize>()
+                    && (1..=4).contains(&view)
+                {
+                    pane_names[view - 1] = Some(value.to_owned());
+                }
+            }
+            _ if key.starts_with("arketabcolor") => {
+                // ArkeTabColor{view}_{slot}=red, aligned with the Dir slots.
+                if let Some((view, slot)) = key["arketabcolor".len()..].split_once('_')
+                    && let (Ok(view), Ok(slot)) = (view.parse::<usize>(), slot.parse::<usize>())
+                    && (1..=4).contains(&view)
+                    && slot < MAX_TABS_PER_VIEW
+                {
+                    let colors = &mut tab_colors[view - 1];
+                    if colors.len() <= slot {
+                        colors.resize_with(slot + 1, || None);
+                    }
+                    colors[slot] = TabColor::from_api_name(&value.to_ascii_lowercase());
+                }
             }
             "sp0" | "sp1" | "sp2" => {
                 let ix = key.as_bytes()[2] - b'0';
@@ -599,10 +629,13 @@ pub(crate) fn parse(bytes: &[u8], folders: &ShellFolders) -> Result<QdrPreset, Q
         sp,
         skipped,
         active_in_view,
+        pane_names,
+        tab_colors,
     ))
 }
 
 /// Layout and tabs from the four views' folders.
+#[expect(clippy::too_many_arguments, reason = "the parsed file, field by field")]
 fn build_preset(
     views: [Vec<PathBuf>; 4],
     view_mode: Option<i64>,
@@ -611,6 +644,8 @@ fn build_preset(
     sp: [Option<String>; 3],
     skipped: usize,
     active_in_view: [Option<usize>; 4],
+    pane_names: [Option<String>; 4],
+    tab_colors: [Vec<Option<TabColor>>; 4],
 ) -> QdrPreset {
     let used = views.iter().filter(|tabs| !tabs.is_empty()).count();
     // ViewMode 0 is Q-Dir's four views; the rest of the enum is unpublished, so the number
@@ -619,6 +654,7 @@ fn build_preset(
         (Some(0), _) => LayoutPreset::QuadGrid,
         (_, 1) => LayoutPreset::ClassicSingle,
         (_, 2) => LayoutPreset::ClassicDual,
+        (_, 3) => LayoutPreset::TripleColumns,
         _ => LayoutPreset::QuadGrid,
     });
     let mut tabs = Vec::new();
@@ -646,7 +682,9 @@ fn build_preset(
                 if quadrant == focus && ix == active_ix {
                     active = tabs.len();
                 }
-                tabs.push(session_tab(path.clone(), quadrant, ix == active_ix));
+                let mut tab = session_tab(path.clone(), quadrant, ix == active_ix);
+                tab.color = tab_colors[quadrant].get(ix).copied().flatten();
+                tabs.push(tab);
             }
         }
     }
@@ -658,6 +696,7 @@ fn build_preset(
         row_ratio: ratio(sp[1].as_deref()),
         active_quadrant: focus,
         skipped,
+        pane_names: pane_names.to_vec(),
     }
 }
 
@@ -670,18 +709,19 @@ pub(crate) fn render(
     col_ratio: f32,
     row_ratio: f32,
     active_quadrant: usize,
+    pane_names: &[Option<String>],
     folders: &ShellFolders,
 ) -> String {
-    // View -> its tab paths, active first.
-    let mut views: [Vec<PathBuf>; 4] = Default::default();
+    // View -> its tab paths (with color marks), active first.
+    let mut views: [Vec<(PathBuf, Option<TabColor>)>; 4] = Default::default();
     if layout == LayoutPreset::ClassicDual {
         for (ix, tab) in tabs.iter().enumerate() {
             for (pane, path) in tab.panes.iter().enumerate().take(2) {
                 let view = &mut views[pane];
                 if ix == active {
-                    view.insert(0, path.clone());
+                    view.insert(0, (path.clone(), tab.color));
                 } else {
-                    view.push(path.clone());
+                    view.push((path.clone(), tab.color));
                 }
             }
         }
@@ -697,24 +737,31 @@ pub(crate) fn render(
             };
             let view = &mut views[quadrant];
             if tab.quad_active || ix == active {
-                view.insert(0, path.clone());
+                view.insert(0, (path.clone(), tab.color));
             } else {
-                view.push(path.clone());
+                view.push((path.clone(), tab.color));
             }
         }
     }
+    // Q-Dir's ViewMode enum is unpublished: three-pane layouts write 0 (its
+    // four-view mode) and ArkeLayout carries the exact layout for Arke.
     let view_mode = match layout {
-        LayoutPreset::QuadGrid | LayoutPreset::QuadColumns => 0,
         LayoutPreset::ClassicDual => 2,
         LayoutPreset::ClassicSingle => 1,
+        _ => 0,
     };
     let sp = |ratio: f32| (ratio.clamp(0.15, 0.85) * 10_000.).round() as i64;
     let mut out = String::new();
     out.push_str("Q-Dir Version=7.84\n");
     let _ = writeln!(out, "ViewMode={view_mode}");
     let _ = writeln!(out, "ArkeLayout={}", layout.api_name());
+    for (view, name) in pane_names.iter().enumerate().take(4) {
+        if let Some(name) = name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+            let _ = writeln!(out, "ArkePaneName{}={name}", view + 1);
+        }
+    }
     for (view, paths) in views.iter().enumerate() {
-        for (slot, path) in paths.iter().take(MAX_TABS_PER_VIEW).enumerate() {
+        for (slot, (path, color)) in paths.iter().take(MAX_TABS_PER_VIEW).enumerate() {
             let key = if slot == 0 {
                 format!("Dir{}", view + 1)
             } else {
@@ -724,6 +771,9 @@ pub(crate) fn render(
                 .shell_name(path)
                 .map_or_else(|| path.to_string_lossy().into_owned(), str::to_owned);
             let _ = writeln!(out, "{key}={value}");
+            if let Some(color) = color {
+                let _ = writeln!(out, "ArkeTabColor{}_{slot}={}", view + 1, color.api_name());
+            }
         }
     }
     out.push_str("windowplacement=0;0;1200;800|sw=1\n");
@@ -961,7 +1011,16 @@ UnknownKey=whatever\n";
             session_tab(PathBuf::from(r"E:\d"), 3, true),
         ];
         tabs[0].quad_active = false;
-        let text = render(LayoutPreset::QuadColumns, &tabs, 1, 0.4, 0.6, 2, &folders());
+        let text = render(
+            LayoutPreset::QuadColumns,
+            &tabs,
+            1,
+            0.4,
+            0.6,
+            2,
+            &[],
+            &folders(),
+        );
         assert!(text.contains("Dir1=C:\\b\n"), "active tab first: {text}");
         assert!(text.contains("Dir1_1=C:\\a\n"));
         assert!(text.contains("Dir2=shell:Desktop\n"));

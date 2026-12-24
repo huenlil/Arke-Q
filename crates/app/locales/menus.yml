@@ -3839,6 +3839,22 @@ access.rename_tab:
   it: R
   pl: "N"
   uk: М
+access.tab_color:
+  en: "L"
+  zh-TW: "L"
+  zh-CN: "L"
+  de: "F"
+  es: "C"
+  pt-BR: "C"
+  ja: "C"
+  ru: "Ц"
+  fr: "C"
+  ko: "C"
+  th: "C"
+  vi: "M"
+  it: "C"
+  pl: "K"
+  uk: "К"
 access.reopen_tab:
   en: "R"
   zh-TW: "R"

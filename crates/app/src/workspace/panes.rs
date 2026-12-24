@@ -279,9 +279,10 @@ impl Workspace {
         self.shared_preview = None;
         let share = match self.layout {
             crate::settings::LayoutPreset::QuadColumns => 0.25,
+            crate::settings::LayoutPreset::TripleColumns => 1. / 3.,
             _ => 0.5,
         };
-        for quadrant in 0..4 {
+        for quadrant in 0..self.pane_count() {
             let Some(ix) = self.quadrant_active_ix(quadrant) else {
                 continue;
             };
@@ -294,14 +295,29 @@ impl Workspace {
                 syncable: false,
                 comparing: false,
                 pair_toggles: false,
-                share: if matches!(self.layout, crate::settings::LayoutPreset::QuadGrid) {
-                    if quadrant % 2 == 0 {
-                        self.quad_col_ratio
-                    } else {
-                        1. - self.quad_col_ratio
+                share: match self.layout {
+                    crate::settings::LayoutPreset::QuadGrid => {
+                        if quadrant % 2 == 0 {
+                            self.quad_col_ratio
+                        } else {
+                            1. - self.quad_col_ratio
+                        }
                     }
-                } else {
-                    share
+                    crate::settings::LayoutPreset::TripleLeft => {
+                        if quadrant == 0 {
+                            self.quad_col_ratio
+                        } else {
+                            1. - self.quad_col_ratio
+                        }
+                    }
+                    crate::settings::LayoutPreset::TripleRight => {
+                        if quadrant == 2 {
+                            1. - self.quad_col_ratio
+                        } else {
+                            self.quad_col_ratio
+                        }
+                    }
+                    _ => share,
                 },
                 reserve: px(0.),
                 trailing: false,
@@ -320,7 +336,7 @@ impl Workspace {
     fn note_panes_drawn(&mut self, cx: &mut Context<Self>) {
         // Quad draws four panes (one per quadrant); classic draws the active tab's.
         let now: Vec<Entity<Explorer>> = if self.is_quad() {
-            (0..4)
+            (0..self.pane_count())
                 .filter_map(|quadrant| self.quadrant_active_ix(quadrant))
                 .map(|ix| self.tabs[ix].view().clone())
                 .collect()

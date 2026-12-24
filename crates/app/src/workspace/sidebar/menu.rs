@@ -181,6 +181,8 @@ pub(super) const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         | A::CloseTabsAfter(_)
         | A::CloseDuplicateTabs
         | A::OpenWorkspace { .. }
+        | A::TabColorMenu(_)
+        | A::SetTabColor { .. }
         | A::MoreWorkspaces => return None,
     })
 }
@@ -224,6 +226,7 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         A::CloseTabsAfter(_) => "close_right",
         A::CloseDuplicateTabs => "close_dups",
         A::RenameTab(_) => "rename_tab",
+        A::TabColorMenu(_) => "tab_color",
         A::ReopenClosedTab => "reopen_tab",
         A::Unsplit(_) => "unsplit",
         A::CloseSide(_) => "close_side",
@@ -266,6 +269,7 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         | A::HomeSettings
         | A::MoveTabToQuadrant { .. }
         | A::SetLayout { .. }
+        | A::SetTabColor { .. }
         | A::Layout(_) => return None,
     })
 }
@@ -330,9 +334,12 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         | A::CopyPath(_)
         | A::Properties(..)
         | A::MoreOptions(_) => 3,
-        A::TogglePinTab(_) | A::RenameTab(_) | A::DuplicateTab(_) | A::MoveTabToQuadrant { .. } => {
-            4
-        }
+        A::TogglePinTab(_)
+        | A::RenameTab(_)
+        | A::DuplicateTab(_)
+        | A::MoveTabToQuadrant { .. }
+        | A::TabColorMenu(_)
+        | A::SetTabColor { .. } => 4,
         A::CloseTab(_)
         | A::CloseOtherTabs(_)
         | A::CloseTabsAfter(_)
@@ -368,6 +375,7 @@ pub(super) const fn menu_checked(action: &SidebarAction) -> bool {
         SidebarAction::ToggleFollow(true)
             | SidebarAction::FavoritesAsList(true)
             | SidebarAction::SetLayout { current: true, .. }
+            | SidebarAction::SetTabColor { current: true, .. }
     )
 }
 
@@ -1645,13 +1653,17 @@ impl Workspace {
             t!("sidebar.duplicate_tab").to_string().into(),
             SidebarAction::DuplicateTab(ix),
         ));
+        items.push((
+            t!("quad.tab_color").to_string().into(),
+            SidebarAction::TabColorMenu(ix),
+        ));
         // Quad: move this tab to another quadrant (dragging it onto the quadrant does too).
         if self.is_quad() {
             let here = self.tabs[ix].quadrant;
-            for quadrant in 0..4 {
+            for quadrant in 0..self.pane_count() {
                 if quadrant != here {
                     items.push((
-                        t!("quad.move_tab_to_quadrant", n = quadrant + 1)
+                        t!("quad.move_tab_to_pane", name = self.pane_label(quadrant))
                             .to_string()
                             .into(),
                         SidebarAction::MoveTabToQuadrant { tab: ix, quadrant },

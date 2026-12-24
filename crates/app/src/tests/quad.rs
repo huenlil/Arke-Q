@@ -151,6 +151,7 @@ fn a_quad_folder_preset_opens_with_its_layout(cx: &mut TestAppContext) {
                 quadrant,
                 quad_active: true,
                 preview: Vec::new(),
+                color: None,
                 other: serde_json::Map::new(),
             };
             store
@@ -169,6 +170,7 @@ fn a_quad_folder_preset_opens_with_its_layout(cx: &mut TestAppContext) {
                             0.4,
                             0.6,
                             1,
+                            Vec::new(),
                         )
                     },
                     cx,
@@ -253,7 +255,7 @@ fn quad_title_bar_has_no_duplicate_tab_strip(cx: &mut TestAppContext) {
     });
     settle(cx);
     assert!(drawn(cx, "tab-strip"), "classic keeps its title-bar tabs");
-    // The layout button opens a dropdown of the four layouts; picking quad applies it.
+    // The layout button opens a dropdown of the seven layouts; picking quad applies it.
     let at = cx
         .debug_bounds("layout-menu")
         .expect("layout button")
@@ -261,8 +263,8 @@ fn quad_title_bar_has_no_duplicate_tab_strip(cx: &mut TestAppContext) {
     cx.simulate_click(at, gpui::Modifiers::none());
     settle(cx);
     let labels = super::side_menus::labels(cx).expect("the layout dropdown opens");
-    assert_eq!(labels.len(), 4, "the four layouts: {labels:?}");
-    super::side_menus::pick_row(cx, 2);
+    assert_eq!(labels.len(), 7, "the seven layouts: {labels:?}");
+    super::side_menus::pick_row(cx, 5);
     settle(cx);
     assert_eq!(
         ws.update(cx, |ws, _| ws.layout()),
@@ -296,6 +298,7 @@ fn quad_layout_editor_previews_every_quadrant_bar(cx: &mut TestAppContext) {
                 quadrant,
                 quad_active: true,
                 preview: Vec::new(),
+                color: None,
                 other: serde_json::Map::new(),
             };
             store
@@ -314,6 +317,7 @@ fn quad_layout_editor_previews_every_quadrant_bar(cx: &mut TestAppContext) {
                             0.5,
                             0.5,
                             0,
+                            Vec::new(),
                         )
                     },
                     cx,
@@ -395,4 +399,74 @@ fn quad_preview_toggles_per_quadrant(cx: &mut TestAppContext) {
     });
     settle(cx);
     assert_eq!(states(cx), [true, false, true, true]);
+}
+
+#[gpui::test]
+fn triple_layouts_keep_dormant_q4_and_tab_marks(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b", r"C:\c", r"C:\d"] {
+        fs.insert_many(dir, 1);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+        ws.rename_pane(0, "Work");
+        ws.rename_pane(1, "  ");
+    });
+    cx.run_until_parked();
+    // Color the first tab through the menu action path.
+    let rows = ws.update(cx, |ws, _| ws.tab_color_rows(0));
+    assert_eq!(rows.len(), 9);
+    ws.update_in(cx, |ws, window, _cx| {
+        ws.set_tab_color(0, Some(crate::settings::TabColor::Red));
+        let _ = window;
+    });
+    cx.run_until_parked();
+    for layout in [
+        LayoutPreset::TripleLeft,
+        LayoutPreset::TripleRight,
+        LayoutPreset::TripleColumns,
+    ] {
+        ws.update_in(cx, |ws, window, cx| ws.apply_layout(layout, window, cx));
+        cx.run_until_parked();
+        assert_eq!(ws.update(cx, |ws, _| ws.layout()), layout);
+        // No tab lost: Q4's tab is dormant, still assigned to quadrant 4.
+        let groups = quadrants(&ws, cx);
+        assert!(
+            groups.iter().all(|g| !g.is_empty()),
+            "{layout:?} {groups:?}"
+        );
+        assert_eq!(ws.update(cx, |ws, _| ws.pane_label(0)), "Work");
+        assert_eq!(ws.update(cx, |ws, _| ws.pane_label(1)), "Q2");
+        // Ctrl+Alt+4 does nothing in a three-pane layout.
+        let before = ws.update(cx, |ws, cx| ws.session_snapshot(cx).quad_active_quadrant);
+        cx.simulate_keystrokes("ctrl-alt-4");
+        cx.run_until_parked();
+        assert_eq!(
+            ws.update(cx, |ws, cx| ws.session_snapshot(cx).quad_active_quadrant),
+            before
+        );
+    }
+    // Back to quad: Q4 restored, color and pane name in the snapshot.
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+    });
+    cx.run_until_parked();
+    let snapshot = ws.update(cx, |ws, cx| ws.session_snapshot(cx));
+    assert_eq!(snapshot.pane_names[0].as_deref(), Some("Work"));
+    assert_eq!(
+        snapshot.pane_names.len(),
+        1,
+        "trailing unnamed panes left out"
+    );
+    assert!(
+        snapshot
+            .tabs
+            .iter()
+            .any(|t| t.color == Some(crate::settings::TabColor::Red)),
+        "tab color persists"
+    );
+    // Layout dropdown lists all seven, current checked.
+    let rows = crate::workspace::Workspace::layout_menu_rows(LayoutPreset::QuadGrid);
+    assert_eq!(rows.len(), 7);
 }

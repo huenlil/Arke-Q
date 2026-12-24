@@ -33,6 +33,7 @@ fn restores_last_session_tabs(cx: &mut TestAppContext) {
                 quadrant: 0,
                 quad_active: false,
                 preview: Vec::new(),
+                color: None,
                 other: serde_json::Map::new(),
             },
             SessionTab {
@@ -48,6 +49,7 @@ fn restores_last_session_tabs(cx: &mut TestAppContext) {
                 quadrant: 0,
                 quad_active: true,
                 preview: Vec::new(),
+                color: None,
                 other: serde_json::Map::new(),
             },
         ],
@@ -130,6 +132,7 @@ fn restores_home_from_the_last_session(cx: &mut TestAppContext) {
             quadrant: 0,
             quad_active: true,
             preview: Vec::new(),
+            color: None,
             other: serde_json::Map::new(),
         }],
         active: 0,

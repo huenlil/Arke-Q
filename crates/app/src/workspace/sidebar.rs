@@ -66,7 +66,7 @@ pub(super) use tree::in_this_pc;
 pub(super) use tree::place_default_name;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum SidebarAction {
+pub(crate) enum SidebarAction {
     OpenInNewTab(PathBuf),
     /// A folder in a window of its own (#940).
     OpenInNewWindow(PathBuf),
@@ -119,6 +119,14 @@ pub(super) enum SidebarAction {
     /// A layout preset row (the Tabs heading's menu); `current` is checked.
     SetLayout {
         layout: crate::settings::LayoutPreset,
+        current: bool,
+    },
+    /// Opens the tab-color submenu for tab `usize`.
+    TabColorMenu(usize),
+    /// Sets tab `tab`'s color mark (`None` clears); `current` is checked.
+    SetTabColor {
+        tab: usize,
+        color: Option<crate::settings::TabColor>,
         current: bool,
     },
     ReopenClosedTab,
@@ -255,7 +263,7 @@ pub(super) fn home_part_menu(part: crate::settings::HomePart) -> Vec<SidebarRow>
 }
 
 /// One row of a sidebar or Home menu.
-pub(super) type SidebarRow = (SharedString, SidebarAction);
+pub(crate) type SidebarRow = (SharedString, SidebarAction);
 
 fn row(label: std::borrow::Cow<'_, str>, action: SidebarAction) -> SidebarRow {
     (label.into_owned().into(), action)
@@ -341,6 +349,10 @@ pub(super) struct TabRow {
     /// Quad layouts: the quadrant this tab belongs to, badged Q1–Q4 in the list (the
     /// list is grouped by quadrant). `None` in classic layouts.
     pub(super) quadrant: Option<usize>,
+    /// The pane's label (custom name or Q1..Q4) for the badge.
+    pub(super) pane_name: Option<String>,
+    /// The tab's color mark.
+    pub(super) color: Option<crate::settings::TabColor>,
     /// The side of a split tab that has the keyboard.
     pub(super) active_pane: usize,
     /// The full path of its folders, on hover (`Workspace::tip_of`).
@@ -1095,6 +1107,8 @@ impl Workspace {
                 titles,
                 pinned: tab.pinned,
                 quadrant: self.is_quad().then_some(tab.quadrant),
+                pane_name: self.is_quad().then(|| self.pane_label(tab.quadrant)),
+                color: tab.color,
                 active_pane: tab.active_pane,
                 flash: self.tab_flash(ix),
                 drop_folder: self.tab_drop_folder(ix, cx),
@@ -1304,6 +1318,8 @@ mod tab_row_tests {
             page: None,
             pinned,
             quadrant: None,
+            pane_name: None,
+            color: None,
             active_pane: 0,
             tip: tip.map(str::to_owned),
             flash: None,

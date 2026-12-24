@@ -198,6 +198,24 @@ pub(crate) static COMMANDS: &[Command] = &[
         crate::workspace::LayoutClassicDual
     ),
     command!(
+        "layout_triple_left",
+        WORKSPACE,
+        [],
+        crate::workspace::LayoutTripleLeft
+    ),
+    command!(
+        "layout_triple_right",
+        WORKSPACE,
+        [],
+        crate::workspace::LayoutTripleRight
+    ),
+    command!(
+        "layout_triple_columns",
+        WORKSPACE,
+        [],
+        crate::workspace::LayoutTripleColumns
+    ),
+    command!(
         "layout_quad_grid",
         WORKSPACE,
         [],

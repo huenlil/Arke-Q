@@ -127,6 +127,7 @@ impl Workspace {
                 quadrant: tab.quadrant,
                 quad_active: self.quadrant_active_ix(tab.quadrant) == Some(ix),
                 preview,
+                color: tab.color,
                 panes,
                 other: serde_json::Map::new(),
             });
@@ -146,6 +147,7 @@ impl Workspace {
             quad_col_ratio: self.quad_col_ratio,
             quad_row_ratio: self.quad_row_ratio,
             quad_active_quadrant: self.quad_active_quadrant,
+            pane_names: self.pane_names_snapshot(),
             workspace,
             other: serde_json::Map::new(),
         }
@@ -210,6 +212,7 @@ impl Workspace {
                 || have != want
                 || saved_tab.name.as_deref() != own_name
                 || saved_tab.preview != Self::preview_snapshot(tab, cx)
+                || saved_tab.color != tab.color
             {
                 return false;
             }
@@ -227,6 +230,7 @@ impl Workspace {
             && saved.quad_col_ratio.to_bits() == self.quad_col_ratio.to_bits()
             && saved.quad_row_ratio.to_bits() == self.quad_row_ratio.to_bits()
             && saved.quad_active_quadrant == self.quad_active_quadrant
+            && saved.pane_names == self.pane_names_snapshot()
             && saved
                 .workspace
                 .as_ref()
