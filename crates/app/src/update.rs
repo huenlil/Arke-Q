@@ -147,7 +147,7 @@ pub(crate) struct Release {
     pub(crate) size: u64,
     /// `.sha256` download URL, if any
     pub(crate) sha_url: Option<String>,
-    /// `.minisig` download URL: the signature the download must have (`update_sig.rs`)
+    /// `.minisig2` download URL: the signature the download must have (`update_sig.rs`)
     pub(crate) sig_url: String,
     /// Release notes (Markdown) and web page
     pub(crate) notes: String,
@@ -259,7 +259,7 @@ fn pick_for(json: &str, channel: Channel, current: &Version, suffix: &str) -> Op
                 .unwrap_or_default()
                 .trim_start_matches('v')
                 .to_string(),
-            sig_url: format!("{exe_url}.minisig"),
+            sig_url: format!("{exe_url}.minisig2"),
             exe_url,
             exe_name,
             size: exe["size"].as_u64().unwrap_or(0),
@@ -319,11 +319,11 @@ fn with_signed_notes(mut release: Release, repo: &str) -> Release {
     release
 }
 
-/// The text at `url` (release asset `asset` of `version`), once its signature (`<url>.minisig`)
+/// The text at `url` (release asset `asset` of `version`), once its signature (`<url>.minisig2`)
 /// checks out. Blocks on the network: background thread.
 pub(crate) fn signed_text(url: &str, asset: &str, version: &str) -> Result<String, UpdateError> {
     let text = routed_text(url, &[])?;
-    let signature = signature_at(&format!("{url}.minisig"))?;
+    let signature = signature_at(&format!("{url}.minisig2"))?;
     if let Err(err) = crate::update_sig::verify(text.as_bytes(), &signature, asset, version) {
         log::warn!("{asset}: {err}");
         return Err(UpdateError::BadSignature);
@@ -339,7 +339,7 @@ fn routed_text(url: &str, headers: &[&str]) -> Result<String, crate::platform::h
     })
 }
 
-/// A `.minisig` file's text; a missing one is an unsigned file.
+/// A `.minisig2` file's text; a missing one is an unsigned file.
 fn signature_at(url: &str) -> Result<String, UpdateError> {
     signature_from(routed_text(url, &[]))
 }
@@ -405,7 +405,7 @@ fn pick_from_feed_for(
         let release = Release {
             version: number.to_owned(),
             sha_url: Some(format!("{exe_url}.sha256")),
-            sig_url: format!("{exe_url}.minisig"),
+            sig_url: format!("{exe_url}.minisig2"),
             exe_url,
             exe_name,
             // Not in the feed: the download tells it.
@@ -591,10 +591,10 @@ pub(crate) fn download_to(
     Ok(target)
 }
 
-/// Where a download's signature is kept with it: `<file>.minisig`.
+/// Where a download's signature is kept with it: `<file>.minisig2`.
 pub(crate) fn signature_path(file: &Path) -> PathBuf {
     let mut name = file.as_os_str().to_owned();
-    name.push(".minisig");
+    name.push(".minisig2");
     PathBuf::from(name)
 }
 
@@ -2062,7 +2062,7 @@ mod tests {
             (tarball.exe_name.as_str(), tarball.sig_url.as_str()),
             (
                 "Arke-Q-0.6.2-rc.1-linux-x86_64.tar.gz",
-                "https://github.com/o/r/releases/download/v0.6.2-rc.1/Arke-Q-0.6.2-rc.1-linux-x86_64.tar.gz.minisig"
+                "https://github.com/o/r/releases/download/v0.6.2-rc.1/Arke-Q-0.6.2-rc.1-linux-x86_64.tar.gz.minisig2"
             )
         );
         assert!(pick_from_feed_for(&feed, "o/r", Channel::Stable, &v("0.6.1"), ".exe").is_none());
@@ -2252,7 +2252,7 @@ mod tests {
            "assets":[{"name":"Arke-Q-0.3.0.exe","browser_download_url":"old","size":1}]}
         ]"#;
         let current = v("0.2.0");
-        let setup = pick_for(json, Channel::Stable, &current, ".exe").unwrap();
+        let setup = pick_for(json, Channel::Stable, &current, "-setup.exe").unwrap();
         assert_eq!(
             (
                 setup.exe_url.as_str(),
@@ -2352,7 +2352,7 @@ mod tests {
                 tarball.sha_url.as_deref(),
                 tarball.sig_url.as_str()
             ),
-            ("t", Some("ts"), "t.minisig")
+            ("t", Some("ts"), "t.minisig2")
         );
         // A release from before the Linux tarballs has nothing for a Linux copy.
         let windows_only = r#"[{"tag_name":"v0.14.0","draft":false,"body":"","html_url":"p",
@@ -2584,8 +2584,8 @@ mod tests {
             "Arke-Q-0.4.0.exe",
             "Arke-Q-0.5.0.exe",
             "Arke-Q-0.6.0.exe",
-            "Arke-Q-0.6.0.exe.minisig",
-            "Arke-Q-0.5.0.exe.minisig",
+            "Arke-Q-0.6.0.exe.minisig2",
+            "Arke-Q-0.5.0.exe.minisig2",
             "Arke-Q-0.7.0.part",
             "Arke-Q-0.2.0.part",
             "Arke-Q-0.6.0-setup.exe",
@@ -2608,7 +2608,7 @@ mod tests {
             [
                 "Arke-Q-0.6.0.exe",
                 "Arke-Q-0.6.0.exe.failed",
-                "Arke-Q-0.6.0.exe.minisig",
+                "Arke-Q-0.6.0.exe.minisig2",
                 "Arke-Q-0.7.0.part"
             ]
         );
@@ -2618,8 +2618,8 @@ mod tests {
         let linux = "-linux-x86_64.tar.gz";
         for name in [
             "Arke-Q-0.5.0-linux-x86_64.tar.gz",
-            "Arke-Q-0.5.0-linux-x86_64.tar.gz.minisig",
-            "Arke-Q-0.3.0-linux-x86_64.tar.gz.minisig",
+            "Arke-Q-0.5.0-linux-x86_64.tar.gz.minisig2",
+            "Arke-Q-0.3.0-linux-x86_64.tar.gz.minisig2",
             "Arke-Q-0.6.0-linux-x86_64.part",
             "Arke-Q-0.3.0-linux-x86_64.part",
         ] {
@@ -2638,7 +2638,7 @@ mod tests {
             left,
             [
                 "Arke-Q-0.5.0-linux-x86_64.tar.gz",
-                "Arke-Q-0.5.0-linux-x86_64.tar.gz.minisig",
+                "Arke-Q-0.5.0-linux-x86_64.tar.gz.minisig2",
                 "Arke-Q-0.6.0-linux-x86_64.part"
             ]
         );

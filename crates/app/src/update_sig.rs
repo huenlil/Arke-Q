@@ -1,5 +1,5 @@
 //! Update signatures (#249): every file Arke downloads to update itself, and the notes it shows
-//! about an update, comes with a minisign signature (`<file>.minisig`) made by the release
+//! about an update, comes with a minisign signature (`<file>.minisig2`) made by the release
 //! workflow (`cargo xtask publish`). Arke installs or shows it only when the signature is from one
 //! of the keys built in here.
 //!
@@ -13,9 +13,9 @@
 
 use minisign_verify::{PublicKey, Signature};
 
-/// Arke's update keys (minisign public keys). While a key is being replaced, the old and the new
+/// Arke-Q's update keys (Minisign 2 SLH-DSA-SHA2-128s public keys). While a key is being replaced, the old and the new
 /// one are both here for a few releases.
-const KEYS: [&str; 1] = ["RWTaWSr3SFSSunIocrKdQcaM3w3q2qEHs+gw6rfwWnfmm41uuixOzGNm"];
+const KEYS: [&str; 1] = ["U0z6mPY7Jyak89OZ9XTORrJtj+Bwi2DVCrxKEBQ0DcWbTisQx2jwe0/l"];
 
 /// Why a download wasn't accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -28,7 +28,7 @@ pub(crate) enum SigError {
     Mismatch,
 }
 
-/// Whether `signature` (a `.minisig` file's text) is Arke's signature over `data` for the release
+/// Whether `signature` (a `.minisig2` file's text) is Arke's signature over `data` for the release
 /// asset `asset` of `version`.
 pub(crate) fn verify(
     data: &[u8],
@@ -84,7 +84,9 @@ pub(crate) mod tests {
 
     impl TestKey {
         pub(crate) fn new() -> Self {
-            let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+            let pair =
+                minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::default())
+                    .unwrap();
             Self {
                 pk: pair.pk,
                 sk: pair.sk,
@@ -95,7 +97,7 @@ pub(crate) mod tests {
             self.pk.to_base64()
         }
 
-        /// The `.minisig` text for `data` published as `asset` of `version`.
+        /// The `.minisig2` text for `data` published as `asset` of `version`.
         pub(crate) fn sign(&self, data: &[u8], asset: &str, version: &str) -> String {
             minisign::sign(
                 None,
@@ -113,6 +115,10 @@ pub(crate) mod tests {
     fn a_signed_download_passes() {
         let key = TestKey::new();
         let sig = key.sign(b"new arke", "arke-0.9.0.exe", "0.9.0");
+        // Minisign 2 SLH-DSA: a `U0` public key and a three-line signature
+        // (no global-signature line; the signature covers the trusted comment).
+        assert!(key.public().starts_with("U0"), "{}", key.public());
+        assert_eq!(sig.lines().count(), 3, "{sig}");
         let public = key.public();
         assert_eq!(
             verify_with(&[&public], b"new arke", &sig, "arke-0.9.0.exe", "0.9.0"),
@@ -174,10 +180,12 @@ pub(crate) mod tests {
     #[test]
     fn the_built_in_key_is_a_key() {
         assert!(KEYS.iter().all(|k| PublicKey::from_base64(k).is_ok()));
+        // Arke-Q's own post-quantum key, not upstream's Ed25519 one.
+        assert!(KEYS.iter().all(|k| k.starts_with("U0")));
     }
 
     /// A published release, downloaded whole (`gh release download`) into
-    /// `ARKE_TEST_RELEASE_DIR`, of `ARKE_TEST_RELEASE_VERSION`: every file with a `.minisig`
+    /// `ARKE_TEST_RELEASE_DIR`, of `ARKE_TEST_RELEASE_VERSION`: every file with a `.minisig2`
     /// passes what an update checks, with the key built into Arke.
     #[test]
     #[ignore = "needs a downloaded release"]
@@ -190,7 +198,7 @@ pub(crate) mod tests {
         let mut checked = Vec::new();
         for entry in std::fs::read_dir(&dir).unwrap().flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let Some(asset) = name.strip_suffix(".minisig") else {
+            let Some(asset) = name.strip_suffix(".minisig2") else {
                 continue;
             };
             let data = std::fs::read(dir.join(asset)).unwrap();
@@ -202,7 +210,7 @@ pub(crate) mod tests {
             );
             checked.push(asset.to_owned());
         }
-        assert!(!checked.is_empty(), "no .minisig in {}", dir.display());
+        assert!(!checked.is_empty(), "no .minisig2 in {}", dir.display());
         // Every exe an update could install is signed.
         for entry in std::fs::read_dir(&dir).unwrap().flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();

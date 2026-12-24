@@ -31,7 +31,7 @@
 //!                                                 then upload to GitHub Releases (repo from
 //!                                                 release.toml; needs GITHUB_TOKEN; curl), each
 //!                                                 file Arke downloads signed with
-//!                                                 MINISIGN_SECRET_KEY (.minisig) when that is
+//!                                                 MINISIGN_SECRET_KEY (.minisig2) when that is
 //!                                                 set; without it the release is published
 //!                                                 unsigned and its notes say so (Arke-Q has no
 //!                                                 signing key of its own yet; see
@@ -1011,8 +1011,8 @@ fn write_sha256(file: &Path) -> Result<(String, u64)> {
 
 /// The update signing key from `MINISIGN_SECRET_KEY` (an unencrypted minisign secret key, as
 /// `minisign -G -W` writes it; the release workflow passes the repository secret), or `None`
-/// when it is unset or empty: Arke-Q has no signing key of its own yet, so a release without
-/// one is published unsigned (no `.minisig` files, and the release notes say so) instead of
+/// when it is unset or empty: a release without
+/// one is published unsigned (no `.minisig2` files, and the release notes say so) instead of
 /// failing. A key that is set but unreadable, or whose public half is not built into the app
 /// (`update_sig.rs`, checked in [`check_key`]), still stops the release: publishing unsigned
 /// by accident is worse than not publishing. See README-QDIR.md (Release) for making a key.
@@ -1026,11 +1026,11 @@ fn signing_key() -> Result<Option<minisign::SecretKey>> {
     secret_key_from(&text).map(Some)
 }
 
-/// What an unsigned release's page says, under the download table: no `.minisig` files, the
+/// What an unsigned release's page says, under the download table: no `.minisig2` files, the
 /// `.sha256` files still check the download arrived whole, and the in-app updater (which only
 /// installs signed updates) will not take it, so updating is by hand.
 const UNSIGNED_NOTICE: &str = "> **Unsigned release:** this release has no minisign signatures \
-    (`.minisig` files) — Arke-Q does not have a signing key yet. Verify downloads against \
+    (`.minisig2` files). Verify downloads against \
     their `.sha256` files, and update by downloading the new version yourself: the in-app \
     updater only installs signed updates.";
 
@@ -1057,7 +1057,7 @@ fn trusted_comment(asset: &str, version: &str) -> String {
     format!("file:{asset} version:{version}")
 }
 
-/// Signs `file`, published as `asset`, into `dist/<asset>.minisig`; returns that path.
+/// Signs `file`, published as `asset`, into `dist/<asset>.minisig2`; returns that path.
 fn sign(file: &Path, asset: &str, version: &str, key: &minisign::SecretKey) -> Result<PathBuf> {
     let data = std::fs::File::open(file).with_context(|| format!("reading {}", file.display()))?;
     let signature = minisign::sign(
@@ -1078,7 +1078,7 @@ fn sign(file: &Path, asset: &str, version: &str, key: &minisign::SecretKey) -> R
         checks,
         "the signing key doesn't match the update keys in {UPDATE_KEYS_FILE}"
     );
-    let path = root().join("dist").join(format!("{asset}.minisig"));
+    let path = root().join("dist").join(format!("{asset}.minisig2"));
     std::fs::write(&path, signature.to_string())
         .with_context(|| format!("writing {}", path.display()))?;
     Ok(path)
@@ -1121,7 +1121,7 @@ fn cmd_sign_check() -> Result<()> {
     let Some(key) = signing_key()? else {
         println!(
             "MINISIGN_SECRET_KEY is not set: releases are published unsigned \
-             (no .minisig files; see README-QDIR.md, Release)"
+             (no .minisig2 files; see README-QDIR.md, Release)"
         );
         return Ok(());
     };
@@ -1139,7 +1139,7 @@ fn arke_keys() -> Result<Vec<minisign::PublicKey>> {
         .with_context(|| format!("reading {UPDATE_KEYS_FILE}"))?;
     let keys: Vec<minisign::PublicKey> = source
         .split('"')
-        .filter(|part| part.starts_with("RW"))
+        .filter(|part| part.starts_with("U0"))
         .filter_map(|part| minisign::PublicKey::from_base64(part).ok())
         .collect();
     ensure!(
@@ -1314,7 +1314,7 @@ fn missing_uploads(
             missing.push((file, name));
             continue;
         };
-        if name.ends_with(".minisig") {
+        if name.ends_with(".minisig2") {
             continue;
         }
         let bytes = std::fs::read(&file).with_context(|| format!("reading {}", file.display()))?;
@@ -1334,11 +1334,11 @@ fn missing_uploads(
 
 /// Publishes to GitHub Releases: creates the v<version> release (RC and nightly marked as
 /// pre-release) and uploads each exe with its .sha256 and, when MINISIGN_SECRET_KEY is set,
-/// its .minisig, then the license texts. Without a key the release is unsigned and its page
+/// its .minisig2, then the license texts. Without a key the release is unsigned and its page
 /// says so ([`UNSIGNED_NOTICE`]). The
 /// page opens on the download table ([`download_table`]); a stable release also has the exes and
 /// installers under names without a version ([`make_latest_copies`]), each with its own .sha256
-/// and .minisig, for the README's links.
+/// and .minisig2, for the README's links.
 ///
 /// The release is a draft until every file is up, so a step that fails leaves nothing half
 /// published (0.13.0 was out without its fixed-name files, and the README's links were dead).
@@ -1367,7 +1367,7 @@ fn cmd_publish(args: &[String]) -> Result<()> {
     } else {
         eprintln!(
             "warning: MINISIGN_SECRET_KEY is not set: publishing unsigned \
-             (no .minisig files; the release notes say so)"
+             (no .minisig2 files; the release notes say so)"
         );
     }
     let (version, packaged) = if args.iter().any(|a| a == "--prebuilt") {
@@ -1401,8 +1401,19 @@ fn cmd_publish(args: &[String]) -> Result<()> {
         uploads.push((sha, format!("{name}.sha256")));
         if let Some(key) = &key {
             let sig = sign(file, &name, &version, key)?;
-            uploads.push((sig, format!("{name}.minisig")));
+            uploads.push((sig, format!("{name}.minisig2")));
         }
+    }
+    // The signed notes Arke shows about the update (`notes_asset` in update.rs): only
+    // with a key, so an unsigned release stays at the trimmed asset list and the app
+    // shows no notes, as before.
+    if let Some(key) = &key {
+        let asset = format!("Arke-Q-{version}-notes.md");
+        let file = root().join("dist").join(&asset);
+        std::fs::write(&file, &notes).with_context(|| format!("writing {}", file.display()))?;
+        let sig = sign(&file, &asset, &version, key)?;
+        uploads.push((file, asset.clone()));
+        uploads.push((sig, format!("{asset}.minisig2")));
     }
     uploads.push((root().join("dist").join(LICENSES), LICENSES.to_owned()));
     for (file, name) in &uploads {
@@ -1640,7 +1651,7 @@ mod tests {
     #[test]
     fn publishing_again_uploads_what_is_missing() {
         let dir = tempfile::tempdir().unwrap();
-        let uploads: Vec<(PathBuf, String)> = ["a.exe", "a.exe.minisig", "b.exe", "c.exe"]
+        let uploads: Vec<(PathBuf, String)> = ["a.exe", "a.exe.minisig2", "b.exe", "c.exe"]
             .into_iter()
             .map(|name| {
                 let file = dir.path().join(name);
@@ -1651,7 +1662,7 @@ mod tests {
         let (hash, _) = write_sha256(&dir.path().join("a.exe")).unwrap();
         let mut assets = serde_json::json!([
             { "name": "a.exe", "state": "uploaded", "digest": format!("sha256:{hash}") },
-            { "name": "a.exe.minisig", "state": "uploaded", "digest": "sha256:other" },
+            { "name": "a.exe.minisig2", "state": "uploaded", "digest": "sha256:other" },
             // An upload that was cut off.
             { "name": "b.exe", "state": "starter", "digest": null },
         ]);
@@ -1988,14 +1999,16 @@ mod tests {
     /// A key Arke doesn't know stops the release before anything is uploaded.
     #[test]
     fn signing_with_another_key_stops_the_release() {
-        let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+        let pair =
+            minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::default())
+                .unwrap();
         let file = std::env::temp_dir().join(format!("xtask-sign-{}.txt", std::process::id()));
         std::fs::write(&file, "notes").unwrap();
         let signed = sign(&file, "Arke-Q-0.0.1-notes.md", "0.0.1", &pair.sk);
         let _ = std::fs::remove_file(&file);
         let err = signed.unwrap_err().to_string();
         assert!(err.contains("doesn't match"), "{err}");
-        assert!(!root().join("dist/Arke-Q-0.0.1-notes.md.minisig").exists());
+        assert!(!root().join("dist/Arke-Q-0.0.1-notes.md.minisig2").exists());
     }
 
     /// An unencrypted key saved as text and read back (the repository secret) signs what its
@@ -2003,7 +2016,9 @@ mod tests {
     /// refused as "Wrong password for that key".
     #[test]
     fn an_unencrypted_key_reads_back_from_its_text() {
-        let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+        let pair =
+            minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::default())
+                .unwrap();
         let text = pair.sk.to_box(None).unwrap().to_string();
         let line = text.lines().nth(1).unwrap().to_owned();
         for text in [text, line] {
@@ -2025,13 +2040,15 @@ mod tests {
     /// The check before a release tells a key Arke doesn't know from one it does.
     #[test]
     fn key_check_needs_the_key_arke_has() {
-        let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+        let pair =
+            minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::default())
+                .unwrap();
         let err = check_key(&pair.sk).unwrap_err().to_string();
         assert!(err.contains("doesn't match"), "{err}");
     }
 
     /// Without a signing key the release page says the release is unsigned; with one it
-    /// doesn't. (Publishing then uploads no `.minisig` files at all.)
+    /// doesn't. (Publishing then uploads no `.minisig2` files at all.)
     #[test]
     fn an_unsigned_release_page_says_so() {
         let unsigned = release_page("huenlil/Arke-Q", "1.0.0", &[], "notes", false);
