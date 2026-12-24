@@ -881,9 +881,9 @@ const DROPS: &[(&str, usize, usize, &str)] = &[
     ("workspace/title_bar.rs", 1, 0, "a tab after the last one"),
     (
         "workspace/quad.rs",
-        1,
+        3,
         0,
-        "a tab on a quadrant's tab strip: the tab moves to that quadrant",
+        "a tab on a quadrant, its tab strip, or a tab in it: the tab moves there",
     ),
 ];
 
