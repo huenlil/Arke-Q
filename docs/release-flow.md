@@ -78,7 +78,9 @@ Pushing a `v<version>` tag runs the release workflow
 3. **publish** — signs and uploads. This is the only job that sees
    `MINISIGN_SECRET_KEY`. The release is created as a **draft** and only
    un-drafted once every asset is up, so a failed run leaves nothing
-   half-published; re-running uploads only what is missing. Publish needs
+   half-published; re-running uploads only what is missing, replaces assets whose bytes
+   changed (e.g. the tag was force-moved to a newer build of the same version), and
+   deletes known stale assets from earlier schemes. Publish needs
    both test and build green — one failure, no release.
 
 Assets of a signed stable release:

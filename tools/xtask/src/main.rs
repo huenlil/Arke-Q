@@ -1294,42 +1294,94 @@ fn prebuilt_linux(dist: &Path, version: &str) -> Result<Vec<PathBuf>> {
     Ok(found)
 }
 
-/// The files of `uploads` a release doesn't have yet, given the assets it has (GitHub's JSON):
-/// what is left when an earlier try stopped halfway. One that is there with other bytes is an
-/// error, not replaced: someone may have it already. A signature may differ and still be good.
-fn missing_uploads(
+/// One file to upload, and the asset it replaces when the release already has that name with
+/// other bytes (a re-run after the tag moved to a newer build: the old asset goes first, then
+/// this uploads in its place).
+struct PlannedUpload {
+    file: PathBuf,
+    name: String,
+    replaces: Option<u64>,
+}
+
+/// What publishing does to a release that is already there: the uploads it needs, and the stale
+/// assets to delete once those are up.
+struct PublishPlan {
+    uploads: Vec<PlannedUpload>,
+    stale: Vec<(u64, String)>,
+}
+
+/// Assets earlier releases published that this one no longer does, by name: the pre-PQC
+/// signature suffix, symbols, the Linux installer script, changelog files, the installer and
+/// the arm64 build. Only these known names are cleaned up; anything else on the release is
+/// left alone.
+fn is_stale_asset(name: &str) -> bool {
+    let name = &name.to_ascii_lowercase();
+    name.ends_with(".minisig")
+        || Path::new(name.as_str())
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("pdb"))
+        || name == "install.sh"
+        || name.starts_with("install.sh.")
+        || name.contains("-changelog.")
+        || name.ends_with("-setup.exe")
+        || name.contains("-arm64")
+}
+
+/// The plan for `uploads` against the assets a release already has (GitHub's JSON). A name
+/// that is there with the same bytes is left as it is, so re-running after a stop halfway
+/// uploads only what is missing; a name with other bytes is replaced, because the tag may
+/// have moved to a newer build of the same version. An upload that was cut off (`starter`)
+/// blocks its name, so it is replaced too. Signatures are compared by digest like everything
+/// else: a replaced exe must not keep the old build's signature.
+fn plan_publish(
     uploads: Vec<(PathBuf, String)>,
     assets: &serde_json::Value,
-) -> Result<Vec<(PathBuf, String)>> {
-    let there = |name: &str| {
-        assets
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|a| a["name"] == name && a["state"] == "uploaded")
-    };
-    let mut missing = Vec::new();
-    for (file, name) in uploads {
-        let Some(asset) = there(&name) else {
-            missing.push((file, name));
+) -> Result<PublishPlan> {
+    let assets: Vec<&serde_json::Value> = assets.as_array().into_iter().flatten().collect();
+    let mut planned = Vec::new();
+    for (file, name) in &uploads {
+        let Some(asset) = assets.iter().find(|a| a["name"] == name.as_str()) else {
+            planned.push(PlannedUpload {
+                file: file.clone(),
+                name: name.clone(),
+                replaces: None,
+            });
             continue;
         };
-        if name.ends_with(".minisig2") {
-            continue;
+        let id = asset["id"].as_u64();
+        if asset["state"] == "uploaded" {
+            let bytes =
+                std::fs::read(file).with_context(|| format!("reading {}", file.display()))?;
+            let digest = Sha256::digest(&bytes)
+                .iter()
+                .fold("sha256:".to_owned(), |mut s, b| {
+                    let _ = write!(s, "{b:02x}");
+                    s
+                });
+            if asset["digest"] == digest.as_str() {
+                continue;
+            }
         }
-        let bytes = std::fs::read(&file).with_context(|| format!("reading {}", file.display()))?;
-        let digest = Sha256::digest(&bytes)
-            .iter()
-            .fold("sha256:".to_owned(), |mut s, b| {
-                let _ = write!(s, "{b:02x}");
-                s
-            });
-        ensure!(
-            asset["digest"] == digest.as_str(),
-            "the release has another {name} already"
-        );
+        planned.push(PlannedUpload {
+            file: file.clone(),
+            name: name.clone(),
+            replaces: id,
+        });
     }
-    Ok(missing)
+    let wanted: Vec<&str> = uploads.iter().map(|(_, name)| name.as_str()).collect();
+    let stale = assets
+        .iter()
+        .filter_map(|a| {
+            let name = a["name"].as_str()?;
+            (!wanted.contains(&name) && is_stale_asset(name))
+                .then(|| a["id"].as_u64().map(|id| (id, name.to_owned())))
+                .flatten()
+        })
+        .collect();
+    Ok(PublishPlan {
+        uploads: planned,
+        stale,
+    })
 }
 
 /// Publishes to GitHub Releases: creates the v<version> release (RC and nightly marked as
@@ -1342,7 +1394,8 @@ fn missing_uploads(
 ///
 /// The release is a draft until every file is up, so a step that fails leaves nothing half
 /// published (0.13.0 was out without its fixed-name files, and the README's links were dead).
-/// Run again, it goes on with the files the release doesn't have.
+/// Run again, it goes on with the files the release doesn't have; a name it has with other
+/// bytes (the tag moved to a newer build) is replaced, and known stale assets are removed.
 #[expect(clippy::too_many_lines, reason = "one release, step by step")]
 fn cmd_publish(args: &[String]) -> Result<()> {
     let repo = releases_repo();
@@ -1437,6 +1490,9 @@ fn cmd_publish(args: &[String]) -> Result<()> {
             args.extend(["-d", body]);
         }
         let answer = curl(&args).with_context(|| format!("{method} {path} on {repo}"))?;
+        if answer.trim().is_empty() {
+            return Ok(serde_json::Value::Null);
+        }
         serde_json::from_str::<serde_json::Value>(&answer)
             .with_context(|| format!("parsing the GitHub response: {answer}"))
     };
@@ -1450,7 +1506,7 @@ fn cmd_publish(args: &[String]) -> Result<()> {
         .find(|r| r["tag_name"] == tag.as_str());
     let release = match before {
         Some(release) => {
-            println!("{tag} is there already: uploading what it lacks");
+            println!("{tag} is there already: uploading what it lacks, replacing what changed");
             release.clone()
         }
         None => api(
@@ -1468,7 +1524,20 @@ fn cmd_publish(args: &[String]) -> Result<()> {
     let id = release["id"]
         .as_u64()
         .with_context(|| format!("creating the release failed: {release}"))?;
-    for (file, name) in missing_uploads(uploads, &release["assets"])? {
+    let plan = plan_publish(uploads, &release["assets"])?;
+    for PlannedUpload {
+        file,
+        name,
+        replaces,
+    } in &plan.uploads
+    {
+        if let Some(asset_id) = replaces {
+            // Delete then upload, one name at a time: if the upload fails the error says so
+            // and a re-run uploads the now-missing name.
+            api("DELETE", &format!("releases/assets/{asset_id}"), None)
+                .with_context(|| format!("deleting the old {name}"))?;
+            println!("deleted the old {name}");
+        }
         let answer = curl(&[
             "-sS",
             "-X",
@@ -1488,11 +1557,18 @@ fn cmd_publish(args: &[String]) -> Result<()> {
         ensure!(uploaded, "uploading {name} failed: {answer}");
         println!("uploaded {name}");
     }
+    for (asset_id, name) in &plan.stale {
+        api("DELETE", &format!("releases/assets/{asset_id}"), None)
+            .with_context(|| format!("deleting stale asset {name}"))?;
+        println!("deleted stale asset {name}");
+    }
     let published = api(
         "PATCH",
         &format!("releases/{id}"),
         Some(&serde_json::json!({
             "draft": false,
+            "name": format!("Arke-Q {version}"),
+            "prerelease": channel != "stable",
             // Also for a release created by hand before the tag (its body starts empty):
             // the notes live on the release page, not in asset files.
             "body": release_page(&repo, &version, &packaged, &notes, key.is_some()),
@@ -1646,10 +1722,11 @@ mod tests {
         );
     }
 
-    /// A release that stopped halfway gets only the files it lacks, and never other bytes under a
-    /// name it has.
+    /// A release that stopped halfway gets only the files it lacks; a name it has with other
+    /// bytes (the tag moved to a newer build) is planned as a replacement, signatures
+    /// included, and known stale assets are planned for deletion.
     #[test]
-    fn publishing_again_uploads_what_is_missing() {
+    fn publishing_again_replaces_what_changed() {
         let dir = tempfile::tempdir().unwrap();
         let uploads: Vec<(PathBuf, String)> = ["a.exe", "a.exe.minisig2", "b.exe", "c.exe"]
             .into_iter()
@@ -1661,21 +1738,53 @@ mod tests {
             .collect();
         let (hash, _) = write_sha256(&dir.path().join("a.exe")).unwrap();
         let mut assets = serde_json::json!([
-            { "name": "a.exe", "state": "uploaded", "digest": format!("sha256:{hash}") },
-            { "name": "a.exe.minisig2", "state": "uploaded", "digest": "sha256:other" },
-            // An upload that was cut off.
-            { "name": "b.exe", "state": "starter", "digest": null },
+            { "id": 1, "name": "a.exe", "state": "uploaded", "digest": format!("sha256:{hash}") },
+            { "id": 2, "name": "a.exe.minisig2", "state": "uploaded", "digest": "sha256:other" },
+            // An upload that was cut off blocks its name.
+            { "id": 3, "name": "b.exe", "state": "starter", "digest": null },
+            // Known stale names, and one unknown name that stays.
+            { "id": 4, "name": "a.exe.minisig", "state": "uploaded", "digest": "sha256:x" },
+            { "id": 5, "name": "Arke-Q-1.0.1.pdb", "state": "uploaded", "digest": "sha256:x" },
+            { "id": 6, "name": "install.sh", "state": "uploaded", "digest": "sha256:x" },
+            { "id": 7, "name": "keep-me.txt", "state": "uploaded", "digest": "sha256:x" },
         ]);
-        let names = |assets: &serde_json::Value| -> Result<Vec<String>> {
-            Ok(missing_uploads(uploads.clone(), assets)?
-                .into_iter()
-                .map(|(_, name)| name)
-                .collect())
-        };
-        assert_eq!(names(&assets).unwrap(), ["b.exe", "c.exe"]);
-        assert_eq!(names(&serde_json::json!([])).unwrap().len(), 4);
+        let plan = plan_publish(uploads.clone(), &assets).unwrap();
+        let planned: Vec<(&str, Option<u64>)> = plan
+            .uploads
+            .iter()
+            .map(|u| (u.name.as_str(), u.replaces))
+            .collect();
+        // a.exe is identical and skipped; the signature, the cut-off upload and the missing
+        // file are uploaded, the first two replacing the assets in the way.
+        assert_eq!(
+            planned,
+            [
+                ("a.exe.minisig2", Some(2)),
+                ("b.exe", Some(3)),
+                ("c.exe", None)
+            ]
+        );
+        assert_eq!(
+            plan.stale,
+            [
+                (4, "a.exe.minisig".to_owned()),
+                (5, "Arke-Q-1.0.1.pdb".to_owned()),
+                (6, "install.sh".to_owned())
+            ]
+        );
+        // Nothing there yet: everything uploads, nothing is stale.
+        let plan = plan_publish(uploads.clone(), &serde_json::json!([])).unwrap();
+        assert_eq!(plan.uploads.len(), 4);
+        assert!(plan.uploads.iter().all(|u| u.replaces.is_none()));
+        assert!(plan.stale.is_empty());
+        // The exe itself changed under the same name: replaced, not an error.
         assets[0]["digest"] = "sha256:other".into();
-        assert!(names(&assets).unwrap_err().to_string().contains("a.exe"));
+        let plan = plan_publish(uploads, &assets).unwrap();
+        assert!(
+            plan.uploads
+                .iter()
+                .any(|u| u.name == "a.exe" && u.replaces == Some(1))
+        );
     }
 
     /// The fixed-name copies are the same bytes as the versioned files, and each has a checksum
