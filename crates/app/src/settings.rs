@@ -186,7 +186,9 @@ mod lenient {
         quadrant,
         quad_active,
         quad_active_quadrant,
-        preview
+        preview,
+        color,
+        pane_names
     );
 }
 
@@ -197,6 +199,14 @@ where
     D: serde::Deserializer<'de>,
 {
     lenient_field(deserializer, "pane_layout")
+}
+
+/// [`lenient_pane_layout`] for custom pane names.
+pub(crate) fn lenient_pane_names<'de, D>(deserializer: D) -> Result<Vec<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    lenient_field(deserializer, "pane_names")
 }
 
 /// [`lenient_pane_layout`] for a divider ratio: half when unreadable.
@@ -499,21 +509,49 @@ pub(crate) enum LayoutPreset {
     #[default]
     ClassicSingle,
     ClassicDual,
+    /// 1+2: one tall pane on the left, two stacked on the right.
+    TripleLeft,
+    /// 2+1: two stacked panes on the left, one tall on the right.
+    TripleRight,
+    /// Three columns.
+    TripleColumns,
     QuadGrid,
     QuadColumns,
 }
 
 impl LayoutPreset {
-    /// The four-quadrant layouts.
+    /// The multi-pane layouts (three or four panes, each with its own tab strip).
+    /// The name stays from the quad-only days; every quad behavior applies to them.
     pub(crate) const fn is_quad(self) -> bool {
-        matches!(self, Self::QuadGrid | Self::QuadColumns)
+        matches!(
+            self,
+            Self::TripleLeft
+                | Self::TripleRight
+                | Self::TripleColumns
+                | Self::QuadGrid
+                | Self::QuadColumns
+        )
+    }
+
+    /// How many panes the layout shows. Tabs assigned beyond this (quadrant 4 in a
+    /// three-pane layout) stay dormant and come back in a four-pane layout.
+    pub(crate) const fn pane_count(self) -> usize {
+        match self {
+            Self::ClassicSingle => 1,
+            Self::ClassicDual => 2,
+            Self::TripleLeft | Self::TripleRight | Self::TripleColumns => 3,
+            Self::QuadGrid | Self::QuadColumns => 4,
+        }
     }
 
     /// The next layout in the cycle command's order.
     pub(crate) const fn next(self) -> Self {
         match self {
             Self::ClassicSingle => Self::ClassicDual,
-            Self::ClassicDual => Self::QuadGrid,
+            Self::ClassicDual => Self::TripleLeft,
+            Self::TripleLeft => Self::TripleRight,
+            Self::TripleRight => Self::TripleColumns,
+            Self::TripleColumns => Self::QuadGrid,
             Self::QuadGrid => Self::QuadColumns,
             Self::QuadColumns => Self::ClassicSingle,
         }
@@ -524,6 +562,9 @@ impl LayoutPreset {
         match self {
             Self::ClassicSingle => "classic_single",
             Self::ClassicDual => "classic_dual",
+            Self::TripleLeft => "triple_left",
+            Self::TripleRight => "triple_right",
+            Self::TripleColumns => "triple_columns",
             Self::QuadGrid => "quad_grid",
             Self::QuadColumns => "quad_columns",
         }
@@ -536,6 +577,57 @@ impl LayoutPreset {
         } else {
             Self::ClassicSingle
         }
+    }
+}
+
+/// A tab's color mark, picked from the tab's menu so tabs are told apart at a glance.
+/// Drawn as a colored bar/dot on every tab strip; saved with the tab.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TabColor {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Teal,
+    Blue,
+    Purple,
+    Pink,
+}
+
+impl TabColor {
+    pub(crate) const ALL: [Self; 8] = [
+        Self::Red,
+        Self::Orange,
+        Self::Yellow,
+        Self::Green,
+        Self::Teal,
+        Self::Blue,
+        Self::Purple,
+        Self::Pink,
+    ];
+
+    /// The name `.qdr` export writes in its `ArkeTabColor` extra key.
+    pub(crate) const fn api_name(self) -> &'static str {
+        match self {
+            Self::Red => "red",
+            Self::Orange => "orange",
+            Self::Yellow => "yellow",
+            Self::Green => "green",
+            Self::Teal => "teal",
+            Self::Blue => "blue",
+            Self::Purple => "purple",
+            Self::Pink => "pink",
+        }
+    }
+
+    pub(crate) fn from_api_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.api_name() == name)
+    }
+
+    /// The mark's color, saturated enough to read on light and dark tab strips.
+    pub(crate) const fn rgba(self) -> gpui::Rgba {
+        arke_ui::theme::TAB_MARKS[self as usize]
     }
 }
 
@@ -603,6 +695,13 @@ pub(crate) struct SessionTab {
         deserialize_with = "lenient::preview"
     )]
     pub(crate) preview: Vec<bool>,
+    /// The tab's color mark. Older files have none; an unknown color is ignored.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient::color"
+    )]
+    pub(crate) color: Option<TabColor>,
     /// Keys this version doesn't know, such as a later version's: kept and written back as they
     /// were, as [`Settings::other`] is.
     #[serde(flatten)]
@@ -652,6 +751,14 @@ pub(crate) struct Session {
         deserialize_with = "lenient::quad_active_quadrant"
     )]
     pub(crate) quad_active_quadrant: usize,
+    /// Custom pane names by pane index (shared across layouts; empty entries show
+    /// Q1..Q4). Older files have none.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "lenient::pane_names"
+    )]
+    pub(crate) pane_names: Vec<Option<String>>,
     /// The saved workspace the window showed (#269), so its name comes back with the tabs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) workspace: Option<SessionWorkspace>,
@@ -671,6 +778,7 @@ impl Default for Session {
             quad_col_ratio: half(),
             quad_row_ratio: half(),
             quad_active_quadrant: 0,
+            pane_names: Vec::new(),
             workspace: None,
             other: serde_json::Map::new(),
         }
@@ -4980,7 +5088,7 @@ mod tests {
     fn a_rebuilt_session_keeps_the_saved_unknown_keys() {
         let saved: Session = from(serde_json::json!({
             "tabs": [
-                {"panes": ["C:\\a"], "color": "red"},
+                {"panes": ["C:\\a"], "tag": "red"},
                 {"panes": ["C:\\b"], "group": 2},
             ],
             "active": 0,
@@ -4991,7 +5099,7 @@ mod tests {
             "tabs": [
                 {"panes": ["C:\\b"]},
                 {"panes": ["C:\\c"]},
-                {"panes": ["C:\\a"], "color": "blue"},
+                {"panes": ["C:\\a"], "tag": "blue"},
             ],
             "active": 1,
             "workspace": {"name": "Work", "tabs": [2]},
@@ -5001,7 +5109,7 @@ mod tests {
         assert_eq!(rebuilt.tabs[0].other["group"], 2);
         assert!(rebuilt.tabs[1].other.is_empty());
         // A key the rebuilt tab has is its own.
-        assert_eq!(rebuilt.tabs[2].other["color"], "blue");
+        assert_eq!(rebuilt.tabs[2].other["tag"], "blue");
         assert_eq!(rebuilt.workspace.unwrap().other["icon"], "star");
     }
 
@@ -5097,7 +5205,7 @@ mod tests {
                 "place": {"x": 0.0, "y": 0.0, "width": 800.0, "height": 600.0, "snapped": true},
             },
             {
-                "tabs": [{"panes": ["C:\\b"], "color": "red"}], "active": 0, "monitor": "right",
+                "tabs": [{"panes": ["C:\\b"], "tag": "red"}], "active": 0, "monitor": "right",
                 "place": {"x": 900.0, "y": 0.0, "width": 800.0, "height": 600.0, "snapped": false},
             },
         ]));
@@ -5110,7 +5218,7 @@ mod tests {
         ]));
         SessionWindow::keep_unknown_keys_of(&mut open, &saved);
         assert_eq!(open[0].session.other["monitor"], "right");
-        assert_eq!(open[0].session.tabs[1].other["color"], "red");
+        assert_eq!(open[0].session.tabs[1].other["tag"], "red");
         let place = open[0].place.as_ref().unwrap();
         assert_eq!(
             (place.x, &place.other["snapped"]),

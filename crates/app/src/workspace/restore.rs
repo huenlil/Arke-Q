@@ -42,6 +42,7 @@ impl Workspace {
         self.quad_col_ratio = session.quad_col_ratio;
         self.quad_row_ratio = session.quad_row_ratio;
         self.quad_active_quadrant = session.quad_active_quadrant.min(3);
+        self.set_pane_names(&session.pane_names);
     }
 
     /// Restores the last session's tabs before the tabs open now, which stay in front: the
@@ -72,6 +73,7 @@ impl Workspace {
             if let Some(tab) = self.tabs.get_mut(self.active) {
                 tab.pinned |= saved.pinned;
                 tab.quadrant = saved.quadrant.min(3);
+                tab.color = saved.color;
                 if tab.pinned && tab.name.is_none() {
                     tab.name = saved.name;
                 }
@@ -206,6 +208,7 @@ impl Workspace {
                 tab.name = saved.name.clone().filter(|_| saved.pinned);
                 tab.synced = saved.synced && tab.is_split();
                 tab.quadrant = saved.quadrant.min(3);
+                tab.color = saved.color;
                 if saved.quad_active {
                     self.quad_active_tabs[tab.quadrant] = Some(tab.id);
                 }

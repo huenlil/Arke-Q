@@ -273,6 +273,7 @@ fn the_name_is_saved_and_loaded(cx: &mut TestAppContext) {
         quadrant: 0,
         quad_active: false,
         preview: Vec::new(),
+        color: None,
         other: serde_json::Map::new(),
     };
     let session = Session {

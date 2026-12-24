@@ -51,6 +51,13 @@ pub(crate) struct SavedWorkspace {
         deserialize_with = "crate::settings::lenient_quadrant"
     )]
     pub(crate) quad_active_quadrant: usize,
+    /// Custom pane names by pane index (shared across layouts).
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::settings::lenient_pane_names"
+    )]
+    pub(crate) pane_names: Vec<Option<String>>,
     /// Keys this version doesn't know, kept and written back as they were.
     #[serde(flatten)]
     pub(crate) other: serde_json::Map<String, serde_json::Value>,
@@ -145,11 +152,12 @@ impl Workspaces {
         tabs: Vec<SessionTab>,
         active: usize,
     ) -> Result<String, NameProblem> {
-        self.save_layout(name, tabs, active, None, 0.5, 0.5, 0)
+        self.save_layout(name, tabs, active, None, 0.5, 0.5, 0, Vec::new())
     }
 
     /// [`Self::save`] with the window's layout: the preset, the quad divider ratios and the
     /// active quadrant. Each tab carries its own quadrant and per-quadrant active flag.
+    #[expect(clippy::too_many_arguments, reason = "the window state a preset keeps")]
     pub(crate) fn save_layout(
         &mut self,
         name: &str,
@@ -159,6 +167,7 @@ impl Workspaces {
         quad_col_ratio: f32,
         quad_row_ratio: f32,
         quad_active_quadrant: usize,
+        pane_names: Vec<Option<String>>,
     ) -> Result<String, NameProblem> {
         let name = clean_name(name);
         if name.is_empty() {
@@ -185,6 +194,7 @@ impl Workspaces {
             quad_col_ratio,
             quad_row_ratio,
             quad_active_quadrant: quad_active_quadrant.min(3),
+            pane_names,
             other: serde_json::Map::new(),
         };
         match self.list.iter_mut().find(|w| same_name(&w.name, &name)) {
@@ -470,6 +480,7 @@ mod tests {
             quadrant: 0,
             quad_active: false,
             preview: Vec::new(),
+            color: None,
             other: serde_json::Map::new(),
         }
     }
@@ -622,6 +633,7 @@ mod tests {
             0.4,
             0.6,
             2,
+            vec![Some("Work".into()), None, None, None],
         )
         .unwrap();
         save(&path, w.list()).unwrap();
@@ -631,6 +643,7 @@ mod tests {
         assert_eq!(quad.layout_preset(), LayoutPreset::QuadColumns);
         assert_eq!(quad.quad_active_quadrant, 2);
         assert_eq!(quad.tabs[1].name.as_deref(), Some("Docs"));
+        assert_eq!(quad.pane_names[0].as_deref(), Some("Work"));
 
         let parsed = parse(
             br#"{"version": 1, "workspaces": [

@@ -10,7 +10,8 @@
 //! and moving its last tab away all leave a fresh Home tab behind.
 
 use gpui::{
-    AnyElement, App, Context, MouseButton, MouseDownEvent, MouseMoveEvent, Window, div, prelude::*,
+    AnyElement, App, AppContext as _, Context, Entity, Focusable as _, MouseButton, MouseDownEvent,
+    MouseMoveEvent, Subscription, Window, div, prelude::*,
 };
 use rust_i18n::t;
 
@@ -27,9 +28,16 @@ use crate::workspace::TooltipBelowExt as _;
 /// or left to right (four columns).
 pub(super) const QUADRANTS: usize = 4;
 
-/// The quadrant after `quadrant` in `delta` steps, wrapping around.
-const fn stepped_quadrant(quadrant: usize, delta: isize) -> usize {
-    (quadrant.cast_signed() + delta).rem_euclid(QUADRANTS.cast_signed()) as usize
+/// The pane after `quadrant` in `delta` steps among `count` shown panes, wrapping.
+const fn stepped_quadrant(quadrant: usize, delta: isize, count: usize) -> usize {
+    (quadrant.cast_signed() + delta).rem_euclid(count.cast_signed()) as usize
+}
+
+/// A pane being renamed in its badge: the pane index and the box typed in.
+pub(super) struct PaneRename {
+    quadrant: usize,
+    input: Entity<crate::text_input::TextInput>,
+    _subscriptions: [Subscription; 2],
 }
 
 /// A divider ratio kept usable: finite and leaving both sides room.
@@ -63,6 +71,117 @@ impl Workspace {
 
     pub(super) const fn is_quad(&self) -> bool {
         self.layout.is_quad()
+    }
+
+    /// Panes the current layout shows (3 or 4 in multi-pane layouts).
+    pub(super) const fn pane_count(&self) -> usize {
+        self.layout.pane_count()
+    }
+
+    /// Pane `quadrant`'s label: its custom name, or Q1..Q4.
+    pub(crate) fn pane_label(&self, quadrant: usize) -> String {
+        self.pane_names
+            .get(quadrant)
+            .and_then(|name| name.as_deref())
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map_or_else(
+                || t!("quad.quadrant", n = quadrant + 1).into_owned(),
+                str::to_owned,
+            )
+    }
+
+    /// The pane names as saved: trailing unnamed panes left out, none at all empty.
+    pub(super) fn pane_names_snapshot(&self) -> Vec<Option<String>> {
+        let last = self
+            .pane_names
+            .iter()
+            .rposition(Option::is_some)
+            .map_or(0, |ix| ix + 1);
+        self.pane_names[..last].to_vec()
+    }
+
+    /// Adopts saved pane names (shared by pane index across layouts).
+    pub(super) fn set_pane_names(&mut self, names: &[Option<String>]) {
+        self.pane_names = [None, None, None, None];
+        for (slot, name) in self.pane_names.iter_mut().zip(names) {
+            *slot = name
+                .as_deref()
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .map(str::to_owned);
+        }
+    }
+
+    /// Sets tab `tab`'s color mark (`None` clears it).
+    pub(crate) fn set_tab_color(&mut self, tab: usize, color: Option<crate::settings::TabColor>) {
+        if let Some(tab) = self.tabs.get_mut(tab) {
+            tab.color = color;
+        }
+    }
+
+    /// Renames pane `quadrant`; empty brings back Q1..Q4.
+    pub(crate) fn rename_pane(&mut self, quadrant: usize, name: &str) {
+        if let Some(slot) = self.pane_names.get_mut(quadrant) {
+            let name = name.trim();
+            *slot = (!name.is_empty()).then(|| name.chars().take(24).collect());
+        }
+    }
+
+    /// Starts renaming pane `quadrant` in its badge (double-click / right-click).
+    pub(super) fn start_pane_rename(
+        &mut self,
+        quadrant: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = self.pane_names[quadrant.min(QUADRANTS - 1)]
+            .clone()
+            .unwrap_or_default();
+        let input = cx.new(|cx| {
+            let mut input = crate::text_input::TextInput::new("", cx);
+            input.set_text(text, cx);
+            input.select_all_text(cx);
+            input
+        });
+        let focus = input.read(cx).focus_handle(cx);
+        let subscriptions = [
+            cx.subscribe_in(
+                &input,
+                window,
+                |this, _, event: &crate::text_input::InputEvent, window, cx| match event {
+                    crate::text_input::InputEvent::Confirm => {
+                        this.commit_pane_rename(window, cx);
+                    }
+                    crate::text_input::InputEvent::Cancel => {
+                        this.pane_rename = None;
+                        this.focus_active(window, cx);
+                        cx.notify();
+                    }
+                    crate::text_input::InputEvent::Changed => {}
+                },
+            ),
+            cx.on_blur(&focus, window, |this, window, cx| {
+                this.commit_pane_rename(window, cx);
+            }),
+        ];
+        self.pane_rename = Some(PaneRename {
+            quadrant,
+            input,
+            _subscriptions: subscriptions,
+        });
+        window.focus(&focus, cx);
+        cx.notify();
+    }
+
+    fn commit_pane_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(rename) = self.pane_rename.take() else {
+            return;
+        };
+        let typed = rename.input.read(cx).committed_text();
+        self.rename_pane(rename.quadrant, &typed);
+        self.focus_active(window, cx);
+        cx.notify();
     }
 
     /// The tab indices of quadrant `quadrant`, in list order.
@@ -131,9 +250,24 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match layout {
-            LayoutPreset::QuadGrid | LayoutPreset::QuadColumns => {
+            LayoutPreset::TripleLeft
+            | LayoutPreset::TripleRight
+            | LayoutPreset::TripleColumns
+            | LayoutPreset::QuadGrid
+            | LayoutPreset::QuadColumns => {
                 self.layout = layout;
                 self.normalize_split_tabs(cx);
+                // Tabs beyond the shown panes (Q4 in a three-pane layout) stay
+                // dormant with their assignment; if the keyboard was there, it
+                // moves to the last shown pane. Returning to four panes restores.
+                if self
+                    .tabs
+                    .get(self.active)
+                    .is_some_and(|tab| tab.quadrant >= layout.pane_count())
+                    && let Some(ix) = self.quadrant_active_ix(layout.pane_count() - 1)
+                {
+                    self.active = ix;
+                }
                 self.sort_tabs_for_layout();
                 self.ensure_quadrants(window, cx);
                 self.sort_tabs_for_layout();
@@ -230,7 +364,7 @@ impl Workspace {
         if !self.is_quad() {
             return;
         }
-        for quadrant in 0..QUADRANTS {
+        for quadrant in 0..self.pane_count() {
             if self.tabs.iter().any(|tab| tab.quadrant == quadrant) {
                 continue;
             }
@@ -249,10 +383,10 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.is_quad() {
+        if !self.is_quad() || quadrant >= self.pane_count() {
             return;
         }
-        if let Some(ix) = self.quadrant_active_ix(quadrant.min(QUADRANTS - 1)) {
+        if let Some(ix) = self.quadrant_active_ix(quadrant) {
             self.activate(ix, window, cx);
         }
     }
@@ -264,7 +398,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let quadrant = stepped_quadrant(self.quad_active_quadrant, delta);
+        let quadrant = stepped_quadrant(self.quad_active_quadrant, delta, self.pane_count());
         self.focus_quadrant(quadrant, window, cx);
     }
 
@@ -278,7 +412,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let quadrant = quadrant.min(QUADRANTS - 1);
+        if quadrant >= self.pane_count() {
+            return;
+        }
         let Some(tab) = self.tabs.get(ix) else {
             return;
         };
@@ -288,7 +424,7 @@ impl Workspace {
         }
         let from = tab.quadrant;
         let id = tab.id;
-        if self.is_quad() && self.quadrant_tabs(from).len() <= 1 {
+        if self.is_quad() && from < self.pane_count() && self.quadrant_tabs(from).len() <= 1 {
             let at = self.quadrant_span(from).1;
             let replacement = self.insert_tab_in_quadrant(home(), from, at, false, window, cx);
             if let Some(tab) = self.tabs.get(replacement) {
@@ -315,7 +451,7 @@ impl Workspace {
         if !self.is_quad() {
             return;
         }
-        let quadrant = stepped_quadrant(self.tabs[self.active].quadrant, delta);
+        let quadrant = stepped_quadrant(self.tabs[self.active].quadrant, delta, self.pane_count());
         self.move_tab_to_quadrant(self.active, quadrant, window, cx);
     }
 
@@ -347,7 +483,7 @@ impl Workspace {
         quadrant: usize,
         cx: &App,
     ) -> Option<std::path::PathBuf> {
-        let next = stepped_quadrant(quadrant, 1);
+        let next = stepped_quadrant(quadrant, 1, self.pane_count());
         let ix = self.quadrant_active_ix(next)?;
         let tab = &self.tabs[ix];
         if self.home_of(tab.view().entity_id()).is_some() {
@@ -364,6 +500,9 @@ impl Workspace {
         match layout {
             LayoutPreset::ClassicSingle => t!("quad.layout_classic_single"),
             LayoutPreset::ClassicDual => t!("quad.layout_classic_dual"),
+            LayoutPreset::TripleLeft => t!("quad.layout_triple_left"),
+            LayoutPreset::TripleRight => t!("quad.layout_triple_right"),
+            LayoutPreset::TripleColumns => t!("quad.layout_triple_columns"),
             LayoutPreset::QuadGrid => t!("quad.layout_quad_grid"),
             LayoutPreset::QuadColumns => t!("quad.layout_quad_columns"),
         }
@@ -372,10 +511,13 @@ impl Workspace {
 
     /// The layout presets as menu rows, the current one checked: the layout button's
     /// dropdown and the Tabs heading's menu share them.
-    pub(super) fn layout_menu_rows(current: LayoutPreset) -> Vec<SidebarRow> {
+    pub(crate) fn layout_menu_rows(current: LayoutPreset) -> Vec<SidebarRow> {
         [
             LayoutPreset::ClassicSingle,
             LayoutPreset::ClassicDual,
+            LayoutPreset::TripleLeft,
+            LayoutPreset::TripleRight,
+            LayoutPreset::TripleColumns,
             LayoutPreset::QuadGrid,
             LayoutPreset::QuadColumns,
         ]
@@ -390,6 +532,44 @@ impl Workspace {
             )
         })
         .collect()
+    }
+
+    /// The tab-color submenu rows: the palette plus clear, current checked.
+    pub(crate) fn tab_color_rows(&self, tab: usize) -> Vec<SidebarRow> {
+        let current = self.tabs.get(tab).and_then(|t| t.color);
+        let mut rows: Vec<SidebarRow> = crate::settings::TabColor::ALL
+            .into_iter()
+            .map(|color| {
+                (
+                    match color {
+                        crate::settings::TabColor::Red => t!("quad.color_red"),
+                        crate::settings::TabColor::Orange => t!("quad.color_orange"),
+                        crate::settings::TabColor::Yellow => t!("quad.color_yellow"),
+                        crate::settings::TabColor::Green => t!("quad.color_green"),
+                        crate::settings::TabColor::Teal => t!("quad.color_teal"),
+                        crate::settings::TabColor::Blue => t!("quad.color_blue"),
+                        crate::settings::TabColor::Purple => t!("quad.color_purple"),
+                        crate::settings::TabColor::Pink => t!("quad.color_pink"),
+                    }
+                    .into_owned()
+                    .into(),
+                    SidebarAction::SetTabColor {
+                        tab,
+                        color: Some(color),
+                        current: current == Some(color),
+                    },
+                )
+            })
+            .collect();
+        rows.push((
+            t!("quad.color_none").into_owned().into(),
+            SidebarAction::SetTabColor {
+                tab,
+                color: None,
+                current: current.is_none(),
+            },
+        ));
+        rows
     }
 
     /// The layout button (the title bar, the sidebar's Tabs heading and the tab strip's
@@ -430,16 +610,20 @@ impl Workspace {
     }
 
     /// The quad content area: four quadrants, each with its tab strip over its active tab.
+    #[expect(clippy::too_many_lines, reason = "one arm per multi-pane layout shape")]
     pub(super) fn render_quad(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let gap = theme::paper_gap();
-        if self.layout == LayoutPreset::QuadColumns {
+        if matches!(
+            self.layout,
+            LayoutPreset::QuadColumns | LayoutPreset::TripleColumns
+        ) {
             div()
                 .flex()
                 .flex_1()
                 .min_h_0()
                 .w_full()
                 .gap(gap)
-                .children((0..QUADRANTS).map(|quadrant| {
+                .children((0..self.pane_count()).map(|quadrant| {
                     div()
                         .flex_1()
                         .min_w_0()
@@ -447,6 +631,76 @@ impl Workspace {
                         .child(self.render_quadrant(quadrant, window, cx))
                         .into_any_element()
                 }))
+                .into_any_element()
+        } else if matches!(
+            self.layout,
+            LayoutPreset::TripleLeft | LayoutPreset::TripleRight
+        ) {
+            // 1+2 / 2+1: a tall pane beside a stacked pair, sharing the quad
+            // divider ratios (draggable, double-click resets).
+            let width = self.panes_width_hint();
+            let height = window.viewport_size().height - Self::top_rows_height(cx);
+            let col = (width - gap) * clamp_ratio(self.quad_col_ratio);
+            let row = (height - gap) * clamp_ratio(self.quad_row_ratio);
+            let stacked =
+                |top: usize, bottom: usize, window: &mut Window, cx: &mut Context<Self>| {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .child(
+                            div()
+                                .flex_none()
+                                .h(row)
+                                .child(self.render_quadrant(top, window, cx)),
+                        )
+                        .child(self.render_quad_row_gutter(window, cx))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_h_0()
+                                .child(self.render_quadrant(bottom, window, cx)),
+                        )
+                        .into_any_element()
+                };
+            let tall = |quadrant: usize, window: &mut Window, cx: &mut Context<Self>| {
+                div()
+                    .flex_none()
+                    .w(col)
+                    .h_full()
+                    .child(self.render_quadrant(quadrant, window, cx))
+                    .into_any_element()
+            };
+            let (left, right) = if self.layout == LayoutPreset::TripleLeft {
+                (tall(0, window, cx), stacked(1, 2, window, cx))
+            } else {
+                // The stacked pair takes the fixed column width; the tall pane flexes.
+                let left = div()
+                    .flex_none()
+                    .w(col)
+                    .h_full()
+                    .child(stacked(0, 1, window, cx))
+                    .into_any_element();
+                let right = div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(self.render_quadrant(2, window, cx))
+                    .into_any_element();
+                (left, right)
+            };
+            div()
+                .relative()
+                .flex()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .gap(gap)
+                .child(left)
+                .child(right)
+                .child(self.render_quad_col_gutter(col, window, cx))
                 .into_any_element()
         } else {
             let width = self.panes_width_hint();
@@ -667,19 +921,54 @@ impl Workspace {
             .px(theme::s_4())
             .py(theme::s_2())
             .overflow_x_hidden()
-            .child(
-                div()
-                    .flex_none()
-                    .px(theme::s_4())
-                    .rounded(theme::r_4())
-                    .text_size(theme::fs_11())
-                    .font_weight(theme::FW_STRONG)
-                    .text_color(if quadrant == self.quad_active_quadrant {
-                        theme::signal()
-                    } else {
-                        theme::text_subtle()
-                    })
-                    .child(t!("quad.quadrant", n = quadrant + 1).to_string()),
+            .children(
+                self.pane_rename
+                    .as_ref()
+                    .filter(|r| r.quadrant == quadrant)
+                    .map(|r| {
+                        div()
+                            .flex_none()
+                            .w(crate::theme::scaled_px(110.))
+                            .child(crate::place_names::rename_box(r.input.clone()))
+                            .into_any_element()
+                    }),
+            )
+            .when(
+                self.pane_rename
+                    .as_ref()
+                    .is_none_or(|r| r.quadrant != quadrant),
+                |d| {
+                    d.child(
+                        div()
+                            .id(("pane-badge", quadrant))
+                            .flex_none()
+                            .px(theme::s_4())
+                            .rounded(theme::r_4())
+                            .text_size(theme::fs_11())
+                            .font_weight(theme::FW_STRONG)
+                            .text_color(if quadrant == self.quad_active_quadrant {
+                                theme::signal()
+                            } else {
+                                theme::text_subtle()
+                            })
+                            .child(self.pane_label(quadrant))
+                            .on_mouse_down(
+                                MouseButton::Right,
+                                cx.listener(move |this, _: &MouseDownEvent, window, cx| {
+                                    cx.stop_propagation();
+                                    this.start_pane_rename(quadrant, window, cx);
+                                }),
+                            )
+                            .on_click(cx.listener(
+                                move |this, e: &gpui::ClickEvent, window, cx| {
+                                    if e.click_count() >= 2 {
+                                        cx.stop_propagation();
+                                        this.start_pane_rename(quadrant, window, cx);
+                                    }
+                                },
+                            )),
+                    )
+                },
             )
             .children(tabs)
             .child(
@@ -754,6 +1043,14 @@ impl Workspace {
             })
             .when(!active, |d| d.text_color(theme::text_muted()))
             .hover(|d| d.bg(theme::wash()))
+            .children(tab.color.map(|color| {
+                div()
+                    .flex_none()
+                    .size(theme::s_8())
+                    .rounded(theme::R_FULL)
+                    .bg(color.rgba())
+                    .into_any_element()
+            }))
             .child(sidebar::folder_or_root(dragged.root))
             .when(tab.pinned, |d| {
                 d.child(
@@ -789,10 +1086,13 @@ mod tests {
 
     #[test]
     fn quadrants_step_around() {
-        assert_eq!(stepped_quadrant(0, 1), 1);
-        assert_eq!(stepped_quadrant(3, 1), 0);
-        assert_eq!(stepped_quadrant(0, -1), 3);
-        assert_eq!(stepped_quadrant(2, -1), 1);
+        assert_eq!(stepped_quadrant(0, 1, 4), 1);
+        assert_eq!(stepped_quadrant(3, 1, 4), 0);
+        assert_eq!(stepped_quadrant(0, -1, 4), 3);
+        assert_eq!(stepped_quadrant(2, -1, 4), 1);
+        // Three-pane layouts wrap among the three shown panes.
+        assert_eq!(stepped_quadrant(2, 1, 3), 0);
+        assert_eq!(stepped_quadrant(0, -1, 3), 2);
     }
 
     #[test]
@@ -821,12 +1121,20 @@ mod tests {
             LayoutPreset::ClassicSingle.next(),
             LayoutPreset::ClassicDual
         );
-        assert_eq!(LayoutPreset::ClassicDual.next(), LayoutPreset::QuadGrid);
+        assert_eq!(LayoutPreset::ClassicDual.next(), LayoutPreset::TripleLeft);
+        assert_eq!(LayoutPreset::TripleLeft.next(), LayoutPreset::TripleRight);
+        assert_eq!(
+            LayoutPreset::TripleRight.next(),
+            LayoutPreset::TripleColumns
+        );
+        assert_eq!(LayoutPreset::TripleColumns.next(), LayoutPreset::QuadGrid);
         assert_eq!(LayoutPreset::QuadGrid.next(), LayoutPreset::QuadColumns);
         assert_eq!(
             LayoutPreset::QuadColumns.next(),
             LayoutPreset::ClassicSingle
         );
+        assert!(LayoutPreset::TripleLeft.is_quad());
+        assert_eq!(LayoutPreset::TripleColumns.pane_count(), 3);
         assert!(LayoutPreset::QuadGrid.is_quad());
         assert!(LayoutPreset::QuadColumns.is_quad());
         assert!(!LayoutPreset::ClassicDual.is_quad());

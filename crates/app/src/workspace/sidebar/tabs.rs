@@ -592,6 +592,17 @@ impl Sidebar {
                 d.text_color(theme::text_muted())
                     .hover(|s| s.bg(theme::wash()).text_color(theme::text()))
             })
+            .children(tab.color.map(|color| {
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(crate::theme::scaled_px(3.))
+                    .rounded(theme::r_8())
+                    .bg(color.rgba())
+                    .into_any_element()
+            }))
             // Dragging another tab over this one reorders live (workspace/tabdrag.rs); dropping on the right half
             // of the content area opens it side by side. Files dropped on a tab go into its current folder (#32).
             .map(|d| {
@@ -688,7 +699,9 @@ impl Sidebar {
                     .text_size(theme::fs_11())
                     .font_weight(theme::FW_STRONG)
                     .text_color(theme::text_subtle())
-                    .child(rust_i18n::t!("quad.quadrant", n = quadrant + 1).to_string())
+                    .child(tab.pane_name.clone().unwrap_or_else(|| {
+                        rust_i18n::t!("quad.quadrant", n = quadrant + 1).into_owned()
+                    }))
             });
             row.gap(theme::s_8())
                 .children(badge)

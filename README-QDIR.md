@@ -22,6 +22,9 @@ Four layout presets per window:
   synchronized browsing and folder comparison.
 - **Quad 2×2** — four quadrants in a grid, with draggable vertical/horizontal dividers
   (double-click a divider to reset it to 50/50; ratios are kept between 15% and 85%).
+- **1+2 / 2+1** — three panes: one tall pane beside a stacked pair (draggable
+  dividers, sharing the quad ratios).
+- **Three columns** — three panes side by side (equal widths).
 - **Quad four columns** — four quadrants side by side (equal widths for now).
 
 In a quad layout each quadrant (Q1–Q4, reading order) has **its own tab strip, tab list and
@@ -51,14 +54,23 @@ is highlighted; clicking anywhere in a quadrant focuses it.
   in Q-Dir), and the state is saved with the session and presets. The Settings panel's
   preview switch is the default for new panes and applies to every pane when changed.
 
-Switching layouts never loses tabs: entering quad turns a split tab's second pane into a
+Pane names are customizable: double-click (or right-click) a pane's Q badge to rename
+it (empty brings back Q1–Q4). Names are shared by pane index across layouts, show in
+the badge, the sidebar grouping and move-tab menus, and persist in sessions, presets
+and `.qdr` exports (`ArkePaneNameN`). Tabs can carry a color mark (tab context menu ›
+Tab color, 8 colors or none): a colored bar/dot on every tab strip and the sidebar,
+saved with the tab in sessions, presets and `.qdr` (`ArkeTabColor{view}_{slot}`).
+
+Switching layouts never loses tabs: in a three-pane layout Q4's tabs stay dormant with
+their assignment (clicking one in the sidebar switches back to quad 2×2 to show it),
+and returning to a four-pane layout restores them; entering quad turns a split tab's second pane into a
 tab of its own in the same quadrant (a tab merged from two tabs gives the dragged tab its
 id, pin and name back), fills empty quadrants with Home tabs, and leaving quad keeps every
 tab and its quadrant assignment, so returning to quad restores the grouping.
 
 ## Presets
 
-- **Layout presets** are the four layouts above. Cycle them with `Ctrl+Alt+Q`, pick one
+- **Layout presets** are the seven layouts above. Cycle them with `Ctrl+Alt+Q`, pick one
   from the command palette or the Tabs heading's menu, or bind keys in
   Settings › Keyboard shortcuts.
 - **Folder presets** are Arke's saved Workspaces, extended: saving a workspace now also
@@ -97,8 +109,9 @@ and opens immediately. Both shapes Q-Dir writes are read:
 `Focus` is the active view, `SP0`/`SP1`/`SP2` the splitter ratios (about /10000, clamped
 to 15–85%). `ViewMode=0` is Q-Dir's four views and imports as quad 2×2; other ViewMode
 values are not published, so the layout is inferred from how many views have folders
-(one: classic single, two: classic dual with the first tabs paired as a split, more:
-quad 2×2). Q-Dir-only settings (tree, colors, preview, column layout) are not imported.
+(one: classic single, two: classic dual with the first tabs paired as a split, three:
+three columns, four: quad 2×2). Three-pane layouts export `ViewMode=0` (Q-Dir's
+four-view mode) with `ArkeLayout=` carrying the exact layout for Arke. Q-Dir-only settings (tree, colors, preview, column layout) are not imported.
 
 **Export** (Presets panel → "Export current as .qdr", the export button on a saved
 preset's row, or the command palette): writes `<preset name>.qdr` to Downloads (a free
@@ -131,7 +144,7 @@ policy is unchanged from upstream (see CONTRIBUTING.md).
 
 | Key | Action |
 | --- | --- |
-| Ctrl+Alt+Q | Cycle layout: single, dual, quad 2×2, quad four columns |
+| Ctrl+Alt+Q | Cycle layout: single, dual, 1+2, 2+1, three columns, quad 2×2, quad four columns |
 | Ctrl+Alt+1 … Ctrl+Alt+4 | Focus quadrant 1–4 |
 | Ctrl+Alt+Right / Ctrl+Alt+Left | Focus next / previous quadrant |
 | Ctrl+Alt+Shift+Right / Ctrl+Alt+Shift+Left | Move active tab to next / previous quadrant |

@@ -12,9 +12,10 @@ use super::{
     CompareFolders, CycleLayout, DuplicateTab, ExportQdrPreset, FocusNextQuadrant,
     FocusPrevQuadrant, FocusQuadrant1, FocusQuadrant2, FocusQuadrant3, FocusQuadrant4, GoHome,
     ImportQdrPreset, LayoutClassicDual, LayoutClassicSingle, LayoutQuadColumns, LayoutQuadGrid,
-    MoveTabNextQuadrant, MoveTabPrevQuadrant, OpenPalette, OpenSetupGuide, OpenTerminal,
-    OpenWorkspaces, SelectDifferences, ToggleSyncBrowsing, Workspace, drag_area, sidebar,
-    strip_drag_area, tabmove, tabstrip, update_page,
+    LayoutTripleColumns, LayoutTripleLeft, LayoutTripleRight, MoveTabNextQuadrant,
+    MoveTabPrevQuadrant, OpenPalette, OpenSetupGuide, OpenTerminal, OpenWorkspaces,
+    SelectDifferences, ToggleSyncBrowsing, Workspace, drag_area, sidebar, strip_drag_area, tabmove,
+    tabstrip, update_page,
 };
 use crate::a11y::A11yExt as _;
 use crate::settings::LayoutPreset;
@@ -159,6 +160,15 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|this, _: &LayoutClassicDual, window, cx| {
                 this.apply_layout(LayoutPreset::ClassicDual, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutTripleLeft, window, cx| {
+                this.apply_layout(LayoutPreset::TripleLeft, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutTripleRight, window, cx| {
+                this.apply_layout(LayoutPreset::TripleRight, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutTripleColumns, window, cx| {
+                this.apply_layout(LayoutPreset::TripleColumns, window, cx);
             }))
             .on_action(cx.listener(|this, _: &LayoutQuadGrid, window, cx| {
                 this.apply_layout(LayoutPreset::QuadGrid, window, cx);

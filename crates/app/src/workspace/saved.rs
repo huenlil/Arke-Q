@@ -406,6 +406,7 @@ impl Workspace {
         self.quad_col_ratio = saved.quad_col_ratio;
         self.quad_row_ratio = saved.quad_row_ratio;
         self.quad_active_quadrant = saved.quad_active_quadrant.min(3);
+        self.set_pane_names(&saved.pane_names);
         let replaced: Vec<u64> = self
             .tabs
             .iter()
@@ -439,6 +440,7 @@ impl Workspace {
                     // A pinned tab already open takes the preset's quadrant for it.
                     if let Some(open) = self.tabs.iter_mut().find(|t| t.id == *id) {
                         open.quadrant = tab.quadrant.min(3);
+                        open.color = tab.color;
                         if tab.quad_active {
                             self.quad_active_tabs[open.quadrant] = Some(*id);
                         }
@@ -565,6 +567,7 @@ impl Workspace {
                                         preset.col_ratio,
                                         preset.row_ratio,
                                         preset.active_quadrant,
+                                        preset.pane_names,
                                     )
                                 },
                                 cx,
@@ -617,6 +620,7 @@ impl Workspace {
             snapshot.quad_col_ratio,
             snapshot.quad_row_ratio,
             snapshot.quad_active_quadrant,
+            &snapshot.pane_names,
             cx,
         );
     }
@@ -637,6 +641,7 @@ impl Workspace {
                 saved.quad_col_ratio,
                 saved.quad_row_ratio,
                 saved.quad_active_quadrant,
+                &saved.pane_names,
                 cx,
             );
         }
@@ -657,6 +662,7 @@ impl Workspace {
         col_ratio: f32,
         row_ratio: f32,
         active_quadrant: usize,
+        pane_names: &[Option<String>],
         cx: &mut Context<Self>,
     ) {
         let folders = self.shell_folders(cx);
@@ -676,6 +682,7 @@ impl Workspace {
             col_ratio,
             row_ratio,
             active_quadrant,
+            pane_names,
             &folders,
         );
         let stem: String = name
@@ -770,6 +777,7 @@ impl Workspace {
         tab.pinned = saved.pinned;
         tab.name = saved.name.clone().filter(|_| saved.pinned);
         tab.quadrant = quadrant;
+        tab.color = saved.color;
         if saved.quad_active {
             self.quad_active_tabs[quadrant] = Some(tab.id);
         }
@@ -1052,6 +1060,7 @@ impl WorkspacesPanel {
                         snapshot.quad_col_ratio,
                         snapshot.quad_row_ratio,
                         snapshot.quad_active_quadrant,
+                        snapshot.pane_names.clone(),
                     )
                 },
                 cx,
@@ -1132,6 +1141,7 @@ impl WorkspacesPanel {
                             snapshot.quad_col_ratio,
                             snapshot.quad_row_ratio,
                             snapshot.quad_active_quadrant,
+                            snapshot.pane_names.clone(),
                         )
                     },
                     cx,

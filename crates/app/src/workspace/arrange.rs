@@ -24,7 +24,7 @@ use crate::settings::{NavPlace, SettingsStore};
 
 /// What a row of a region's menu does.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum LayoutAction {
+pub(crate) enum LayoutAction {
     /// Moves `item` one place `to` among `shown`, the items of its region drawn when the menu
     /// opened.
     Move {

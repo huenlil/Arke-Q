@@ -713,6 +713,19 @@ const fn hex(v: u32) -> Rgba {
     }
 }
 
+/// Tab color marks (red, orange, yellow, green, teal, blue, purple, pink): one saturated
+/// palette for light and dark strips alike.
+pub const TAB_MARKS: [Rgba; 8] = [
+    hex(0xe03131),
+    hex(0xf07700),
+    hex(0xe6b800),
+    hex(0x2f9e44),
+    hex(0x0ca678),
+    hex(0x1c7ed6),
+    hex(0x7048e8),
+    hex(0xd6336c),
+];
+
 /// Light. Contrast on surface/ground: muted 8.4/7.8, subtle 5.0/4.8, signal 5.0/4.7.
 pub(crate) const LIGHT: Palette = Palette {
     ground: hex(0xf3f3f3),

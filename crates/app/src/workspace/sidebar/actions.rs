@@ -106,7 +106,7 @@ impl Workspace {
         self.menu = None;
         match action {
             // Its row opens a submenu (`submenu.rs`).
-            SidebarAction::MoreOptions(_) => {}
+            SidebarAction::MoreOptions(_) | SidebarAction::TabColorMenu(_) => {}
             SidebarAction::ShelfToHere { .. }
             | SidebarAction::ShelfClear
             | SidebarAction::ShelfRemove(_)
@@ -297,6 +297,10 @@ impl Workspace {
             }
             SidebarAction::SetLayout { layout, .. } => {
                 self.apply_layout(layout, window, cx);
+            }
+            SidebarAction::SetTabColor { tab, color, .. } => {
+                self.set_tab_color(tab, color);
+                cx.notify();
             }
             SidebarAction::ReopenClosedTab => {
                 self.reopen_closed_tab(&super::super::ReopenClosedTab, window, cx);

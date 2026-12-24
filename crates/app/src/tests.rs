@@ -3268,6 +3268,7 @@ fn saved_tab(path: &str, home: bool) -> crate::settings::SessionTab {
         quadrant: 0,
         quad_active: false,
         preview: Vec::new(),
+        color: None,
         other: serde_json::Map::new(),
     }
 }

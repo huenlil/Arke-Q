@@ -140,6 +140,12 @@ actions!(
         LayoutClassicSingle,
         /// Layout preset: classic dual pane (splits the active tab).
         LayoutClassicDual,
+        /// Layout preset: 1+2 (one tall pane left, two stacked right).
+        LayoutTripleLeft,
+        /// Layout preset: 2+1 (two stacked panes left, one tall right).
+        LayoutTripleRight,
+        /// Layout preset: three columns.
+        LayoutTripleColumns,
         /// Layout preset: Q-Dir quad, 2×2 quadrants each with its own tab strip.
         LayoutQuadGrid,
         /// Layout preset: Q-Dir quad, four columns each with its own tab strip.
@@ -266,6 +272,8 @@ struct Tab {
     /// returning to quad restores the grouping. In quad the tab list is grouped by quadrant,
     /// pinned first within each quadrant.
     quadrant: usize,
+    /// The tab's color mark (`settings::TabColor`), shown on every tab strip.
+    color: Option<crate::settings::TabColor>,
 }
 
 impl Tab {
@@ -303,6 +311,7 @@ impl Tab {
             compare: None,
             merged: None,
             quadrant: 0,
+            color: None,
         }
     }
 }
@@ -575,6 +584,10 @@ pub(crate) struct Workspace {
     quad_active_quadrant: usize,
     /// Quad: each quadrant's active tab, by tab id (indices move as tabs reorder).
     quad_active_tabs: [Option<u64>; 4],
+    /// Custom pane names by pane index, shared across layouts; `None` shows Q1..Q4.
+    pane_names: [Option<String>; 4],
+    /// The pane being renamed in its badge (`quad.rs`).
+    pane_rename: Option<quad::PaneRename>,
 }
 
 impl Workspace {
@@ -818,6 +831,8 @@ impl Workspace {
             quad_row_ratio: 0.5,
             quad_active_quadrant: 0,
             quad_active_tabs: [None; 4],
+            pane_names: [None, None, None, None],
+            pane_rename: None,
         };
         let pane = this.make_pane(start_path, bench, started_at, window, cx);
         this.tabs.push(Tab::new(pane));

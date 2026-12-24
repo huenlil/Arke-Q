@@ -330,7 +330,7 @@ impl Workspace {
     ) {
         // Quad: the other quadrants' shown panes. Classic: the split tab's other side.
         let others: Vec<Entity<Explorer>> = if self.is_quad() {
-            (0..4)
+            (0..self.pane_count())
                 .filter(|&quadrant| quadrant != self.tabs[tab_ix].quadrant)
                 .filter_map(|quadrant| self.quadrant_active_ix(quadrant))
                 .map(|ix| self.tabs[ix].view().clone())
