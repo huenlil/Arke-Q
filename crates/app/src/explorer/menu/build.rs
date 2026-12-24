@@ -1010,8 +1010,8 @@ impl Explorer {
                     .chain([
                         action(lab("cut", t!("menu.cut")), C::Cut, true),
                         action(lab("copy", t!("menu.copy")), C::Copy, true),
-                        // Works on multiple items too: renames all selected to "name (1)",
-                        // "name (2)", ...
+                        // Works on multiple items too: opens the batch-rename dialog
+                        // (find & replace, numbering, preview).
                         action(
                             lab("rename", t!("menu.rename")),
                             C::Rename,

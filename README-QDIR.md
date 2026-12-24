@@ -69,6 +69,19 @@ tab of its own in the same quadrant (a tab merged from two tabs gives the dragge
 id, pin and name back), fills empty quadrants with Home tabs, and leaving quad keeps every
 tab and its quadrant assignment, so returning to quad restores the grouping.
 
+## Batch rename
+
+Selecting several items and pressing F2 (or Rename in the context menu) opens a
+batch-rename dialog instead of renaming at once: a name for all of them, find &
+replace on each item's own name (clear the name field to use it), match-case, and
+numbering before or after the name with its own start number, digit count
+(zero-padding) and separator. The preview lists every old → new name live;
+duplicates inside the batch, names already in the folder and invalid names are
+flagged and block applying, so nothing is overwritten. Extensions are kept per
+item. With the defaults the result is the old multi-rename outcome —
+"name (1)", "name (2)", … — and the whole batch is one operation, so Ctrl+Z
+undoes it at once. Single-item rename is unchanged.
+
 ## Presets
 
 - **Layout presets** are the seven layouts above. Cycle them with `Ctrl+Alt+Q`, pick one
