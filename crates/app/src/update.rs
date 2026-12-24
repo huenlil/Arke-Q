@@ -2129,22 +2129,17 @@ mod tests {
     #[ignore = "network"]
     fn live_channels() {
         let json = crate::platform::http::get_text(
-            "https://api.github.com/repos/Koimsurai/Arke/releases?per_page=30",
+            "https://api.github.com/repos/huenlil/Arke-Q/releases?per_page=30",
             &["Accept: application/vnd.github+json"],
         )
         .unwrap();
         let feed =
-            crate::platform::http::get_text("https://github.com/Koimsurai/Arke/releases.atom", &[])
+            crate::platform::http::get_text("https://github.com/huenlil/Arke-Q/releases.atom", &[])
                 .unwrap();
-        for (current, channel) in [
-            (v("0.3.0"), Channel::Stable),
-            (v("0.3.0"), Channel::Rc),
-            (v("0.5.2"), Channel::Stable),
-        ] {
-            let api = pick_for(&json, channel, &current, "-setup.exe").unwrap();
+        for (current, channel) in [(v("1.0.0"), Channel::Stable), (v("1.0.0"), Channel::Rc)] {
+            let api = pick_for(&json, channel, &current, ".exe").unwrap();
             let from_feed =
-                pick_from_feed_for(&feed, "Koimsurai/Arke", channel, &current, "-setup.exe")
-                    .unwrap();
+                pick_from_feed_for(&feed, "huenlil/Arke-Q", channel, &current, ".exe").unwrap();
             assert_eq!(
                 (&from_feed.version, &from_feed.exe_url, &from_feed.sha_url),
                 (&api.version, &api.exe_url, &api.sha_url),
@@ -2152,12 +2147,12 @@ mod tests {
             );
             assert!(!from_feed.notes.is_empty());
         }
-        assert!(pick(&json, Channel::Stable, &v("0.3.0")).is_none_or(|r| !r.version.contains('-')));
+        assert!(pick(&json, Channel::Stable, &v("1.0.0")).is_none_or(|r| !r.version.contains('-')));
         let latest = pick_from_feed_for(
             &feed,
-            "Koimsurai/Arke",
+            "huenlil/Arke-Q",
             Channel::Stable,
-            &v("0.5.2"),
+            &v("1.0.0"),
             ".exe",
         )
         .unwrap();
@@ -2167,15 +2162,14 @@ mod tests {
     }
 
     /// #249 against the real releases, through an HTTP proxy as the download route
-    /// (`ARKE_TEST_PROXY=127.0.0.1:18080`): the 0.8.1 installer comes through the route whole.
-    /// 0.8.1 predates update signatures, so its `.sha256` stands in for them here.
+    /// (`ARKE_TEST_PROXY=127.0.0.1:18080`): the 1.0.0 portable exe comes through the route whole.
+    /// 1.0.0 has no update signature, so its `.sha256` stands in for it here.
     #[test]
     #[ignore = "network"]
     fn live_download_through_a_proxy() {
         let proxy = std::env::var("ARKE_TEST_PROXY").expect("ARKE_TEST_PROXY=host:port");
         crate::update_route::set(&proxy);
-        let url =
-            "https://github.com/Koimsurai/Arke/releases/download/v0.8.1/Arke-Q-0.8.1-setup.exe";
+        let url = "https://github.com/huenlil/Arke-Q/releases/download/v1.0.0/Arke-Q-1.0.0.exe";
         let tmp_dir = tempfile::tempdir().unwrap();
         let path = tmp_dir.path().join("arke-live-route.exe");
         let mut file = std::fs::OpenOptions::new()
@@ -2258,7 +2252,7 @@ mod tests {
            "assets":[{"name":"Arke-Q-0.3.0.exe","browser_download_url":"old","size":1}]}
         ]"#;
         let current = v("0.2.0");
-        let setup = pick_for(json, Channel::Stable, &current, "-setup.exe").unwrap();
+        let setup = pick_for(json, Channel::Stable, &current, ".exe").unwrap();
         assert_eq!(
             (
                 setup.exe_url.as_str(),
