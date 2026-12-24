@@ -291,8 +291,8 @@ fn main() {
         && std::env::var_os("ARKE_UNPORTED").is_none()
     {
         println!(
-            "cargo::error=Arke builds for Windows only for now. See \"Will there be a Linux or \
-             macOS version?\" in the README: https://github.com/Koimsurai/Arke#faq"
+            "cargo::error=Arke-Q builds for Windows only for now. See \"Will there be a Linux or \
+             macOS version?\" in the README: https://github.com/huenlil/Arke-Q#faq"
         );
         return;
     }

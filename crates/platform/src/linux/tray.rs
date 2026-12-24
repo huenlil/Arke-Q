@@ -2,7 +2,7 @@
 //! `com.canonical.dbusmenu` menu (what KDE Plasma, Cinnamon, XFCE, MATE, and GNOME with the
 //! AppIndicator extension, which Ubuntu ships, show), made by `ksni` on the same zbus the rest of
 //! the platform layer uses. The same as the Windows icon (`windows/tray.rs`): a click opens a
-//! window, the menu has "Open", the update that was found, the "Open folders in Arke" check mark
+//! window, the menu has "Open", the update that was found, the "Open folders in Arke-Q" check mark
 //! and "Quit".
 //!
 //! Stock GNOME has no StatusNotifierWatcher and so no place for an icon: [`available`] says so.
@@ -20,7 +20,7 @@ use crate::tray::TrayCommand;
 pub struct Labels {
     /// Opens a window.
     pub open: String,
-    /// Switches "Open folders in Arke" on or off.
+    /// Switches "Open folders in Arke-Q" on or off.
     pub takeover: String,
     /// Quits Arke.
     pub quit: String,
@@ -163,7 +163,7 @@ pub fn set_visible(visible: bool) -> bool {
     }
 }
 
-/// The menu's "Open folders in Arke" check mark.
+/// The menu's "Open folders in Arke-Q" check mark.
 pub fn set_takeover(on: bool) {
     let mut shown = SHOWN.lock();
     shown.takeover = on;
@@ -327,7 +327,7 @@ mod tests {
     fn labels(update: Option<&str>) -> Labels {
         Labels {
             open: "Open".to_owned(),
-            takeover: "Open folders in Arke".to_owned(),
+            takeover: "Open folders in Arke-Q".to_owned(),
             quit: "Quit".to_owned(),
             update: update.map(|v| format!("Update {v}")),
         }
@@ -389,10 +389,10 @@ mod tests {
         let (item, _) = item(false, None);
         assert_eq!(
             rows(&item),
-            ["Open", "[ ] Open folders in Arke", "---", "Quit"]
+            ["Open", "[ ] Open folders in Arke-Q", "---", "Quit"]
         );
         let (item, _) = item_checked();
-        assert_eq!(rows(&item)[1], "[x] Open folders in Arke");
+        assert_eq!(rows(&item)[1], "[x] Open folders in Arke-Q");
     }
 
     fn item_checked() -> (Item, flume::Receiver<TrayCommand>) {
@@ -407,7 +407,7 @@ mod tests {
             [
                 "Open",
                 "Update 1.2.3",
-                "[ ] Open folders in Arke",
+                "[ ] Open folders in Arke-Q",
                 "---",
                 "Quit"
             ]
