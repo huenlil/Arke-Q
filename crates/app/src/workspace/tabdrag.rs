@@ -57,9 +57,13 @@ pub(super) struct TabDrag {
     pub(super) tabs: std::rc::Rc<Reorder<u64>>,
     /// Already swapped during this mouse move; blocks further swaps until the next frame.
     moved: bool,
-    /// The tabs (id, pinned) as they were when a tab drag started: the drag reorders them live,
-    /// and Esc puts them back. Dropped when the drag ends.
-    pub(super) tabs_origin: Option<Vec<(u64, bool)>>,
+    /// The tabs (id, pinned, quadrant) as they were when a tab drag started: the drag
+    /// reorders them live, and Esc puts them back. Dropped when the drag ends.
+    pub(super) tabs_origin: Option<Vec<(u64, bool, usize)>>,
+    /// Where a tab dragged over a pane strip would land: the pane and the tab it would
+    /// go before (`None`: the end of that pane's group). Drawn as the strip's insertion
+    /// line; cleared when the drag ends.
+    pub(super) quadrant_drop: Option<(usize, Option<u64>)>,
     /// The tab the last single click on a tab landed on (`Workspace::tab_clicked`): a double
     /// click closes a tab only when both of its clicks are on it (#471).
     pub(super) clicked: Option<u64>,
@@ -292,7 +296,12 @@ impl Workspace {
 
     /// A tab drag starts: the tabs' order as it is, for Esc to put back.
     pub(super) fn note_tabs_origin(&mut self) {
-        self.tab_drag.tabs_origin = Some(self.tabs.iter().map(|t| (t.id, t.pinned)).collect());
+        self.tab_drag.tabs_origin = Some(
+            self.tabs
+                .iter()
+                .map(|t| (t.id, t.pinned, t.quadrant))
+                .collect(),
+        );
     }
 
     /// Esc during a tab drag: the tabs go back to the order (and pinned group) they had when it
@@ -304,10 +313,11 @@ impl Workspace {
         let active = self.tabs.get(self.active).map(|t| t.id);
         let mut left = std::mem::take(&mut self.tabs);
         let mut tabs = Vec::with_capacity(left.len());
-        for (id, pinned) in order {
+        for (id, pinned, quadrant) in order {
             if let Some(ix) = left.iter().position(|t| t.id == id) {
                 let mut tab = left.remove(ix);
                 tab.pinned = pinned;
+                tab.quadrant = quadrant;
                 tabs.push(tab);
             }
         }
@@ -317,6 +327,8 @@ impl Workspace {
         if let Some(ix) = active.and_then(|id| self.tabs.iter().position(|t| t.id == id)) {
             self.active = ix;
         }
+        self.note_active_tab();
+        self.tab_drag.quadrant_drop = None;
         // They slide back from where they are drawn.
         self.tab_drag.tabs.moving();
         cx.notify();
