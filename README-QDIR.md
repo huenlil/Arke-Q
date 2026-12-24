@@ -69,6 +69,17 @@ tab of its own in the same quadrant (a tab merged from two tabs gives the dragge
 id, pin and name back), fills empty quadrants with Home tabs, and leaving quad keeps every
 tab and its quadrant assignment, so returning to quad restores the grouping.
 
+## File in use: who has it open
+
+When a delete, move or rename fails because items are in use, Arke-Q asks Windows'
+Restart Manager which programs hold them (including files inside a folder) and names
+them in a dialog instead of only saying "open in another program". One program:
+**Switch to** it (the dialog stays open) or **Try again**. Several programs: tick the
+ones to close — they are asked to close as their close button does, never terminated,
+so unsaved work is asked about — then **Close ticked & retry**, **Skip held items**
+(continue with the rest), **Try again**, or Cancel. If a program still holds the items
+after closing, the dialog returns with whoever is left. Undo works as for any operation.
+
 ## Batch rename
 
 Selecting several items and pressing F2 (or Rename in the context menu) opens a

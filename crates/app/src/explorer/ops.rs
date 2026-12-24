@@ -1477,9 +1477,6 @@ pub(crate) fn retry_of(op: &FileOp, error: &ShellError) -> Option<FileOp> {
     let ShellError::Items { failed } = error else {
         return None;
     };
-    let FileOp::Delete { paths, recycle } = op else {
-        return None;
-    };
     let again: Vec<PathBuf> = failed
         .iter()
         .filter(|f| {
@@ -1496,11 +1493,42 @@ pub(crate) fn retry_of(op: &FileOp, error: &ShellError) -> Option<FileOp> {
         })
         .map(|f| f.path.clone())
         .collect();
-    let paths = arke_core::failure::retry_targets(paths, &again);
-    (!paths.is_empty()).then_some(FileOp::Delete {
-        paths,
-        recycle: *recycle,
-    })
+    match op {
+        FileOp::Delete { paths, recycle } => {
+            let paths = arke_core::failure::retry_targets(paths, &again);
+            (!paths.is_empty()).then_some(FileOp::Delete {
+                paths,
+                recycle: *recycle,
+            })
+        }
+        // A move or rename stopped by a file in use: the failed items again, once the
+        // holder is closed (the file-in-use dialog's Retry).
+        FileOp::Move { sources, dest } => {
+            let sources = arke_core::failure::retry_targets(sources, &again);
+            (!sources.is_empty()).then_some(FileOp::Move {
+                sources,
+                dest: dest.clone(),
+            })
+        }
+        FileOp::Rename { path, new_name } => {
+            again
+                .iter()
+                .any(|failed| failed == path)
+                .then_some(FileOp::Rename {
+                    path: path.clone(),
+                    new_name: new_name.clone(),
+                })
+        }
+        FileOp::RenameMany { items } => {
+            let items: Vec<_> = items
+                .iter()
+                .filter(|(path, _)| again.contains(path))
+                .cloned()
+                .collect();
+            (!items.is_empty()).then_some(FileOp::RenameMany { items })
+        }
+        _ => None,
+    }
 }
 
 /// Why a recycle kept `failure`'s item back for Arke to ask about deleting it permanently, if it
@@ -3787,6 +3815,13 @@ impl Explorer {
         let retry = op.and_then(|op| retry_of(op, error));
         if let (Some(job), Some(op)) = (job, retry.clone()) {
             crate::op_center::OpCenter::set_retry(cx, job, op);
+        }
+        // Items in use with the holding programs named: ask what to do (switch to the
+        // program, close the ticked ones, skip, retry) instead of only toasting.
+        if self.maybe_open_inuse(verb, error, retry.clone(), cx) {
+            self.error = None;
+            self.error_action = None;
+            return;
         }
         let summary = match (error, op) {
             (

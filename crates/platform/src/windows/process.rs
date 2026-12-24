@@ -15,7 +15,7 @@ use windows::Win32::System::ProcessStatus::K32EmptyWorkingSet;
 use windows::Win32::System::Threading::GetCurrentProcess;
 use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, EnumWindows, GetForegroundWindow, GetWindowThreadProcessId,
-    IsIconic, IsWindowVisible,
+    IsIconic, IsWindowVisible, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_CLOSE,
 };
 use windows::core::{BOOL, Owned};
 
@@ -157,6 +157,60 @@ pub fn has_visible_window() -> bool {
     found
 }
 
+/// Visible top-level windows of process `pid`.
+fn windows_of(pid: u32) -> Vec<HWND> {
+    unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let mut owner = 0u32;
+        // SAFETY: hwnd comes from EnumWindows; owner is a valid out pointer.
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&raw mut owner)) };
+        // SAFETY: lparam is the &mut (u32, Vec<HWND>) passed below, valid until EnumWindows
+        // returns.
+        let state = unsafe { &mut *(lparam.0 as *mut (u32, Vec<HWND>)) };
+        // SAFETY: hwnd comes from EnumWindows.
+        if owner == state.0 && unsafe { IsWindowVisible(hwnd) }.as_bool() {
+            state.1.push(hwnd);
+        }
+        BOOL(1)
+    }
+    let mut state = (pid, Vec::new());
+    // SAFETY: the callback only uses the address of `state` while EnumWindows runs.
+    let _ = unsafe { EnumWindows(Some(collect), LPARAM((&raw mut state) as isize)) };
+    state.1
+}
+
+/// Brings process `pid`'s window to the front (the file-in-use dialog's "Switch to").
+/// Whether a window was found.
+pub fn switch_to_process(pid: u32) -> bool {
+    let Some(hwnd) = windows_of(pid).first().copied() else {
+        return false;
+    };
+    // SAFETY: hwnd is a live top-level window from EnumWindows.
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        let _ = SetForegroundWindow(hwnd);
+    }
+    true
+}
+
+/// Asks each process in `pids` to close, as its window's close button does (`WM_CLOSE` to
+/// its visible windows): the program may ask about unsaved work, and nothing is terminated.
+/// Our own process is never asked.
+pub fn close_processes(pids: &[u32]) {
+    for &pid in pids {
+        if pid == std::process::id() {
+            continue;
+        }
+        for hwnd in windows_of(pid) {
+            // SAFETY: hwnd is a live top-level window from EnumWindows.
+            let _ = unsafe {
+                PostMessageW(Some(hwnd), WM_CLOSE, Default::default(), Default::default())
+            };
+        }
+    }
+}
+
 /// Memory priority low (or normal) and EcoQoS on (or left to Windows) for the whole process.
 pub fn set_background_priority(background: bool) {
     use windows::Win32::System::Threading::{
@@ -191,6 +245,60 @@ pub fn set_background_priority(background: bool) {
         )
     } {
         log::debug!("could not set power throttling: {err}");
+    }
+}
+
+/// Visible top-level windows of process `pid`.
+fn windows_of(pid: u32) -> Vec<HWND> {
+    unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let mut owner = 0u32;
+        // SAFETY: hwnd comes from EnumWindows; owner is a valid out pointer.
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&raw mut owner)) };
+        // SAFETY: lparam is the &mut (u32, Vec<HWND>) passed below, valid until EnumWindows
+        // returns.
+        let state = unsafe { &mut *(lparam.0 as *mut (u32, Vec<HWND>)) };
+        // SAFETY: hwnd comes from EnumWindows.
+        if owner == state.0 && unsafe { IsWindowVisible(hwnd) }.as_bool() {
+            state.1.push(hwnd);
+        }
+        BOOL(1)
+    }
+    let mut state = (pid, Vec::new());
+    // SAFETY: the callback only uses the address of `state` while EnumWindows runs.
+    let _ = unsafe { EnumWindows(Some(collect), LPARAM((&raw mut state) as isize)) };
+    state.1
+}
+
+/// Brings process `pid`'s window to the front (the file-in-use dialog's "Switch to").
+/// Whether a window was found.
+pub fn switch_to_process(pid: u32) -> bool {
+    let Some(hwnd) = windows_of(pid).first().copied() else {
+        return false;
+    };
+    // SAFETY: hwnd is a live top-level window from EnumWindows.
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        let _ = SetForegroundWindow(hwnd);
+    }
+    true
+}
+
+/// Asks each process in `pids` to close, as its window's close button does (`WM_CLOSE` to
+/// its visible windows): the program may ask about unsaved work, and nothing is terminated.
+/// Our own process is never asked.
+pub fn close_processes(pids: &[u32]) {
+    for &pid in pids {
+        if pid == std::process::id() {
+            continue;
+        }
+        for hwnd in windows_of(pid) {
+            // SAFETY: hwnd is a live top-level window from EnumWindows.
+            let _ = unsafe {
+                PostMessageW(Some(hwnd), WM_CLOSE, Default::default(), Default::default())
+            };
+        }
     }
 }
 
