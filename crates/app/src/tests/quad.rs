@@ -171,6 +171,7 @@ fn a_quad_folder_preset_opens_with_its_layout(cx: &mut TestAppContext) {
                             0.6,
                             1,
                             Vec::new(),
+                            Vec::new(),
                         )
                     },
                     cx,
@@ -317,6 +318,7 @@ fn quad_layout_editor_previews_every_quadrant_bar(cx: &mut TestAppContext) {
                             0.5,
                             0.5,
                             0,
+                            Vec::new(),
                             Vec::new(),
                         )
                     },

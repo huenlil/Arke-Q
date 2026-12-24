@@ -726,6 +726,65 @@ pub const TAB_MARKS: [Rgba; 8] = [
     hex(0xd6336c),
 ];
 
+/// Pane color presets (Arke-Q): accent colors of Hu's EdgeBar built-in themes
+/// (Liquid Glass, One Dark Pro, GitHub Dark/Light, Dracula, Night Owl, Island
+/// Holiday, Cyberpunk), used as pane tints/borders. EdgeBar is Apache-2.0; color
+/// values only.
+pub const PANE_PRESETS: [(&str, Rgba); 10] = [
+    ("liquid_glass", hex(0x0061bc)),
+    ("one_dark_pro", hex(0x61afef)),
+    ("github_dark", hex(0x4493f8)),
+    ("github_light", hex(0x0969da)),
+    ("dracula", hex(0xbd93f9)),
+    ("night_owl", hex(0x82aaff)),
+    ("island_holiday", hex(0x007784)),
+    ("island_holiday_2", hex(0x00676e)),
+    ("cyberpunk", hex(0x00f0ff)),
+    ("cyberpunk_pink", hex(0xff2a6d)),
+];
+
+/// Pane gradient presets: EdgeBar's Sunset/Ocean/Aurora/Ember gradient stops
+/// (Dracula/GitHub variants), two stops each for a pane header strip.
+pub const PANE_GRADIENTS: [(&str, Rgba, Rgba); 6] = [
+    ("sunset", hex(0xffb86c), hex(0xbd93f9)),
+    ("ocean", hex(0x8be9fd), hex(0x9580ff)),
+    ("aurora", hex(0x50fa7b), hex(0x8be9fd)),
+    ("ember", hex(0xf1fa8c), hex(0xff5555)),
+    ("github_ocean", hex(0x39c5cf), hex(0xa371f7)),
+    ("cyberpunk_sunset", hex(0xfcee0a), hex(0xff2a6d)),
+];
+
+/// A user pane color (`#RRGGBB`/`#AARRGGBB`) as a tint: alpha capped so pane text
+/// stays readable in light and dark themes (WCAG-style guard: very light colors
+/// get less alpha, very dark colors a little more).
+pub fn pane_tint(color: Rgba) -> Rgba {
+    let lum = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+    Rgba {
+        a: if lum > 0.8 {
+            0.10
+        } else if lum < 0.15 {
+            0.22
+        } else {
+            0.16
+        },
+        ..color
+    }
+}
+
+/// Parses `#RRGGBB` or `#AARRGGBB` (EdgeBar's color forms).
+pub fn parse_hex_color(text: &str) -> Option<Rgba> {
+    let digits = text.trim().strip_prefix('#')?;
+    let value = u32::from_str_radix(digits, 16).ok()?;
+    match digits.len() {
+        6 => Some(hex(value)),
+        8 => Some(Rgba {
+            a: ((value >> 24) & 0xff) as f32 / 255.,
+            ..hex(value & 0x00ff_ffff)
+        }),
+        _ => None,
+    }
+}
+
 /// Light. Contrast on surface/ground: muted 8.4/7.8, subtle 5.0/4.8, signal 5.0/4.7.
 pub(crate) const LIGHT: Palette = Palette {
     ground: hex(0xf3f3f3),

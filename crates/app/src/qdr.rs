@@ -116,6 +116,8 @@ pub(crate) struct QdrPreset {
     pub(crate) skipped: usize,
     /// Custom pane names from `ArkePaneNameN` extra keys.
     pub(crate) pane_names: Vec<Option<String>>,
+    /// Pane colors from `ArkePaneColorN` extra keys.
+    pub(crate) pane_colors: Vec<Option<String>>,
 }
 
 /// Why a `.qdr` file can't be imported. Display is the reason shown to the user.
@@ -518,6 +520,7 @@ pub(crate) fn parse(bytes: &[u8], folders: &ShellFolders) -> Result<QdrPreset, Q
     let mut folder_slots: [Vec<Option<String>>; 4] = Default::default();
     let mut folder_active: [Option<String>; 4] = Default::default();
     let mut pane_names: [Option<String>; 4] = Default::default();
+    let mut pane_colors: [Option<String>; 4] = Default::default();
     let mut tab_colors: [Vec<Option<TabColor>>; 4] = Default::default();
     for line in text.lines() {
         let line = line.trim();
@@ -565,6 +568,14 @@ pub(crate) fn parse(bytes: &[u8], folders: &ShellFolders) -> Result<QdrPreset, Q
                     && (1..=4).contains(&view)
                 {
                     pane_names[view - 1] = Some(value.to_owned());
+                }
+            }
+            _ if key.starts_with("arkepanecolor") => {
+                if let Ok(view) = key["arkepanecolor".len()..].parse::<usize>()
+                    && (1..=4).contains(&view)
+                    && crate::settings::PaneColor::parse(value).is_some()
+                {
+                    pane_colors[view - 1] = Some(value.to_owned());
                 }
             }
             _ if key.starts_with("arketabcolor") => {
@@ -630,6 +641,7 @@ pub(crate) fn parse(bytes: &[u8], folders: &ShellFolders) -> Result<QdrPreset, Q
         skipped,
         active_in_view,
         pane_names,
+        pane_colors,
         tab_colors,
     ))
 }
@@ -645,6 +657,7 @@ fn build_preset(
     skipped: usize,
     active_in_view: [Option<usize>; 4],
     pane_names: [Option<String>; 4],
+    pane_colors: [Option<String>; 4],
     tab_colors: [Vec<Option<TabColor>>; 4],
 ) -> QdrPreset {
     let used = views.iter().filter(|tabs| !tabs.is_empty()).count();
@@ -697,11 +710,16 @@ fn build_preset(
         active_quadrant: focus,
         skipped,
         pane_names: pane_names.to_vec(),
+        pane_colors: pane_colors.to_vec(),
     }
 }
 
 /// Render a preset as `.qdr` text Q-Dir can open. `DirN` is each view's active tab (see the
 /// module note); at most 16 tabs per view are written.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one preset, as save_layout takes it"
+)]
 pub(crate) fn render(
     layout: LayoutPreset,
     tabs: &[SessionTab],
@@ -710,6 +728,7 @@ pub(crate) fn render(
     row_ratio: f32,
     active_quadrant: usize,
     pane_names: &[Option<String>],
+    pane_colors: &[Option<String>],
     folders: &ShellFolders,
 ) -> String {
     // View -> its tab paths (with color marks), active first.
@@ -758,6 +777,14 @@ pub(crate) fn render(
     for (view, name) in pane_names.iter().enumerate().take(4) {
         if let Some(name) = name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
             let _ = writeln!(out, "ArkePaneName{}={name}", view + 1);
+        }
+    }
+    for (view, color) in pane_colors.iter().enumerate().take(4) {
+        if let Some(color) = color
+            .as_deref()
+            .filter(|c| crate::settings::PaneColor::parse(c).is_some())
+        {
+            let _ = writeln!(out, "ArkePaneColor{}={color}", view + 1);
         }
     }
     for (view, paths) in views.iter().enumerate() {
@@ -1019,15 +1046,27 @@ UnknownKey=whatever\n";
             0.6,
             2,
             &[],
+            &[
+                Some("#BD93F9".to_owned()),
+                None,
+                Some("grad:#8BE9FD:#9580FF:right".to_owned()),
+            ],
             &folders(),
         );
         assert!(text.contains("Dir1=C:\\b\n"), "active tab first: {text}");
         assert!(text.contains("Dir1_1=C:\\a\n"));
         assert!(text.contains("Dir2=shell:Desktop\n"));
         assert!(text.contains("ArkeLayout=quad_columns\n"));
+        assert!(text.contains("ArkePaneColor1=#BD93F9\n"));
+        assert!(text.contains("ArkePaneColor3=grad:#8BE9FD:#9580FF:right\n"));
         let back = parse(text.as_bytes(), &folders()).unwrap();
         assert_eq!(back.layout, LayoutPreset::QuadColumns);
         assert_eq!(back.active_quadrant, 2);
+        assert_eq!(back.pane_colors[0].as_deref(), Some("#BD93F9"));
+        assert_eq!(
+            back.pane_colors[2].as_deref(),
+            Some("grad:#8BE9FD:#9580FF:right")
+        );
         assert!((back.col_ratio - 0.4).abs() < 0.001);
         assert!((back.row_ratio - 0.6).abs() < 0.001);
         let paths: Vec<PathBuf> = back.tabs.iter().map(|t| t.panes[0].clone()).collect();

@@ -6,7 +6,7 @@ use std::os::windows::process::CommandExt as _;
 use std::process::{Child, Command};
 use std::sync::OnceLock;
 
-use windows::Win32::Foundation::{HWND, LPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Memory::{
     GetProcessWorkingSetSizeEx, QUOTA_LIMITS_HARDWS_MAX_DISABLE, QUOTA_LIMITS_HARDWS_MAX_ENABLE,
     QUOTA_LIMITS_HARDWS_MIN_DISABLE, SetProcessWorkingSetSizeEx,
@@ -204,9 +204,7 @@ pub fn close_processes(pids: &[u32]) {
         }
         for hwnd in windows_of(pid) {
             // SAFETY: hwnd is a live top-level window from EnumWindows.
-            let _ = unsafe {
-                PostMessageW(Some(hwnd), WM_CLOSE, Default::default(), Default::default())
-            };
+            let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
         }
     }
 }
@@ -295,9 +293,7 @@ pub fn close_processes(pids: &[u32]) {
         }
         for hwnd in windows_of(pid) {
             // SAFETY: hwnd is a live top-level window from EnumWindows.
-            let _ = unsafe {
-                PostMessageW(Some(hwnd), WM_CLOSE, Default::default(), Default::default())
-            };
+            let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
         }
     }
 }
