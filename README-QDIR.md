@@ -34,8 +34,9 @@ is highlighted; clicking anywhere in a quadrant focuses it.
 
 - Each quadrant's strip shows its tabs (title, pin mark, close button), highlights the
   quadrant's active tab, and has a new-tab button. Middle-click closes a tab.
-- Tabs can be dragged onto another quadrant, moved from the tab context menu, or moved with
-  the keyboard (below). A quadrant is never left empty: entering quad, closing a quadrant's
+- Tabs drag within their strip to reorder, or into another quadrant's strip at the
+  insertion line (dropping on a quadrant body appends there); they also move from the
+  tab context menu or with the keyboard (below). A quadrant is never left empty: entering quad, closing a quadrant's
   last tab, or moving its last tab away leaves a fresh Home tab behind.
 - Tab commands act on the active quadrant in quad layouts: new/close/next/previous tab,
   duplicate, reopen closed tab, Ctrl+1…9, and close other/all/after/duplicate tabs.
