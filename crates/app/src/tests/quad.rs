@@ -470,3 +470,83 @@ fn triple_layouts_keep_dormant_q4_and_tab_marks(cx: &mut TestAppContext) {
     let rows = crate::workspace::Workspace::layout_menu_rows(LayoutPreset::QuadGrid);
     assert_eq!(rows.len(), 7);
 }
+
+/// Pane strip tabs drag: reorder inside a pane by the insertion line, drop at a
+/// position in another pane, and append by dropping on a pane body.
+#[gpui::test]
+fn quad_strip_tabs_drag_to_reorder_and_between_panes(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b"] {
+        fs.insert_many(dir, 1);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    open_tab(&ws, cx, r"C:\b");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+        ws.focus_quadrant(0, window, cx);
+    });
+    settle(cx);
+    assert_eq!(quadrants(&ws, cx)[0], [p(r"C:\a"), p(r"C:\b")]);
+
+    let drag = |cx: &mut VisualTestContext, from: &str, to: gpui::Point<gpui::Pixels>| {
+        let from_id: &'static str = from.to_owned().leak();
+        let at = cx.debug_bounds(from_id).expect("tab drawn").center();
+        cx.simulate_mouse_down(at, gpui::MouseButton::Left, gpui::Modifiers::none());
+        cx.simulate_mouse_move(
+            at + gpui::point(gpui::px(12.), gpui::px(1.)),
+            Some(gpui::MouseButton::Left),
+            gpui::Modifiers::none(),
+        );
+        cx.run_until_parked();
+        cx.update(|_, cx| assert!(cx.has_active_drag(), "pane tab drag starts"));
+        cx.simulate_mouse_move(to, Some(gpui::MouseButton::Left), gpui::Modifiers::none());
+        cx.run_until_parked();
+        cx.simulate_mouse_up(to, gpui::MouseButton::Left, gpui::Modifiers::none());
+        cx.run_until_parked();
+        settle(cx);
+    };
+
+    // Reorder in Q1: drag b (tab 1) to the left half of a (tab 0).
+    let a = cx.debug_bounds("quadrant-tab-0").expect("a drawn");
+    drag(
+        cx,
+        "quadrant-tab-1",
+        gpui::point(a.left() + gpui::px(4.), a.center().y),
+    );
+    assert_eq!(
+        quadrants(&ws, cx)[0],
+        [p(r"C:\b"), p(r"C:\a")],
+        "reordered inside the pane"
+    );
+
+    // Across panes at a position: drag a (now tab 1) before Q2's tab (tab 2).
+    let q2 = cx.debug_bounds("quadrant-tab-2").expect("Q2 tab drawn");
+    drag(
+        cx,
+        "quadrant-tab-1",
+        gpui::point(q2.left() + gpui::px(4.), q2.center().y),
+    );
+    let groups = quadrants(&ws, cx);
+    assert_eq!(groups[0], [p(r"C:\b")], "{groups:?}");
+    assert_eq!(
+        groups[1][0],
+        p(r"C:\a"),
+        "landed before Q2's tab: {groups:?}"
+    );
+    assert_eq!(groups[1].len(), 2, "{groups:?}");
+
+    // Append: drag b (tab 0) onto Q3's body; Q1 keeps a replacement tab.
+    let body = cx.debug_bounds("quadrant-2").expect("Q3 drawn");
+    drag(
+        cx,
+        "quadrant-tab-0",
+        gpui::point(body.center().x, body.bottom() - gpui::px(40.)),
+    );
+    let groups = quadrants(&ws, cx);
+    assert_eq!(groups[0].len(), 1, "replacement left behind: {groups:?}");
+    assert_eq!(
+        groups[2].last(),
+        Some(&p(r"C:\b")),
+        "appended to Q3: {groups:?}"
+    );
+}

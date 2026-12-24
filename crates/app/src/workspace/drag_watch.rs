@@ -155,6 +155,7 @@ impl Workspace {
                 .update(cx, |s, _| s.favorite_drag.pin_dragging = false);
             self.tab_drag.tab = None;
             self.tab_drag.tabs_origin = None;
+            self.tab_drag.quadrant_drop = None;
             self.close_tab_ghost(cx);
             self.sidebar.update(cx, |s, _| s.favorite_drag.end_tile());
             pindrop::clear(cx);

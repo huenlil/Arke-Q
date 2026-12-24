@@ -10,8 +10,8 @@
 //! and moving its last tab away all leave a fresh Home tab behind.
 
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, Focusable as _, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Subscription, Window, div, prelude::*,
+    AnyElement, App, AppContext as _, Context, DragMoveEvent, Entity, Focusable as _, MouseButton,
+    MouseDownEvent, MouseMoveEvent, Subscription, Window, div, prelude::*,
 };
 use rust_i18n::t;
 
@@ -404,11 +404,36 @@ impl Workspace {
 
     /// Moves tab `ix` to quadrant `quadrant`, at the end of its group (after its pinned
     /// tabs when the tab is pinned), and shows it there. A quadrant left empty gets a
-    /// Home tab.
+    /// Home tab. Already there: it just comes to the front (the menu and keyboard
+    /// gestures; a drop positions the tab with [`Self::move_tab_to_quadrant_at`]).
     pub(crate) fn move_tab_to_quadrant(
         &mut self,
         ix: usize,
         quadrant: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .tabs
+            .get(ix)
+            .is_some_and(|tab| tab.quadrant == quadrant)
+        {
+            self.activate(ix, window, cx);
+            return;
+        }
+        self.move_tab_to_quadrant_at(ix, quadrant, None, window, cx);
+    }
+
+    /// Drops tab `ix` into quadrant `quadrant` before the tab `before` there (`None`:
+    /// the end of its group), kept on its side of that quadrant's pinned tabs. Within
+    /// its own quadrant this is the strip reorder and the active tab stays the active
+    /// one; across quadrants the moved tab is shown there, and a quadrant left empty
+    /// gets a Home tab.
+    pub(crate) fn move_tab_to_quadrant_at(
+        &mut self,
+        ix: usize,
+        quadrant: usize,
+        before: Option<u64>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -418,13 +443,13 @@ impl Workspace {
         let Some(tab) = self.tabs.get(ix) else {
             return;
         };
-        if tab.quadrant == quadrant {
-            self.activate(ix, window, cx);
-            return;
-        }
-        let from = tab.quadrant;
-        let id = tab.id;
-        if self.is_quad() && from < self.pane_count() && self.quadrant_tabs(from).len() <= 1 {
+        let (from, id, pinned) = (tab.quadrant, tab.id, tab.pinned);
+        let active_id = self.tabs.get(self.active).map(|tab| tab.id);
+        if from != quadrant
+            && self.is_quad()
+            && from < self.pane_count()
+            && self.quadrant_tabs(from).len() <= 1
+        {
             let at = self.quadrant_span(from).1;
             let replacement = self.insert_tab_in_quadrant(home(), from, at, false, window, cx);
             if let Some(tab) = self.tabs.get(replacement) {
@@ -434,11 +459,95 @@ impl Workspace {
         let Some(ix) = self.tabs.iter().position(|tab| tab.id == id) else {
             return;
         };
-        self.tabs[ix].quadrant = quadrant;
-        self.sort_tabs_for_layout();
-        if let Some(ix) = self.tabs.iter().position(|tab| tab.id == id) {
+        let mut tab = self.tabs.remove(ix);
+        tab.quadrant = quadrant;
+        // Where it lands: before that tab, else the end of the quadrant's group,
+        // clamped to its side of the quadrant's pinned tabs.
+        let (start, end) = self.quadrant_span(quadrant);
+        let pinned_count = self
+            .tabs
+            .iter()
+            .filter(|t| t.quadrant == quadrant && t.pinned)
+            .count();
+        let at = before
+            .and_then(|before| {
+                self.tabs
+                    .iter()
+                    .position(|t| t.id == before && t.quadrant == quadrant)
+            })
+            .unwrap_or(end);
+        let at = if pinned {
+            at.clamp(start, start + pinned_count)
+        } else {
+            at.clamp(start + pinned_count, end)
+        };
+        self.tabs.insert(at, tab);
+        if from == quadrant {
+            // A reorder: the keyboard stays on the tab it was on.
+            if let Some(ix) = active_id.and_then(|id| self.tabs.iter().position(|t| t.id == id)) {
+                self.active = ix;
+            }
+            self.note_active_tab();
+            cx.notify();
+        } else if let Some(ix) = self.tabs.iter().position(|tab| tab.id == id) {
             self.activate(ix, window, cx);
         }
+    }
+
+    /// A dragged tab over pane `quadrant`'s tab `over`: the insertion line goes
+    /// before or after it by the pointer's side of its midline.
+    fn on_quadrant_tab_drag_move(
+        &mut self,
+        quadrant: usize,
+        over: u64,
+        e: &DragMoveEvent<DraggedTab>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.tab_drag.tab.is_none() || !e.bounds.contains(&e.event.position) {
+            return;
+        }
+        let tabs = self.quadrant_tabs(quadrant);
+        let Some(pos) = tabs.iter().position(|&ix| self.tabs[ix].id == over) else {
+            return;
+        };
+        let before = if e.event.position.x < e.bounds.center().x {
+            Some(over)
+        } else {
+            tabs.get(pos + 1).map(|&ix| self.tabs[ix].id)
+        };
+        if self.tab_drag.quadrant_drop != Some((quadrant, before)) {
+            self.tab_drag.quadrant_drop = Some((quadrant, before));
+            cx.notify();
+        }
+    }
+
+    /// A tab let go on pane `quadrant`'s strip: it lands at the insertion line, or
+    /// appends when the line is not in this strip (its empty space, reached without
+    /// crossing a tab).
+    fn drop_tab_on_quadrant_strip(
+        &mut self,
+        quadrant: usize,
+        dragged: &DraggedTab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // A tab's drop also reaches the strip and pane under it: the first
+        // handler takes the drag, the rest see none and leave it alone.
+        let Some(from) = self.tab_drag.tab.take() else {
+            return;
+        };
+        let _ = dragged;
+        let before = match self.tab_drag.quadrant_drop.take() {
+            Some((q, before)) if q == quadrant => before,
+            _ => None,
+        };
+        self.tab_drag.tabs_origin = None;
+        if let Some(tab) = self.tabs.get(from) {
+            self.tab_drag
+                .tabs
+                .settle(tab.id, window.mouse_position(), 1.);
+        }
+        self.move_tab_to_quadrant_at(from, quadrant, before, window, cx);
     }
 
     /// The active tab to the next/previous quadrant (quad layouts).
@@ -889,8 +998,24 @@ impl Workspace {
             }))
             .drag_over::<DraggedTab>(|style, _, _, _| style.border_color(theme::signal()))
             .on_drop(cx.listener(move |this, dragged: &DraggedTab, window, cx| {
-                let from = this.tab_drag.tab.take().unwrap_or(dragged.ix);
-                this.move_tab_to_quadrant(from, quadrant, window, cx);
+                // On the pane body: appends, unless the insertion line is in
+                // this pane's strip (drop handlers run outside-in, so this may
+                // be the one that lands a strip drop).
+                let Some(from) = this.tab_drag.tab.take() else {
+                    return;
+                };
+                let _ = dragged;
+                let before = match this.tab_drag.quadrant_drop.take() {
+                    Some((q, before)) if q == quadrant => before,
+                    _ => None,
+                };
+                this.tab_drag.tabs_origin = None;
+                if let Some(tab) = this.tabs.get(from) {
+                    this.tab_drag
+                        .tabs
+                        .settle(tab.id, window.mouse_position(), 1.);
+                }
+                this.move_tab_to_quadrant_at(from, quadrant, before, window, cx);
             }))
             .child(self.render_quadrant_strip(quadrant, window, cx))
             .child(div().flex_1().min_h_0().min_w_0().child(content))
@@ -898,7 +1023,12 @@ impl Workspace {
     }
 
     /// A quadrant's own tab strip: Q badge, its tabs (title, pin mark, close), and the
-    /// new-tab button. Tabs drag to other quadrants (or onto the sidebar list as usual).
+    /// new-tab button. Tabs drag to reorder here or into another quadrant (or onto
+    /// the sidebar list as usual), with an insertion line where they would land.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "badge, rename box, tabs and drop line"
+    )]
     fn render_quadrant_strip(
         &self,
         quadrant: usize,
@@ -906,11 +1036,31 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let active_ix = self.quadrant_active_ix(quadrant);
-        let tabs: Vec<AnyElement> = self
-            .quadrant_tabs(quadrant)
-            .into_iter()
-            .map(|ix| self.render_quadrant_tab(ix, Some(ix) == active_ix, cx))
-            .collect();
+        // The insertion line where a dragged tab would land in this strip.
+        let drop_before = match self.tab_drag.quadrant_drop {
+            Some((q, before)) if q == quadrant => Some(before),
+            _ => None,
+        };
+        let indicator = || {
+            div()
+                .debug_selector(|| "quadrant-drop-indicator".to_owned())
+                .flex_none()
+                .w(crate::theme::scaled_px(3.))
+                .h(theme::h_ctl_sm())
+                .rounded(theme::R_FULL)
+                .bg(theme::signal())
+                .into_any_element()
+        };
+        let mut tabs: Vec<AnyElement> = Vec::new();
+        for ix in self.quadrant_tabs(quadrant) {
+            if drop_before == Some(Some(self.tabs[ix].id)) {
+                tabs.push(indicator());
+            }
+            tabs.push(self.render_quadrant_tab(quadrant, ix, Some(ix) == active_ix, cx));
+        }
+        if drop_before == Some(None) {
+            tabs.push(indicator());
+        }
         div()
             .id(("quadrant-strip", quadrant))
             .debug_selector(move || format!("quadrant-strip-{quadrant}"))
@@ -921,6 +1071,11 @@ impl Workspace {
             .px(theme::s_4())
             .py(theme::s_2())
             .overflow_x_hidden()
+            .on_drop(cx.listener(move |this, dragged: &DraggedTab, window, cx| {
+                // The strip's empty space: appends (a tab's own drop stops here).
+                cx.stop_propagation();
+                this.drop_tab_on_quadrant_strip(quadrant, dragged, window, cx);
+            }))
             .children(
                 self.pane_rename
                     .as_ref()
@@ -991,7 +1146,17 @@ impl Workspace {
     }
 
     /// One tab on a quadrant's strip.
-    fn render_quadrant_tab(&self, ix: usize, active: bool, cx: &mut Context<Self>) -> AnyElement {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one tab's look, drag and menu together"
+    )]
+    fn render_quadrant_tab(
+        &self,
+        quadrant: usize,
+        ix: usize,
+        active: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let tab = &self.tabs[ix];
         let title = self.page_title(tab.view().entity_id()).map_or_else(
             || tab.view().read(cx).tab_title(),
@@ -1006,6 +1171,7 @@ impl Workspace {
                 .display_path()
                 .and_then(|path| sidebar::root_icon(path, &tab.view().read(cx).places)),
         };
+        let tab_id = tab.id;
         let close = (!tab.pinned).then(|| {
             IconButton::new(
                 ("quadrant-tab-close", tab.id),
@@ -1036,6 +1202,8 @@ impl Workspace {
             .pr(theme::s_2())
             .rounded(theme::r_4())
             .text_size(theme::fs_13())
+            .cursor_pointer()
+            .when(self.tab_drag.tabs.is_lifted(&tab_id), |d| d.opacity(0.4))
             .when(active, |d| {
                 d.bg(theme::signal_wash())
                     .text_color(theme::text())
@@ -1071,10 +1239,44 @@ impl Workspace {
                     }
                 }),
             )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    let items = this.tab_menu(ix, cx);
+                    this.open_sidebar_menu(e.position, items, cx);
+                }),
+            )
             .on_click(cx.listener(move |this, e: &gpui::ClickEvent, window, cx| {
                 this.tab_clicked(ix, None, e.click_count(), window, cx);
             }))
-            .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            .on_drag_move(
+                cx.listener(move |this, e: &DragMoveEvent<DraggedTab>, _, cx| {
+                    this.on_quadrant_tab_drag_move(quadrant, tab_id, e, cx);
+                }),
+            )
+            .on_drop(cx.listener(move |this, dragged: &DraggedTab, window, cx| {
+                cx.stop_propagation();
+                this.drop_tab_on_quadrant_strip(quadrant, dragged, window, cx);
+            }))
+            .on_drag(dragged, {
+                let workspace = cx.entity().downgrade();
+                move |dragged, grab, _, cx| {
+                    // Like the sidebar's tabs: record the order for Esc and lift the
+                    // tab, so the drag state the strips and sidebar read is set.
+                    // (This was missing, so pane tabs could not be dragged at all.)
+                    let _ = workspace.update(cx, |ws, cx| {
+                        ws.note_tabs_origin();
+                        ws.tab_drag.tab = Some(dragged.ix);
+                        ws.tab_drag.quadrant_drop = None;
+                        if let Some(tab) = ws.tabs.get(dragged.ix) {
+                            ws.tab_drag.tabs.lift(tab.id, grab);
+                        }
+                        cx.notify();
+                    });
+                    cx.new(|_| dragged.clone())
+                }
+            })
             .into_any_element()
     }
 }
