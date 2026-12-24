@@ -535,7 +535,7 @@ begin
   if Pos('\arke-q\updates\', Lowercase(Source)) > 0 then
   begin
     DeleteFile(Source + '.failed');
-    RenameFile(Source + '.minisig', Source + '.failed');
+    RenameFile(Source + '.minisig2', Source + '.failed');
   end;
   { Windows' list of apps got the new version's number when the files went in. }
   if Back and (KeptVersion <> '') then

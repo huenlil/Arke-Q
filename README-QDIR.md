@@ -311,13 +311,14 @@ file is up). Linux builds run for RC tags (`v1.0.0-rc.1`), and for stable only o
 repository variable `LINUX_STABLE` is `true`, so 1.0.0 ships for Windows alone unless
 that variable is set first.
 
-Release artifacts (each downloadable file also has a `.sha256`, and a `.minisig` when
+Release artifacts (each downloadable file also has a `.sha256`, and a `.minisig2` when
 signed — see Signing below):
 
 - `Arke-Q-1.0.0.exe` (x64 only; no ARM64 build) — portable (the only program
   download; there is no installer)
 - `THIRD_PARTY_LICENSES.md`
-- Release notes are on the release page itself, not separate files; no `.pdb`
+- Release notes are on the release page itself; when signed, the updater's
+  `Arke-Q-<version>-notes.md` (with its `.minisig2`) is uploaded as well. No `.pdb`
   symbols or `install.sh` are published
 - Stable only, the same exe without the version (`Arke-Q.exe`) for
   `releases/latest/download/…` links
@@ -356,10 +357,15 @@ their own `.sha256`) first. `GITHUB_TOKEN=<token> cargo xtask publish stable` do
 whole thing locally — build, checksums, signing if a key is set, upload — against the
 repo in `release.toml`.
 
-### Signing (minisign)
+### Signing (Minisign 2, post-quantum SLH-DSA)
 
-Arke-Q has no signing key of its own yet, and that must not block a release: **without
-the `MINISIGN_SECRET_KEY` repository secret, publishing skips signing** — no `.minisig`
+The whole flow — tag, workflow, signing, and how the app updates itself — is
+written up in [docs/release-flow.md](docs/release-flow.md) for reference.
+
+Releases are signed with Minisign 2 SLH-DSA-SHA2-128s keys (`.minisig2` files);
+the public key is built into the app (`KEYS` in `crates/app/src/update_sig.rs`).
+That must not block a release, though: **without
+the `MINISIGN_SECRET_KEY` repository secret, publishing skips signing** — no `.minisig2`
 files are uploaded, the workflow log warns, and the release notes state the release is
 unsigned. The `.sha256` files are still published. Consequences: downloads should be
 verified by SHA-256 as above, and the in-app updater, which only installs signed
@@ -367,17 +373,19 @@ updates, will not install an unsigned release — users update by downloading th
 version themselves. (Minisign is also not Windows Authenticode signing; the exe is not
 Authenticode-signed either way.)
 
-To sign future releases with your own key, set this up **before** tagging:
+To set up (or rotate) the signing key, do this **before** tagging:
 
-1. Generate an unencrypted key pair (CI cannot type a password; keep the secret key
-   file somewhere safe and backed up, and never commit it):
+1. Generate an unencrypted key pair with Minisign 2 (do **not** add `-E`: that
+   makes a classic Ed25519 key, which the app no longer accepts; the public key
+   starts with `U0`). CI cannot type a password; keep the secret key file
+   somewhere safe and backed up, and never commit it:
 
    ```bash
    minisign -G -W -s arke-q-minisign.key -p arke-q-minisign.pub
    ```
 
-2. Put the public key (the `RW…` line of `arke-q-minisign.pub`) into `KEYS` in
-   `crates/app/src/update_sig.rs`, replacing upstream's key, and commit that. This is
+2. Put the public key (the `U0…` line of `arke-q-minisign.pub`) into `KEYS` in
+   `crates/app/src/update_sig.rs` and commit that. This is
    required: publishing checks that the secret matches a public key built into the app
    and stops if it does not, so a release signed by a key no shipped copy knows would
    be uninstallable by the updater. Note the transition: copies already installed
@@ -394,4 +402,7 @@ To sign future releases with your own key, set this up **before** tagging:
 
    It prints whether the key matches the one built into the app; with no key set it
    reports that releases will be unsigned. Once the secret is set, tagged releases are
-   signed automatically and the unsigned notice disappears.
+   signed automatically (each download gets a `.minisig2`, and the signed
+   `Arke-Q-<version>-notes.md` the updater shows is uploaded too) and the
+   unsigned notice disappears. Verify a download by hand with
+   `minisign -Vm Arke-Q-<version>.exe -P <the U0… public key>`.
