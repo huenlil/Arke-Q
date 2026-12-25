@@ -4,8 +4,8 @@ Nothing unless you ask. This page lists what each choice changes and how it is u
 
 ## Files and shortcuts
 
-- Settings live in `%APPDATA%\Arke`; the search index, the log and downloaded updates in
-  `%LOCALAPPDATA%\Arke`, and so do the names and icons of the items other programs had in the last
+- Settings live in `%APPDATA%\Arke-Q`; the search index, the log and downloaded updates in
+  `%LOCALAPPDATA%\Arke-Q`, and so do the names and icons of the items other programs had in the last
   context menus, without names of files. Nothing is kept of those while "Remember folders you visit" is
   off.
 - "Start when I sign in to Windows" is a shortcut in your Startup folder, and "Show Arke in the Start
@@ -32,7 +32,7 @@ approval; it also writes the COM class described below.
 Settings › Search › Live updates installs a small Windows service, with administrator approval. It
 reads only the file system's change journal and master file table, never file contents, and never
 reports names inside other users' profile folders. Windows keeps it under
-`HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\ArkeIndex`. You can remove it from the same
+`HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\ArkeQIndex`. You can remove it from the same
 place.
 
 ## Open folders in Arke
@@ -49,10 +49,10 @@ File Explorer. Only with "Win+E opens Arke too", the Win+E handler as well.
 **For programs running as administrator**, such as Task Manager's "Open file location": they don't
 read per-user registrations, so turning the setting on also asks once for administrator approval to
 register Arke's folder-open COM class under `HKEY_LOCAL_MACHINE\Software\Classes` (`CLSID` and `AppID`
-`{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}`, with "run as the signed-in user", so Arke never runs as
+`{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}`, with "run as the signed-in user", so Arke never runs as
 administrator). Declined, only those programs keep using File Explorer.
 
-**Undoing it.** Whatever was there before is saved to `%APPDATA%\Arke\folder-handler-backup.json` and
+**Undoing it.** Whatever was there before is saved to `%APPDATA%\Arke-Q\folder-handler-backup.json` and
 put back exactly when you turn the setting off or run `arke --restore-explorer`. Turning it off or
 removing Arke asks to remove the COM class again.
 
@@ -131,7 +131,7 @@ only downloads signed with its own key, so a mirror or proxy can't slip in a cha
 Settings › About and updates › **Remove Arke from this PC**. It turns off "Open folders in Arke" and
 puts the previous folder handler back, removes the search service if you installed it (Windows asks
 for administrator approval for that part), the shortcuts, saved SFTP, WebDAV and FTP passwords, the jump
-list, `%LOCALAPPDATA%\Arke`, `%APPDATA%\Arke` (unless you tick "Keep my settings") and finally the exe
+list, `%LOCALAPPDATA%\Arke-Q`, `%APPDATA%\Arke-Q` (unless you tick "Keep my settings") and finally the exe
 itself, then shows what it removed.
 
 From a terminal or a script: `arke --uninstall`, with `--keep-settings`, `--quiet` (no dialogs, only
