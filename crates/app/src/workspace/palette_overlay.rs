@@ -177,7 +177,7 @@ impl Workspace {
     ) {
         if self.is_quad() {
             // "Open in split pane" in quad: a new tab in the next quadrant, shown there.
-            let quadrant = (self.tabs[tab_ix].quadrant + 1) % 4;
+            let quadrant = (self.tabs[tab_ix].quadrant + 1) % self.pane_count().max(1);
             let at = self.quadrant_span(quadrant).1;
             self.insert_tab_in_quadrant(path, quadrant, at, true, window, cx);
             return;

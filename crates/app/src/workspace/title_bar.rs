@@ -41,8 +41,10 @@ impl Workspace {
 
     /// How tall the rows above the panes (or the page) are: the title row, and the tab strip's
     /// own row under it.
-    pub(super) fn top_rows_height(cx: &App) -> gpui::Pixels {
-        if Self::strip_own_row(cx) {
+    pub(super) fn top_rows_height(&self, cx: &App) -> gpui::Pixels {
+        // Quad hides the main tab strip (each quadrant has its own), so only the
+        // title row sits above the panes there.
+        if Self::strip_own_row(cx) && !self.is_quad() {
             theme::h_bar() * 2.
         } else {
             theme::h_bar()
