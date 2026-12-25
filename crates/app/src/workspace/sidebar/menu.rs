@@ -131,8 +131,8 @@ pub(super) const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         | A::TabBesideCurrent(_)
         | A::CopyTabToOtherSide(_) => Icon::Split,
         A::TogglePinTab(_) => Icon::Pin,
+        A::MoveTabToQuadrant { .. } | A::SetLayout { .. } | A::MoveToTiles(_) => Icon::ViewGrid,
         A::MoveToList(_) => Icon::ViewList,
-        A::MoveToTiles(_) => Icon::ViewGrid,
         A::HidePlace(_) | A::HideHomePart(_) => Icon::EyeOff,
         A::RenamePlace(_)
         | A::RenameFavorite(_)
@@ -212,6 +212,14 @@ pub(super) const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         | A::MoveToGroup { .. }
         | A::WorkspaceAuto { on: false, .. }
         | A::WorkspaceFirst { on: false, .. }
+
+        | A::TabColorMenu(_)
+        | A::SetTabColor { .. }
+        | A::RenamePane(_)
+        | A::PaneColorMenu(_)
+        | A::SetPaneColor { .. }
+        | A::PaneColorCustom(_)
+
         | A::MoreWorkspaces => return None,
     })
 }
@@ -281,6 +289,7 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         A::CloseTabsAfter(_) => "close_right",
         A::CloseDuplicateTabs => "close_dups",
         A::RenameTab(_) => "rename_tab",
+        A::TabColorMenu(_) | A::PaneColorMenu(_) => "tab_color",
         A::ReopenClosedTab => "reopen_tab",
         A::TabToOtherSide(_) => "tab_side",
         A::TabBesideCurrent(_) => "tab_beside",
@@ -335,6 +344,12 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         | A::TabsToSide
         | A::HideHomePart(_)
         | A::HomeSettings
+        | A::MoveTabToQuadrant { .. }
+        | A::SetLayout { .. }
+        | A::SetTabColor { .. }
+        | A::RenamePane(_)
+        | A::SetPaneColor { .. }
+        | A::PaneColorCustom(_)
         | A::Layout(_) => return None,
     })
 }
@@ -364,7 +379,7 @@ pub(super) fn line_before(items: &[SidebarRow], ix: usize) -> bool {
 
 /// Rows of one group stay together and a line parts the groups, as in the file list's menu: a
 /// menu is built in this order, so the lines fall where the kind of action changes.
-const fn menu_group(action: &SidebarAction) -> u8 {
+fn menu_group(action: &SidebarAction) -> u8 {
     use SidebarAction as A;
     match action {
         A::OpenInNewTab(_)
@@ -415,7 +430,19 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         | A::CopyPath(_)
         | A::Properties(..)
         | A::MoreOptions(_) => 3,
-        A::TogglePinTab(_) | A::RenameTab(_) | A::DuplicateTab(_) => 4,
+        A::TogglePinTab(_)
+        | A::RenameTab(_)
+        | A::DuplicateTab(_)
+        | A::MoveTabToQuadrant { .. }
+        | A::TabColorMenu(_)
+        | A::SetTabColor { .. }
+        | A::RenamePane(_)
+        | A::PaneColorMenu(_) => 4,
+        A::SetPaneColor {
+            spec: Some(spec), ..
+        } if !spec.starts_with("grad:") => 27,
+        A::SetPaneColor { spec: Some(_), .. } => 28,
+        A::PaneColorCustom(_) | A::SetPaneColor { spec: None, .. } => 29,
         A::CloseTab(_)
         | A::CloseOtherTabs(_)
         | A::CloseTabsAfter(_)
@@ -451,6 +478,26 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         | A::DeleteWorkspace(_)
         | A::DeleteUnsavedTabs => 32,
         A::Layout(action) => 20 + action.group(),
+        // The layout presets, after the workspaces in the Tabs heading's menu.
+        A::SetLayout { .. } => 26,
+    }
+}
+
+/// Color or gradient swatch shown beside a color submenu row.
+pub(super) fn menu_swatch(action: &SidebarAction) -> Option<crate::explorer::MenuSwatch> {
+    use crate::explorer::MenuSwatch;
+    use crate::settings::PaneColor;
+    match action {
+        SidebarAction::SetTabColor {
+            color: Some(color), ..
+        } => Some(MenuSwatch::Solid(color.rgba())),
+        SidebarAction::SetPaneColor {
+            spec: Some(spec), ..
+        } => match PaneColor::parse(spec)? {
+            PaneColor::Solid(color) => Some(MenuSwatch::Solid(color)),
+            PaneColor::Gradient(from, to, _) => Some(MenuSwatch::Gradient(from, to)),
+        },
+        _ => None,
     }
 }
 
@@ -473,6 +520,11 @@ const fn deletes(action: &SidebarAction) -> bool {
     matches!(
         action,
         SidebarAction::DeleteWorkspace(_) | SidebarAction::DeleteUnsavedTabs
+
+            | SidebarAction::SetLayout { current: true, .. }
+            | SidebarAction::SetTabColor { current: true, .. }
+            | SidebarAction::SetPaneColor { current: true, .. }
+
     )
 }
 
@@ -765,10 +817,14 @@ impl Workspace {
             t!("menu.open_new_window"),
             SidebarAction::OpenInNewWindow(place.clone()),
         ));
-        items.push(row(
-            t!("menu.open_in_split"),
-            SidebarAction::OpenInSplit(place.clone()),
-        ));
+        // Quad is the pane mode: no split-pane row (the file list's menu offers the
+        // next quadrant instead); single/dual layouts keep it.
+        if !self.is_quad() {
+            items.push(row(
+                t!("menu.open_in_split"),
+                SidebarAction::OpenInSplit(place.clone()),
+            ));
+        }
 
         // Favorites. "Add" and "Remove" take the same row, so it stays put either way.
         items.push(row(
@@ -1745,6 +1801,7 @@ impl Workspace {
     /// to open, then where the heading goes and the sidebar's own rows.
     pub(super) fn tabs_heading_menu(&self, cx: &App) -> Vec<SidebarRow> {
         let mut items = self.workspace_menu_rows(cx);
+        items.extend(Self::layout_menu_rows(self.layout));
         items.extend(super::sections::item_menu(crate::layout::Item::Tabs, cx));
         items
     }
@@ -1807,7 +1864,11 @@ impl Workspace {
         clippy::too_many_lines,
         reason = "a tab's menu rows in order, each with when it shows"
     )]
-    pub(super) fn tab_menu(&self, ix: usize, cx: &App) -> Vec<(SharedString, SidebarAction)> {
+    pub(in crate::workspace) fn tab_menu(
+        &self,
+        ix: usize,
+        cx: &App,
+    ) -> Vec<(SharedString, SidebarAction)> {
         let pinned = self.tabs.get(ix).is_some_and(|t| t.pinned);
         let split = self.tabs.get(ix).is_some_and(Tab::is_split);
         // The tab's folder can go in the sidebar's favorites (the same as a folder's own menu:
@@ -1857,22 +1918,53 @@ impl Workspace {
             t!("sidebar.duplicate_tab").to_string().into(),
             SidebarAction::DuplicateTab(ix),
         ));
+        items.push((
+            t!("quad.tab_color").to_string().into(),
+            SidebarAction::TabColorMenu(ix),
+        ));
+        // Quad: move this tab to another quadrant (dragging it onto the quadrant does too).
+        if self.is_quad() {
+            let here = self.tabs[ix].quadrant;
+            for quadrant in 0..self.pane_count() {
+                if quadrant != here {
+                    items.push((
+                        t!("quad.move_tab_to_pane", name = self.pane_label(quadrant))
+                            .to_string()
+                            .into(),
+                        SidebarAction::MoveTabToQuadrant { tab: ix, quadrant },
+                    ));
+                }
+            }
+        }
         items.extend(folder);
         // Its key (Ctrl+W) is on the right of the row (`menu_shortcut`).
         items.push(row(t!("sidebar.close_tab"), SidebarAction::CloseTab(ix)));
         // Pinned tabs are spared by both, so offer them only when they would close something.
-        // With two sides they are about the tab's own one.
         let side = self.side_range(self.is_right(ix));
-        let closes = |mut range: std::ops::Range<usize>| {
-            range.any(|i| i != ix && self.tabs.get(i).is_some_and(|t| !t.pinned))
+        let others = if self.is_quad() {
+            self.tabs.iter().enumerate().any(|(i, t)| {
+                i != ix && !t.pinned && t.quadrant == self.tabs[ix].quadrant
+            })
+        } else {
+            let closes = |mut range: std::ops::Range<usize>| {
+                range.any(|i| i != ix && self.tabs.get(i).is_some_and(|t| !t.pinned))
+            };
+            closes(side.clone())
         };
-        if closes(side.clone()) {
+        if others {
             items.push((
                 t!("sidebar.close_other_tabs").to_string().into(),
                 SidebarAction::CloseOtherTabs(ix),
             ));
         }
-        if closes(ix + 1..side.end) {
+        if if self.is_quad() {
+            self.tabs
+                .iter()
+                .skip(ix + 1)
+                .any(|t| !t.pinned && t.quadrant == self.tabs[ix].quadrant)
+        } else {
+            self.tabs[ix + 1..side.end].iter().any(|t| !t.pinned)
+        } {
             // The vertical list has them below the tab, the strip to its right.
             let label = if Self::horizontal_tabs(cx) {
                 t!("sidebar.close_tabs_right")

@@ -62,6 +62,8 @@ pub(crate) struct SideRow {
     pub(crate) access: Option<Access>,
     /// The icon of a row of the window's own.
     pub(crate) icon: Option<Icon>,
+    /// Color/gradient preview swatch drawn beside the label.
+    pub(crate) swatch: Option<super::MenuSwatch>,
     /// It shows a check.
     pub(crate) checked: bool,
     /// A line goes above it: it starts another group than the row above.

@@ -419,7 +419,7 @@ impl Explorer {
                     let preview = preview_button(self.display.preview_pane, cx);
                     tools.push(self.bar_item(Item::Preview, preview, cx));
                 }
-                Item::Split if shown => {
+                Item::Split if shown && self.pane.quadrant.is_none() => {
                     let pane = cx.entity().downgrade();
                     let place = DropPlace::new(DropTarget::Split, Self::drop_tab(cx))
                         .key("split-button")
@@ -769,7 +769,10 @@ impl Explorer {
         };
         // The preview and split toggles, which never fold, unless hidden.
         let fixed = toggle
-            * f32::from(u8::from(bar.shows(Item::Preview)) + u8::from(bar.shows(Item::Split)));
+            * f32::from(
+                u8::from(bar.shows(Item::Preview))
+                    + u8::from(bar.shows(Item::Split) && self.pane.quadrant.is_none()),
+            );
         // The view options button: padding, the view's icon, a gap and the chevron.
         let view = theme::s_6() * 2. + theme::icon() + theme::s_2() + theme::icon_sm();
         let parts = RowParts {
@@ -1301,9 +1304,8 @@ fn action_button(
     button.toolbar_button(id, on_click)
 }
 
-/// Toggle the side preview pane (setting shared by all tabs).
+/// Toggle this pane's own side preview pane (each quadrant/side has its own).
 fn preview_button(on: bool, cx: &mut Context<Explorer>) -> impl IntoElement + use<> {
-    use crate::settings::SettingsStore;
     // Names the key of Quick Look as it is now; with none, only the pane.
     let tip = match crate::commands::key_now("quick_look", cx) {
         Some(shortcut) => t!("ctx.preview", shortcut = shortcut).into_owned(),
@@ -1313,9 +1315,8 @@ fn preview_button(on: bool, cx: &mut Context<Explorer>) -> impl IntoElement + us
         .into_div()
         .toolbar_button(
             "toggle-preview",
-            cx.listener(move |_, _: &ClickEvent, _, cx| {
-                SettingsStore::global(cx)
-                    .update(cx, |s, cx| s.update(|st| st.preview_pane = !on, cx));
+            cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.toggle_preview_pane(cx);
             }),
         )
         .tooltip_below(tip)

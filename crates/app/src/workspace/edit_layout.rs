@@ -1775,7 +1775,7 @@ impl Paint {
             )
             .when(arrangement.nav_pane.is_empty(), |d| d.child(drop_slot()))
         });
-        let el = bar_frame("layout-pane-bar", area)
+        let el = bar_frame("layout-pane-bar".to_owned(), area)
             // Its height, which the pane's bar under it makes room for (`marks::bar_room`).
             .child(
                 gpui::canvas(
@@ -1806,10 +1806,32 @@ impl Paint {
         Some(appear(el, "layout-region-pane-bar", false))
     }
 
-    /// The other pane of a split tab: the same bar drawn over its own, following what is done
-    /// on the active pane's (it takes no pointer of its own).
-    fn other_pane_bar(&self, arrangement: &Arrangement) -> Option<AnyElement> {
-        let area = Self::bar_area(*self.drawn.get(&Mark::OtherPaneBar)?);
+    /// The other panes' bars (a split tab's other side, or quad's non-active quadrants): the
+    /// same bar drawn over each of their own, following what is done on the active pane's
+    /// (they take no pointer of their own), so the preview state shows in every folder pane.
+    fn other_pane_bars(&self, arrangement: &Arrangement) -> Vec<AnyElement> {
+        let mut others: Vec<(Option<usize>, Bounds<Pixels>)> = self
+            .drawn
+            .iter()
+            .filter_map(|(mark, bounds)| match mark {
+                Mark::OtherPaneBar(quadrant) => Some((*quadrant, *bounds)),
+                _ => None,
+            })
+            .collect();
+        others.sort_by_key(|(quadrant, _)| *quadrant);
+        others
+            .into_iter()
+            .map(|(quadrant, bounds)| self.other_pane_bar(quadrant, bounds, arrangement))
+            .collect()
+    }
+
+    fn other_pane_bar(
+        &self,
+        quadrant: Option<usize>,
+        bounds: Bounds<Pixels>,
+        arrangement: &Arrangement,
+    ) -> AnyElement {
+        let area = Self::bar_area(bounds);
         let tiles = |items: &[Item]| {
             div()
                 .flex()
@@ -1829,17 +1851,19 @@ impl Paint {
                         .when_some(tag, |d, tag| d.child(badge(tag)))
                 }))
         };
-        Some(
-            bar_frame("layout-pane-bar-other", area)
-                .when(!arrangement.nav_pane.is_empty(), |d| {
-                    d.child(tiles(&arrangement.nav_pane))
-                })
-                .child(bar_lead())
-                .child(tiles(&arrangement.actions))
-                .child(bar_divider())
-                .child(tiles(&arrangement.tools))
-                .into_any_element(),
-        )
+        let id = match quadrant {
+            Some(quadrant) => format!("layout-pane-bar-other-{quadrant}"),
+            None => "layout-pane-bar-other".to_owned(),
+        };
+        bar_frame(id, area)
+            .when(!arrangement.nav_pane.is_empty(), |d| {
+                d.child(tiles(&arrangement.nav_pane))
+            })
+            .child(bar_lead())
+            .child(tiles(&arrangement.actions))
+            .child(bar_divider())
+            .child(tiles(&arrangement.tools))
+            .into_any_element()
     }
 }
 
@@ -1951,10 +1975,10 @@ fn bar_button(item: Item, hidden: bool, state: bool) -> Div {
 
 /// The editor's bar's frame over a pane's bar (`area`): the region's look on solid paper, so
 /// the bar under it doesn't show through.
-fn bar_frame(id: &'static str, area: Bounds<Pixels>) -> Stateful<Div> {
+fn bar_frame(id: String, area: Bounds<Pixels>) -> Stateful<Div> {
     div()
-        .id(id)
-        .debug_selector(move || id.to_owned())
+        .id(gpui::ElementId::Name(id.clone().into()))
+        .debug_selector(move || id)
         .absolute()
         .left(area.left())
         .top(area.top())
@@ -2418,7 +2442,7 @@ impl Workspace {
         // The regions' names first: the places' go where those leave room.
         let outlines = paint.outlines(&arrangement, cx);
         let bar = paint.pane_bar(&arrangement, cx);
-        let other = paint.other_pane_bar(&arrangement);
+        let other = paint.other_pane_bars(&arrangement);
         let places = paint.places(&arrangement, cx);
         let real = paint.pieces(&arrangement, cx);
         let label = paint.hover_label(editor.hovered, &arrangement);

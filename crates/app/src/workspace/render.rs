@@ -14,13 +14,17 @@ use rust_i18n::t;
 use super::sidebar::SidebarAction;
 use super::tooltips::{note_drop, note_menu_open};
 use super::{
-    ClearShelf, CompareFolders, DraggedTab, DuplicateTab, GoHome, OpenPalette, OpenSetupGuide,
-    OpenTerminal, OpenWorkspaces, SameFolderInOtherPane, SelectDifferences, ShelfCopyHere,
-    ShelfMoveHere, SwapPanes, ToggleSplit, ToggleSyncBrowsing, Workspace, drag_area, sidebar,
-    strip_drag_area, tabmove, tabstrip,
+    ClearShelf, CompareFolders, CycleLayout, DraggedTab, DuplicateTab, FocusNextQuadrant,
+    FocusPrevQuadrant, FocusQuadrant1, FocusQuadrant2, FocusQuadrant3, FocusQuadrant4, GoHome,
+    LayoutClassicDual, LayoutClassicSingle, LayoutQuadColumns, LayoutQuadGrid,
+    LayoutTripleColumns, LayoutTripleLeft, LayoutTripleRight, MoveTabNextQuadrant,
+    MoveTabPrevQuadrant, OpenPalette, OpenSetupGuide, OpenTerminal, OpenWorkspaces,
+    SameFolderInOtherPane, SelectDifferences, ShelfCopyHere, ShelfMoveHere, SwapPanes,
+    ToggleSplit, ToggleSyncBrowsing, Workspace, drag_area, sidebar, strip_drag_area, tabmove,
+    tabstrip,
 };
 use crate::a11y::A11yExt as _;
-use crate::settings::SettingsStore;
+use crate::settings::{LayoutPreset, SettingsStore};
 use crate::theme::{self, UiFont as _};
 use crate::workspace::TooltipBelowExt as _;
 
@@ -122,7 +126,7 @@ impl Render for Workspace {
                 self.view_at(spot).update(cx, |_, cx| cx.notify());
             }
         }
-        let rows_h = Self::top_rows_height(cx);
+        let rows_h = self.top_rows_height(cx);
         // What the sidebar draws from the window, as of this frame: it redraws only if that
         // changed.
         let props = self.sidebar_props(cx);
@@ -152,9 +156,10 @@ impl Render for Workspace {
             // Under everything else.
             .children(super::grain::frame_layer())
             .when(
-                self.dividers.panes || self.dividers.sidebar,
+                self.dividers.panes || self.dividers.sidebar || self.dividers.quad_col,
                 gpui::Styled::cursor_col_resize,
             )
+            .when(self.dividers.quad_row, gpui::Styled::cursor_row_resize)
             .when(
                 self.sidebar.read(cx).places_divider.is_some(),
                 gpui::Styled::cursor_row_resize,
@@ -208,6 +213,55 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|this, _: &SameFolderInOtherPane, window, cx| {
                 this.same_folder_beside(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutClassicSingle, window, cx| {
+                this.apply_layout(LayoutPreset::ClassicSingle, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutClassicDual, window, cx| {
+                this.apply_layout(LayoutPreset::ClassicDual, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutTripleLeft, window, cx| {
+                this.apply_layout(LayoutPreset::TripleLeft, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutTripleRight, window, cx| {
+                this.apply_layout(LayoutPreset::TripleRight, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutTripleColumns, window, cx| {
+                this.apply_layout(LayoutPreset::TripleColumns, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutQuadGrid, window, cx| {
+                this.apply_layout(LayoutPreset::QuadGrid, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &LayoutQuadColumns, window, cx| {
+                this.apply_layout(LayoutPreset::QuadColumns, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &CycleLayout, window, cx| {
+                this.cycle_layout(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusQuadrant1, window, cx| {
+                this.focus_quadrant(0, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusQuadrant2, window, cx| {
+                this.focus_quadrant(1, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusQuadrant3, window, cx| {
+                this.focus_quadrant(2, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusQuadrant4, window, cx| {
+                this.focus_quadrant(3, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusNextQuadrant, window, cx| {
+                this.focus_stepped_quadrant(1, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusPrevQuadrant, window, cx| {
+                this.focus_stepped_quadrant(-1, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &MoveTabNextQuadrant, window, cx| {
+                this.move_active_tab_stepped_quadrant(1, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &MoveTabPrevQuadrant, window, cx| {
+                this.move_active_tab_stepped_quadrant(-1, window, cx);
+
             }))
             .on_action(cx.listener(|this, _: &ToggleSyncBrowsing, _, cx| {
                 this.toggle_sync(cx);
@@ -575,7 +629,8 @@ impl Workspace {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if !Self::strip_own_row(cx) {
+        // Quad: each quadrant's strip shows its tabs; the main strip would duplicate them.
+        if !Self::strip_own_row(cx) || self.is_quad() {
             return None;
         }
         let (left, right) = self.strip_parts();
@@ -876,6 +931,7 @@ impl Workspace {
                 .into_any_element(),
         ];
         if part.ends_row() {
+            end.push(self.layout_menu_button(cx).into_any_element());
             end.push(sidebar::tab_layout_button(true).into_any_element());
         }
         // After the tabs, so it reads their layout of this frame.

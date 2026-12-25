@@ -72,7 +72,7 @@ pub(super) use tree::in_this_pc;
 pub(super) use tree::place_default_name;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum SidebarAction {
+pub(crate) enum SidebarAction {
     OpenInNewTab(PathBuf),
     /// A folder in a window of its own (#940).
     OpenInNewWindow(PathBuf),
@@ -133,6 +133,36 @@ pub(super) enum SidebarAction {
     /// Names a pinned tab in place.
     RenameTab(usize),
     TogglePinTab(usize),
+    /// Quad: moves tab `tab` to quadrant `quadrant`.
+    MoveTabToQuadrant {
+        tab: usize,
+        quadrant: usize,
+    },
+    /// A layout preset row (the Tabs heading's menu); `current` is checked.
+    SetLayout {
+        layout: crate::settings::LayoutPreset,
+        current: bool,
+    },
+    /// Opens the tab-color submenu for tab `usize`.
+    TabColorMenu(usize),
+    /// Sets tab `tab`'s color mark (`None` clears); `current` is checked.
+    SetTabColor {
+        tab: usize,
+        color: Option<crate::settings::TabColor>,
+        current: bool,
+    },
+    /// Renames pane `usize` in its badge.
+    RenamePane(usize),
+    /// Opens the pane-color submenu for pane `usize`.
+    PaneColorMenu(usize),
+    /// Sets pane `quadrant`'s color spec (`None` clears); `current` is checked.
+    SetPaneColor {
+        quadrant: usize,
+        spec: Option<String>,
+        current: bool,
+    },
+    /// Types a custom pane color hex for pane `usize` in its badge.
+    PaneColorCustom(usize),
     ReopenClosedTab,
     /// The tab goes to the window's other side, or with one folder shown beside it (#2089).
     TabToOtherSide(usize),
@@ -305,7 +335,7 @@ pub(super) fn home_part_menu(part: crate::settings::HomePart) -> Vec<SidebarRow>
 }
 
 /// One row of a sidebar or Home menu.
-pub(super) type SidebarRow = (SharedString, SidebarAction);
+pub(crate) type SidebarRow = (SharedString, SidebarAction);
 
 fn row(label: std::borrow::Cow<'_, str>, action: SidebarAction) -> SidebarRow {
     (label.into_owned().into(), action)
@@ -391,6 +421,13 @@ pub(super) struct TabRow {
     /// The page over the active pane, whose icon the tab shows instead of a folder's.
     pub(super) page: Option<Icon>,
     pub(super) pinned: bool,
+    /// Quad layouts: the quadrant this tab belongs to, badged Q1–Q4 in the list (the
+    /// list is grouped by quadrant). `None` in classic layouts.
+    pub(super) quadrant: Option<usize>,
+    /// The pane's label (custom name or Q1..Q4) for the badge.
+    pub(super) pane_name: Option<String>,
+    /// The tab's color mark.
+    pub(super) color: Option<crate::settings::TabColor>,
     /// The side of a split tab that has the keyboard.
     pub(super) active_pane: usize,
     /// The full path of its folders, on hover (`Workspace::tip_of`).
@@ -471,6 +508,8 @@ pub(super) struct TabsSnapshot {
     pub(super) active: usize,
     /// The tab the other side shows, with a strip over each side.
     pub(super) beside: Option<usize>,
+    /// The window's layout preset (the layout button in the Tabs heading).
+    pub(super) pane_layout: crate::settings::LayoutPreset,
     /// The tab being dragged (`TabDrag::tab`).
     pub(super) dragged: Option<usize>,
     /// The tabs' slides (`TabDrag::tabs`).
@@ -484,6 +523,7 @@ impl PartialEq for TabsSnapshot {
         self.rows == other.rows
             && self.active == other.active
             && self.beside == other.beside
+            && self.pane_layout == other.pane_layout
             && self.dragged == other.dragged
             && Rc::ptr_eq(&self.reorder, &other.reorder)
             && Rc::ptr_eq(&self.layout, &other.layout)
@@ -1251,6 +1291,9 @@ impl Workspace {
                     .collect(),
                 titles,
                 pinned: tab.pinned,
+                quadrant: self.is_quad().then_some(tab.quadrant),
+                pane_name: self.is_quad().then(|| self.pane_label(tab.quadrant)),
+                color: tab.color,
                 active_pane: tab.active_pane,
                 flash: self.tab_flash(ix),
                 drop_folder: self.tab_drop_folder(ix, cx),
@@ -1261,6 +1304,7 @@ impl Workspace {
             rows,
             active: self.active,
             beside: self.beside_tab().filter(|_| self.two_strips()),
+            pane_layout: self.layout,
             dragged: self.tab_drag.tab,
             reorder: Rc::clone(&self.tab_drag.tabs),
             layout: Rc::clone(&self.tab_layout),
@@ -1466,6 +1510,9 @@ mod tab_row_tests {
             folders: Vec::new(),
             page: None,
             pinned,
+            quadrant: None,
+            pane_name: None,
+            color: None,
             active_pane: 0,
             tip: tip.map(str::to_owned),
             flash: None,

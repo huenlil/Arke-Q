@@ -454,8 +454,8 @@ impl Explorer {
         self.open_files(files, cx);
     }
 
-    /// "Copy path": one path per line, written as Settings › Context menu says (#408 #391): in
-    /// quotes, as Explorer's "Copy as path" does, unless it was changed.
+    /// "Copy path": one path per line, written as Settings › Context menu says (#408 #391):
+    /// plain, without quotes, unless it was changed there.
     pub(crate) fn copy_paths(&self, targets: &[(PathBuf, bool)], cx: &gpui::App) {
         let style =
             SettingsStore::try_global(cx).map_or_default(|s| s.read(cx).settings.copy_path_style);
@@ -463,11 +463,14 @@ impl Explorer {
             self.current_path()
                 .map_or_default(|p| style.format(&shown_text(p)))
         } else {
-            targets
-                .iter()
-                .map(|(p, _)| style.format(&shown_text(p)))
-                .collect::<Vec<_>>()
-                .join("\r\n")
+            style.format_many(
+                targets
+                    .iter()
+                    .map(|(p, _)| shown_text(p))
+                    .collect::<Vec<_>>()
+                    .iter()
+                    .map(String::as_str),
+            )
         };
         let count = targets.len().max(1);
         let shell = Arc::clone(&self.services.shell);
@@ -535,7 +538,7 @@ impl Explorer {
         });
     }
 
-    /// Ctrl+Shift+C: same as the menu's "Copy as path" (quoted, one per line; current folder if
+    /// Ctrl+Shift+C: same as the menu's "Copy as path" (one per line; current folder if
     /// nothing is selected).
     pub(in crate::explorer) fn copy_as_path(
         &mut self,

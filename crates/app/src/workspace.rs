@@ -27,7 +27,7 @@ use crate::chrome::ChromeExt as _;
 use crate::explorer::{Explorer, Services, StartClock};
 use crate::palette::LocationPalette;
 use crate::redraw::Stores;
-use crate::settings::{SettingsStore, TabLayout};
+use crate::settings::{LayoutPreset, SettingsStore, TabLayout};
 use crate::theme::{self, UiFont as _};
 
 mod arrange;
@@ -52,6 +52,7 @@ pub(crate) use palette_overlay::new_tab_label;
 mod panes;
 pub(crate) mod pindrop;
 mod place_rename;
+mod quad;
 mod rail;
 mod recycle_page;
 mod render;
@@ -94,6 +95,8 @@ pub(crate) use report_page::{ReportDraft, ReportNote};
 #[cfg(test)]
 pub(crate) use settings_panel::SettingsPanel;
 pub(crate) use settings_panel::{OpenSettings, flyout_switch};
+#[cfg(test)]
+pub(crate) use sidebar::SidebarAction;
 pub(crate) use sidebar::{
     DraggedPin, leave_drive_everywhere, place_icon, reload_places_everywhere,
     reload_remote_everywhere, root_icon,
@@ -144,6 +147,10 @@ actions!(
         SelectDifferences,
         /// The list of the saved workspaces.
         OpenWorkspaces,
+        /// Imports a Q-Dir preset file (.qdr) as a saved workspace and opens it.
+        ImportQdrPreset,
+        /// Exports the open tabs as a Q-Dir preset file (.qdr) to Downloads.
+        ExportQdrPreset,
         /// Collapses the sidebar to a column of icons, or expands it (Ctrl+B, #91).
         ToggleSidebar,
         /// The welcome page (`workspace/welcome.rs`), again, in a tab of its own.
@@ -161,7 +168,39 @@ actions!(
         /// The shelf's "Copy here", "Move here" and "Clear shelf" (#2203).
         ShelfCopyHere,
         ShelfMoveHere,
-        ClearShelf
+        ClearShelf,
+        /// Layout preset: classic single pane.
+        LayoutClassicSingle,
+        /// Layout preset: classic dual pane (splits the active tab).
+        LayoutClassicDual,
+        /// Layout preset: 1+2 (one tall pane left, two stacked right).
+        LayoutTripleLeft,
+        /// Layout preset: 2+1 (two stacked panes left, one tall right).
+        LayoutTripleRight,
+        /// Layout preset: three columns.
+        LayoutTripleColumns,
+        /// Layout preset: Q-Dir quad, 2×2 quadrants each with its own tab strip.
+        LayoutQuadGrid,
+        /// Layout preset: Q-Dir quad, four columns each with its own tab strip.
+        LayoutQuadColumns,
+        /// Cycles the layout presets (Ctrl+Alt+Q).
+        CycleLayout,
+        /// Quad: keyboard to quadrant 1 (Ctrl+Alt+1).
+        FocusQuadrant1,
+        /// Quad: keyboard to quadrant 2 (Ctrl+Alt+2).
+        FocusQuadrant2,
+        /// Quad: keyboard to quadrant 3 (Ctrl+Alt+3).
+        FocusQuadrant3,
+        /// Quad: keyboard to quadrant 4 (Ctrl+Alt+4).
+        FocusQuadrant4,
+        /// Quad: keyboard to the next quadrant (Ctrl+Alt+Right).
+        FocusNextQuadrant,
+        /// Quad: keyboard to the previous quadrant (Ctrl+Alt+Left).
+        FocusPrevQuadrant,
+        /// Quad: moves the active tab to the next quadrant (Ctrl+Alt+Shift+Right).
+        MoveTabNextQuadrant,
+        /// Quad: moves the active tab to the previous quadrant (Ctrl+Alt+Shift+Left).
+        MoveTabPrevQuadrant
     ]
 );
 
@@ -191,6 +230,15 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-s", ToggleSyncBrowsing, ctx),
         KeyBinding::new("ctrl-shift-d", CompareFolders, ctx),
         KeyBinding::new("ctrl-b", ToggleSidebar, ctx),
+        KeyBinding::new("ctrl-alt-q", CycleLayout, ctx),
+        KeyBinding::new("ctrl-alt-1", FocusQuadrant1, ctx),
+        KeyBinding::new("ctrl-alt-2", FocusQuadrant2, ctx),
+        KeyBinding::new("ctrl-alt-3", FocusQuadrant3, ctx),
+        KeyBinding::new("ctrl-alt-4", FocusQuadrant4, ctx),
+        KeyBinding::new("ctrl-alt-right", FocusNextQuadrant, ctx),
+        KeyBinding::new("ctrl-alt-left", FocusPrevQuadrant, ctx),
+        KeyBinding::new("ctrl-alt-shift-right", MoveTabNextQuadrant, ctx),
+        KeyBinding::new("ctrl-alt-shift-left", MoveTabPrevQuadrant, ctx),
         KeyBinding::new("f6", sidebar_keys::FocusNextRegion, ctx),
         KeyBinding::new("shift-f6", sidebar_keys::FocusPrevRegion, ctx),
     ]);
@@ -253,6 +301,12 @@ struct Tab {
     name: Option<String>,
     /// Dual pane put together from two tabs (`panes::Merged`, #1300).
     merged: Option<panes::Merged>,
+    /// Quad layouts: which quadrant (0..=3) this tab belongs to. Kept in classic layouts, so
+    /// returning to quad restores the grouping. In quad the tab list is grouped by quadrant,
+    /// pinned first within each quadrant.
+    quadrant: usize,
+    /// The tab's color mark (`settings::TabColor`), shown on every tab strip.
+    color: Option<crate::settings::TabColor>,
 }
 
 impl Tab {
@@ -288,6 +342,8 @@ impl Tab {
             pinned: false,
             name: None,
             merged: None,
+            quadrant: 0,
+            color: None,
         }
     }
 }
@@ -389,6 +445,10 @@ enum Startup {
 /// The window's dividers being dragged. Each drag starts on its divider's press and ends with
 /// the drag; the window shows the resize cursor meanwhile.
 #[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one flag per divider being dragged"
+)]
 pub(crate) struct Dividers {
     /// Dragging the sidebar edge: the live width is kept in the theme and saved on release.
     pub(crate) sidebar: bool,
@@ -397,6 +457,10 @@ pub(crate) struct Dividers {
     sidebar_from: f32,
     /// Dragging the divider between the panes.
     panes: bool,
+    /// Dragging the quad grid's vertical divider (between the columns).
+    quad_col: bool,
+    /// Dragging the quad grid's horizontal divider (between the rows).
+    quad_row: bool,
 }
 
 /// The Ctrl+T palette over the window: the one open (and the window's subscription to it), and
@@ -553,6 +617,21 @@ pub(crate) struct Workspace {
     start_clock: StartClock,
     /// What "Read status line" said last (`status_read.rs`).
     status_said: status_read::StatusSaid,
+    /// The window's layout preset (`quad.rs`): classic single/dual, or Q-Dir quad.
+    layout: LayoutPreset,
+    /// Quad 2×2: width fraction of the left column.
+    quad_col_ratio: f32,
+    /// Quad 2×2: height fraction of the top row.
+    quad_row_ratio: f32,
+    /// Quad: the quadrant with the keyboard (0..=3); its active tab is `active`.
+    quad_active_quadrant: usize,
+    /// Quad: each quadrant's active tab, by tab id (indices move as tabs reorder).
+    quad_active_tabs: [Option<u64>; 4],
+    /// Custom pane names by pane index, shared across layouts; `None` shows Q1..Q4.
+    pane_names: [Option<String>; 4],
+    pane_colors: [Option<String>; 4],
+    /// The pane being renamed in its badge (`quad.rs`).
+    pane_rename: Option<quad::PaneRename>,
 }
 
 impl Workspace {
@@ -799,6 +878,14 @@ impl Workspace {
             look_seen: theme::look(),
             start_clock: StartClock::for_window(started_at),
             status_said: status_read::StatusSaid::default(),
+            layout: LayoutPreset::ClassicSingle,
+            quad_col_ratio: 0.5,
+            quad_row_ratio: 0.5,
+            quad_active_quadrant: 0,
+            quad_active_tabs: [None; 4],
+            pane_names: [None, None, None, None],
+            pane_colors: [None, None, None, None],
+            pane_rename: None,
         };
         let pane = this.make_pane(start_path, bench, started_at, window, cx);
         this.tabs.push(Tab::new(pane));

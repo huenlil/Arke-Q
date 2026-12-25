@@ -211,6 +211,10 @@ impl Workspace {
                     .update(cx, |e, cx| e.create_on_arrival(kind, dir, cx));
             }
             ExplorerEvent::ToggleSplit => {
+                // Quad has no split toggle (the button is hidden there).
+                if self.is_quad() {
+                    return;
+                }
                 self.toggle_split(
                     Spot {
                         tab: tab_ix,
@@ -306,7 +310,9 @@ impl Workspace {
                 self.import_settings_from_menu(path.clone(), window, cx);
             }
             ExplorerEvent::FocusOtherPane => {
-                if let Some(beside) = self.beside(Spot {
+                if self.is_quad() {
+                    self.focus_stepped_quadrant(1, window, cx);
+                } else if let Some(beside) = self.beside(Spot {
                     tab: tab_ix,
                     pane: pane_ix,
                 }) {
@@ -335,8 +341,21 @@ impl Workspace {
         names: &[std::sync::Arc<str>],
         cx: &mut Context<Self>,
     ) {
-        if let Some(beside) = self.beside(from) {
-            self.view_at(beside).update(cx, |e, cx| {
+        // Quad: the other quadrants' shown panes. Classic: the other side.
+        let others: Vec<Entity<Explorer>> = if self.is_quad() {
+            (0..self.pane_count())
+                .filter(|&quadrant| quadrant != self.tabs[from.tab].quadrant)
+                .filter_map(|quadrant| self.quadrant_active_ix(quadrant))
+                .map(|ix| self.tabs[ix].view().clone())
+                .collect()
+        } else {
+            self.beside(from)
+                .into_iter()
+                .map(|spot| self.view_at(spot).clone())
+                .collect()
+        };
+        for view in others {
+            view.update(cx, |e, cx| {
                 if e.current_path() == Some(dir) {
                     e.select_arrived(names.to_vec(), cx);
                 }

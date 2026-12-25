@@ -191,7 +191,7 @@ impl Workspace {
     /// Turns synchronized browsing on or off. Not in a pinned tab: its panes keep their folders,
     /// so there would be nothing to repeat.
     pub(super) fn toggle_sync(&mut self, cx: &mut Context<Self>) {
-        if !self.pair_syncable() {
+        if self.is_quad() || !self.pair_syncable() {
             return;
         }
         let Some(pair) = self.pair_mut() else {
@@ -293,6 +293,9 @@ impl Workspace {
     // --- Compare folders ---
 
     pub(super) fn toggle_compare(&mut self, cx: &mut Context<Self>) {
+        if self.is_quad() {
+            return;
+        }
         let Some(pair) = self.pair_mut() else {
             return;
         };
@@ -485,6 +488,7 @@ impl Workspace {
         let replaced: Vec<u64> = self.tabs.iter().map(|t| t.id).collect();
         let name = to.workspace.as_ref().map(|w| w.name.as_str());
         let mut back = self.saved.take_away(name);
+        self.adopt_session_layout(to);
         let ids = self.restore_tabs(to, false, window, cx);
         // Behind the ones they replace, which come back in the places they had; the pinned ones
         // among those kept the new ones from their order.
@@ -518,8 +522,6 @@ impl Workspace {
         self.saved.shown = None;
         self.restore_shown_workspace(to.workspace.as_ref(), &ids, None);
         self.saved.expand = false;
-        self.restore_sides(to.split.as_ref(), &ids, cx);
-        self.sort_tabs();
         let active = ids.get(to.active).copied().flatten();
         let active = active.or_else(|| ids.iter().copied().flatten().next());
         self.active = self
@@ -527,6 +529,19 @@ impl Workspace {
             .iter()
             .position(|t| Some(t.id) == active)
             .unwrap_or(0);
+        if self.is_quad() {
+            self.keep_pins_first();
+            self.ensure_quadrants(window, cx);
+            self.note_active_tab();
+        } else {
+            self.restore_sides(to.split.as_ref(), &ids, cx);
+            self.sort_tabs();
+            self.active = self
+                .tabs
+                .iter()
+                .position(|t| Some(t.id) == active)
+                .unwrap_or(0);
+        }
         self.note_kept_histories(&with_steps, cx);
         self.focus_active(window, cx);
         cx.notify();

@@ -10,7 +10,7 @@
 //! or stay as it was saved until it is updated. Tabs in no workspace are kept too when a window
 //! leaves them for one ([`Workspaces::unsaved`]).
 //!
-//! Stored in its own file, `%APPDATA%\Arke\workspaces.json`, next to `settings.json` (like
+//! Stored in its own file, `%APPDATA%\Arke-Q\workspaces.json`, next to `settings.json` (like
 //! `folder_views.json`): the entries are this computer's paths, so they stay out of settings
 //! export and import, and a damaged file only loses the saved workspaces. The file is read and
 //! written on background threads only (`json_store.rs`): soon after a change the user made, and
@@ -25,7 +25,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::json_store::{self, JsonFile, JsonStore, Parsed};
-use crate::settings::{Session, SessionSplit, SessionTab, SettingsStore};
+use crate::settings::{LayoutPreset, Session, SessionSplit, SessionTab, SettingsStore};
 use crate::workspace_icon::{self, WorkspaceIcon};
 
 /// A burst of changes (renaming twice, deleting a few) becomes one write.
@@ -36,7 +36,9 @@ const FILE_VERSION: u32 = 2;
 /// Longest name kept; the list is a menu, not a document.
 pub(crate) const NAME_MAX: usize = 60;
 
-/// One saved workspace.
+/// One saved workspace: a named folder preset, with the layout it was saved in. Files written
+/// before quad layouts have no layout fields and open as classic (see
+/// [`LayoutPreset::inferred`]); each tab's quadrant rides on the tab itself.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct SavedWorkspace {
     pub(crate) name: String,
@@ -66,6 +68,51 @@ pub(crate) struct SavedWorkspace {
         deserialize_with = "known"
     )]
     color: Option<TagColor>,
+    /// The layout preset it was saved in; `None` in older files.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::settings::lenient_pane_layout"
+    )]
+    pub(crate) pane_layout: Option<LayoutPreset>,
+    /// Quad layouts: width fraction of the left column (2×2 grid).
+    #[serde(default = "half", deserialize_with = "crate::settings::lenient_ratio")]
+    pub(crate) quad_col_ratio: f32,
+    /// Quad layouts: height fraction of the top row (2×2 grid).
+    #[serde(default = "half", deserialize_with = "crate::settings::lenient_ratio")]
+    pub(crate) quad_row_ratio: f32,
+    /// Quad layouts: the quadrant with the keyboard (0..=3).
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero",
+        deserialize_with = "crate::settings::lenient_quadrant"
+    )]
+    pub(crate) quad_active_quadrant: usize,
+    /// Custom pane names by pane index (shared across layouts).
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::settings::lenient_pane_names"
+    )]
+    pub(crate) pane_names: Vec<Option<String>>,
+    /// Pane colors by pane index (see `settings::PaneColor`).
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::settings::lenient_pane_colors"
+    )]
+    pub(crate) pane_colors: Vec<Option<String>>,
+    /// Keys this version doesn't know, kept and written back as they were.
+    #[serde(flatten)]
+    pub(crate) other: serde_json::Map<String, serde_json::Value>,
+}
+
+const fn half() -> f32 {
+    0.5
+}
+
+const fn is_zero(value: &usize) -> bool {
+    *value == 0
 }
 
 /// An icon or a color a later version knows and this one doesn't is none, not a workspace lost.
@@ -92,11 +139,23 @@ impl SavedWorkspace {
         workspace_icon::draw(&self.name, self.icon.as_ref(), self.color(), size)
     }
 
+    /// The layout to open with: the saved one, or inferred for old files.
+    pub(crate) fn layout_preset(&self) -> LayoutPreset {
+        self.pane_layout
+            .unwrap_or_else(|| LayoutPreset::inferred(&self.tabs, self.active))
+    }
+
     /// Its tabs as a window restores them, shown as this workspace.
     pub(crate) fn session(&self) -> Session {
         Session {
             tabs: self.tabs.clone(),
             active: self.active,
+            pane_layout: self.pane_layout,
+            quad_col_ratio: self.quad_col_ratio,
+            quad_row_ratio: self.quad_row_ratio,
+            quad_active_quadrant: self.quad_active_quadrant,
+            pane_names: self.pane_names.clone(),
+            pane_colors: self.pane_colors.clone(),
             workspace: Some(crate::settings::SessionWorkspace {
                 name: self.name.clone(),
                 tabs: (0..self.tabs.len()).collect(),
@@ -114,13 +173,27 @@ impl SavedWorkspace {
 
     /// Takes the tabs of a window. Returns whether that changed anything.
     fn take_tabs(&mut self, session: &Session) -> bool {
-        if self.tabs == session.tabs && self.active == session.active && self.split == session.split
+        if self.tabs == session.tabs
+            && self.active == session.active
+            && self.split == session.split
+            && self.pane_layout == session.pane_layout
+            && (self.quad_col_ratio - session.quad_col_ratio).abs() < f32::EPSILON
+            && (self.quad_row_ratio - session.quad_row_ratio).abs() < f32::EPSILON
+            && self.quad_active_quadrant == session.quad_active_quadrant
+            && self.pane_names == session.pane_names
+            && self.pane_colors == session.pane_colors
         {
             return false;
         }
         self.tabs.clone_from(&session.tabs);
         self.active = session.active;
         self.split.clone_from(&session.split);
+        self.pane_layout = session.pane_layout;
+        self.quad_col_ratio = session.quad_col_ratio;
+        self.quad_row_ratio = session.quad_row_ratio;
+        self.quad_active_quadrant = session.quad_active_quadrant;
+        self.pane_names.clone_from(&session.pane_names);
+        self.pane_colors.clone_from(&session.pane_colors);
         true
     }
 }
@@ -312,28 +385,77 @@ impl Workspaces {
         tabs: Vec<SessionTab>,
         active: usize,
     ) -> Result<String, NameProblem> {
+        self.save_layout(
+            name,
+            tabs,
+            active,
+            None,
+            0.5,
+            0.5,
+            0,
+            Vec::new(),
+            Vec::new(),
+        )
+    }
+
+    /// [`Self::save`] with the window's layout: the preset, the quad divider ratios and the
+    /// active quadrant. Each tab carries its own quadrant and per-quadrant active flag.
+    #[expect(clippy::too_many_arguments, reason = "the window state a preset keeps")]
+    pub(crate) fn save_layout(
+        &mut self,
+        name: &str,
+        tabs: Vec<SessionTab>,
+        active: usize,
+        pane_layout: Option<LayoutPreset>,
+        quad_col_ratio: f32,
+        quad_row_ratio: f32,
+        quad_active_quadrant: usize,
+        pane_names: Vec<Option<String>>,
+        pane_colors: Vec<Option<String>>,
+    ) -> Result<String, NameProblem> {
         let name = clean_name(name);
         if name.is_empty() {
             return Err(NameProblem::Empty);
         }
-        let tabs: Vec<SessionTab> = tabs.into_iter().filter(|t| !t.panes.is_empty()).collect();
-        let saved = SavedWorkspace {
-            active: active.min(tabs.len().saturating_sub(1)),
+        // Tabs without a folder are not saved; `active` follows its tab, or lands on the
+        // nearest kept tab before it.
+        let mut kept: Vec<SessionTab> = Vec::new();
+        let mut active_kept = 0;
+        for (ix, tab) in tabs.into_iter().enumerate() {
+            if tab.panes.is_empty() {
+                continue;
+            }
+            if ix <= active {
+                active_kept = kept.len();
+            }
+            kept.push(tab);
+        }
+        let mut saved = SavedWorkspace {
+            active: active_kept.min(kept.len().saturating_sub(1)),
             name: name.clone(),
-            tabs,
+            tabs: kept,
             split: None,
             auto: true,
             icon: None,
             color: Some(self.free_color()),
+            pane_layout,
+            quad_col_ratio,
+            quad_row_ratio,
+            quad_active_quadrant: quad_active_quadrant.min(3),
+            pane_names,
+            pane_colors,
+            other: serde_json::Map::new(),
         };
         match self.list.iter_mut().find(|w| same_name(&w.name, &name)) {
             Some(old) => {
+                // Unknown keys of the entry being replaced (a later version's) survive.
+                saved.other.clone_from(&old.other);
                 *old = SavedWorkspace {
                     auto: old.auto,
                     color: Some(old.color()),
                     icon: old.icon.take(),
                     ..saved
-                }
+                };
             }
             None => self.list.push(saved),
         }
@@ -346,7 +468,17 @@ impl Workspaces {
         name: &str,
         session: &Session,
     ) -> Result<String, NameProblem> {
-        let name = self.save(name, session.tabs.clone(), session.active)?;
+        let name = self.save_layout(
+            name,
+            session.tabs.clone(),
+            session.active,
+            session.pane_layout,
+            session.quad_col_ratio,
+            session.quad_row_ratio,
+            session.quad_active_quadrant,
+            session.pane_names.clone(),
+            session.pane_colors.clone(),
+        )?;
         if let Some(saved) = self.list.iter_mut().find(|w| same_name(&w.name, &name)) {
             saved.split.clone_from(&session.split);
         }
@@ -432,7 +564,7 @@ pub(crate) struct Read {
     without_pinned: bool,
 }
 
-/// `%APPDATA%\Arke\workspaces.json`, next to the settings (string work only).
+/// `%APPDATA%\Arke-Q\workspaces.json`, next to the settings (string work only).
 pub(crate) fn default_path() -> Option<PathBuf> {
     crate::paths::roaming_file("workspaces.json")
 }
@@ -624,6 +756,10 @@ mod tests {
             page: None,
             expanded: Vec::new(),
             searches: Vec::new(),
+            quadrant: 0,
+            quad_active: false,
+            preview: Vec::new(),
+            color: None,
             other: serde_json::Map::new(),
         }
     }
@@ -889,6 +1025,65 @@ mod tests {
         let odd = parsed.get("Odd").expect("the workspace still loads");
         assert!(odd.tabs[0].expanded.is_empty());
         assert_eq!(odd.tabs[0].panes, [PathBuf::from(r"C:\b")]);
+    }
+
+    /// A quad folder preset keeps its layout, ratios, active quadrant and each tab's
+    /// quadrant through the file; an old preset without them opens classic.
+    #[test]
+    fn a_quad_preset_round_trips_and_old_presets_open_classic() {
+        let tmp_dir = tempfile::tempdir().unwrap();
+        let path = tmp_dir.path().join("workspaces.json");
+        let mut tabs = vec![
+            tab(&[r"C:\a"]),
+            tab(&[r"C:\b"]),
+            tab(&[r"C:\c"]),
+            tab(&[r"C:\d"]),
+        ];
+        for (ix, tab) in tabs.iter_mut().enumerate() {
+            tab.quadrant = ix;
+            tab.quad_active = true;
+        }
+        tabs[1].pinned = true;
+        tabs[1].name = Some("Docs".into());
+        let mut w = Workspaces::default();
+        w.save_layout(
+            "Quad",
+            tabs,
+            2,
+            Some(LayoutPreset::QuadColumns),
+            0.4,
+            0.6,
+            2,
+            vec![Some("Work".into()), None, None, None],
+            vec![Some("#BD93F9".into()), None, None, None],
+        )
+        .unwrap();
+        save(&path, &w).unwrap();
+        let loaded = load(&path).unwrap();
+        assert_eq!(loaded.workspaces, w);
+        let quad = loaded.workspaces.get("Quad").unwrap();
+        assert_eq!(quad.layout_preset(), LayoutPreset::QuadColumns);
+        assert_eq!(quad.quad_active_quadrant, 2);
+        assert_eq!(quad.tabs[1].name.as_deref(), Some("Docs"));
+        assert_eq!(quad.pane_names[0].as_deref(), Some("Work"));
+        assert_eq!(quad.pane_colors[0].as_deref(), Some("#BD93F9"));
+
+        let parsed = parse(
+            br#"{"version": 1, "workspaces": [
+                {"name": "Old", "tabs": [{"panes": ["C:\\a", "C:\\b"]}], "active": 0},
+                {"name": "Odd", "tabs": [{"panes": ["C:\\c"], "quadrant": "x"}],
+                 "pane_layout": "hexagon"}
+            ]}"#,
+            &path,
+        )
+        .unwrap();
+        assert_eq!(
+            parsed.workspaces.get("Old").unwrap().layout_preset(),
+            LayoutPreset::ClassicDual
+        );
+        let odd = parsed.workspaces.get("Odd").expect("the workspace still loads");
+        assert_eq!(odd.layout_preset(), LayoutPreset::ClassicSingle);
+        assert_eq!(odd.tabs[0].quadrant, 0);
     }
 
     #[test]

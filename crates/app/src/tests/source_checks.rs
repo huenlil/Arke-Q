@@ -407,6 +407,9 @@ const STAYS_LOCAL: &[&str] = &[
     // The bubble every tooltip draws in: a tooltip, not a control.
     "workspace/tooltips.rs tooltip_card",
     "explorer/hover_info.rs card",
+
+    // Arke-Q layout-menu pill: icon-and-text pill sized to the tab strip it sits in.
+    "workspace/quad.rs layout_menu_button",
 ];
 /// What drawing through a component looks like in a function's body.
 const COMPONENTS: &[&str] = &[
@@ -927,6 +930,12 @@ const DROPS: &[(&str, usize, usize, &str)] = &[
         "a tab showing a folder, or a page; tabs reordered",
     ),
     ("workspace/title_bar.rs", 1, 0, "a tab after the last one"),
+    (
+        "workspace/quad.rs",
+        3,
+        0,
+        "a tab on a quadrant, its tab strip, or a tab in it: the tab moves there",
+    ),
 ];
 
 /// [`every_file_drop_asks_the_drop_policy`] knows a file drop by the type its handler names, which

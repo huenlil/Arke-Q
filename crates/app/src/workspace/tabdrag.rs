@@ -64,6 +64,10 @@ pub(super) struct TabDrag {
     /// The tabs as they were when a tab drag started: the drag reorders them live, and Esc puts
     /// them back. Dropped when the drag ends.
     pub(super) tabs_origin: Option<TabsOrigin>,
+    /// Where a tab dragged over a pane strip would land: the pane and the tab it would
+    /// go before (`None`: the end of that pane's group). Drawn as the strip's insertion
+    /// line; cleared when the drag ends.
+    pub(super) quadrant_drop: Option<(usize, Option<u64>)>,
     /// The tab the last single click on a tab landed on (`Workspace::tab_clicked`): a double
     /// click closes a tab only when both of its clicks are on it (#471).
     pub(super) clicked: Option<u64>,
@@ -470,6 +474,7 @@ impl Workspace {
         if let (Some(sides), Some(shown)) = (&mut self.sides, origin.shown) {
             sides.shown = shown;
         }
+        self.tab_drag.quadrant_drop = None;
         // They slide back from where they are drawn.
         self.tab_drag.tabs.moving();
         cx.notify();

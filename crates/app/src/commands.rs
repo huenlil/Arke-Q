@@ -239,6 +239,104 @@ pub(crate) static COMMANDS: &[Command] = &[
         ["ctrl-shift-d"],
         crate::workspace::CompareFolders
     ),
+    // Layout presets: classic single/dual and the Q-Dir quad layouts. The presets
+    // themselves have no key; Ctrl+Alt+Q cycles them, and each can be given one.
+    command!(
+        "layout_classic_single",
+        WORKSPACE,
+        [],
+        crate::workspace::LayoutClassicSingle
+    ),
+    command!(
+        "layout_classic_dual",
+        WORKSPACE,
+        [],
+        crate::workspace::LayoutClassicDual
+    ),
+    command!(
+        "layout_triple_left",
+        WORKSPACE,
+        [],
+        crate::workspace::LayoutTripleLeft
+    ),
+    command!(
+        "layout_triple_right",
+        WORKSPACE,
+        [],
+        crate::workspace::LayoutTripleRight
+    ),
+    command!(
+        "layout_triple_columns",
+        WORKSPACE,
+        [],
+        crate::workspace::LayoutTripleColumns
+    ),
+    command!(
+        "layout_quad_grid",
+        WORKSPACE,
+        [],
+        crate::workspace::LayoutQuadGrid
+    ),
+    command!(
+        "layout_quad_columns",
+        WORKSPACE,
+        [],
+        crate::workspace::LayoutQuadColumns
+    ),
+    command!(
+        "cycle_layout",
+        WORKSPACE,
+        ["ctrl-alt-q"],
+        crate::workspace::CycleLayout
+    ),
+    command!(
+        "focus_quadrant_1",
+        WORKSPACE,
+        ["ctrl-alt-1"],
+        crate::workspace::FocusQuadrant1
+    ),
+    command!(
+        "focus_quadrant_2",
+        WORKSPACE,
+        ["ctrl-alt-2"],
+        crate::workspace::FocusQuadrant2
+    ),
+    command!(
+        "focus_quadrant_3",
+        WORKSPACE,
+        ["ctrl-alt-3"],
+        crate::workspace::FocusQuadrant3
+    ),
+    command!(
+        "focus_quadrant_4",
+        WORKSPACE,
+        ["ctrl-alt-4"],
+        crate::workspace::FocusQuadrant4
+    ),
+    command!(
+        "focus_next_quadrant",
+        WORKSPACE,
+        ["ctrl-alt-right"],
+        crate::workspace::FocusNextQuadrant
+    ),
+    command!(
+        "focus_prev_quadrant",
+        WORKSPACE,
+        ["ctrl-alt-left"],
+        crate::workspace::FocusPrevQuadrant
+    ),
+    command!(
+        "move_tab_next_quadrant",
+        WORKSPACE,
+        ["ctrl-alt-shift-right"],
+        crate::workspace::MoveTabNextQuadrant
+    ),
+    command!(
+        "move_tab_prev_quadrant",
+        WORKSPACE,
+        ["ctrl-alt-shift-left"],
+        crate::workspace::MoveTabPrevQuadrant
+    ),
     command!(
         "toggle_sidebar",
         WORKSPACE,
@@ -262,6 +360,18 @@ pub(crate) static COMMANDS: &[Command] = &[
         WORKSPACE,
         [],
         crate::workspace::OpenWorkspaces
+    ),
+    command!(
+        files "import_qdr_preset",
+        WORKSPACE,
+        [],
+        crate::workspace::ImportQdrPreset
+    ),
+    command!(
+        files "export_qdr_preset",
+        WORKSPACE,
+        [],
+        crate::workspace::ExportQdrPreset
     ),
     command!(
         "open_settings",
@@ -615,6 +725,14 @@ const MOVES_FOCUS: &[&str] = &[
     "global_search",
     "focus_other_pane",
     "show_shelf",
+    "focus_quadrant_1",
+    "focus_quadrant_2",
+    "focus_quadrant_3",
+    "focus_quadrant_4",
+    "focus_next_quadrant",
+    "focus_prev_quadrant",
+    "move_tab_next_quadrant",
+    "move_tab_prev_quadrant",
 ];
 
 /// Whether running command `id` moves keyboard focus into Arke's window.

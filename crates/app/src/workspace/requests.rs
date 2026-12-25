@@ -189,6 +189,8 @@ impl Workspace {
             window.window_handle().window_id().as_u64(),
             hwnd,
             self.active,
+            self.layout.api_name(),
+            self.quad_active_quadrant,
             &self.api_tabs(cx),
         );
     }
@@ -196,14 +198,27 @@ impl Workspace {
     /// Tests: the integration API's picture of this window.
     #[cfg(test)]
     pub(crate) fn api_state_for_test(&self, cx: &App) -> crate::api::WindowState {
-        crate::api::window_state(0, self.active, &self.api_tabs(cx))
+        crate::api::window_state(
+            0,
+            self.active,
+            self.layout.api_name(),
+            self.quad_active_quadrant,
+            &self.api_tabs(cx),
+        )
     }
 
     /// Tests: publishes this window's state as window `id` with HWND `hwnd`; whether it was
     /// built again (see [`crate::api::publish`]).
     #[cfg(test)]
     pub(crate) fn api_publish_for_test(&self, id: u64, hwnd: isize, cx: &App) -> bool {
-        crate::api::publish(id, hwnd, self.active, &self.api_tabs(cx))
+        crate::api::publish(
+            id,
+            hwnd,
+            self.active,
+            self.layout.api_name(),
+            self.quad_active_quadrant,
+            &self.api_tabs(cx),
+        )
     }
 
     /// What the integration API reads from each tab and pane.
@@ -217,6 +232,8 @@ impl Workspace {
             .map(|(ix, tab)| TabInput {
                 active_pane: tab.active_pane,
                 beside: beside == Some(ix),
+                quadrant: tab.quadrant,
+                active_in_quadrant: self.quadrant_active_ix(tab.quadrant) == Some(ix),
                 panes: tab
                     .panes
                     .iter()
@@ -254,7 +271,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if new_tab || self.active_pinned_elsewhere(&path, cx) {
-            let at = self.end_of_tabs();
+            let at = self.new_tab_slot();
             // A new tab, or with a pinned one in front (which keeps its folder) one beside it:
             // the tab already on the folder comes forward instead with one tab per folder.
             self.open_folder_tab(path.clone(), at, true, window, cx);

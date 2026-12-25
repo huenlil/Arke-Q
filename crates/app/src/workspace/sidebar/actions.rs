@@ -166,7 +166,10 @@ impl Workspace {
         self.menu = None;
         match action {
             // Their rows open a submenu (`submenu.rs`).
-            SidebarAction::MoreOptions(_) | SidebarAction::GroupsFor(_) => {}
+            SidebarAction::MoreOptions(_)
+            | SidebarAction::GroupsFor(_)
+            | SidebarAction::TabColorMenu(_)
+            | SidebarAction::PaneColorMenu(_) => {}
             SidebarAction::ShelfToHere { .. }
             | SidebarAction::ShelfClear
             | SidebarAction::ShelfRemove(_)
@@ -367,6 +370,26 @@ impl Workspace {
             SidebarAction::CloseDuplicateTabs => self.close_duplicate_tabs(window, cx),
             SidebarAction::RenameTab(ix) => self.start_tab_rename(ix, window, cx),
             SidebarAction::TogglePinTab(ix) => self.toggle_pin(ix, cx),
+            SidebarAction::MoveTabToQuadrant { tab, quadrant } => {
+                self.move_tab_to_quadrant(tab, quadrant, window, cx);
+            }
+            SidebarAction::SetLayout { layout, .. } => {
+                self.apply_layout(layout, window, cx);
+            }
+            SidebarAction::SetTabColor { tab, color, .. } => {
+                self.set_tab_color(tab, color);
+                cx.notify();
+            }
+            SidebarAction::RenamePane(quadrant) => {
+                self.start_pane_rename(quadrant, window, cx);
+            }
+            SidebarAction::SetPaneColor { quadrant, spec, .. } => {
+                self.set_pane_color(quadrant, spec);
+                cx.notify();
+            }
+            SidebarAction::PaneColorCustom(quadrant) => {
+                self.start_pane_color_custom(quadrant, window, cx);
+            }
             SidebarAction::ReopenClosedTab => {
                 self.reopen_closed_tab(&super::super::ReopenClosedTab, window, cx);
             }

@@ -700,6 +700,11 @@ fn the_workspace_name_comes_back_with_the_session(cx: &mut TestAppContext) {
         page: None,
         expanded: Vec::new(),
         searches: Vec::new(),
+
+        quadrant: 0,
+        quad_active: false,
+        preview: Vec::new(),
+        color: None,
         other: serde_json::Map::new(),
     };
     cx.update(|cx| {
@@ -722,8 +727,7 @@ fn the_workspace_name_comes_back_with_the_session(cx: &mut TestAppContext) {
             tabs: vec![0, 2],
             other: serde_json::Map::new(),
         }),
-        split: None,
-        other: serde_json::Map::new(),
+..Session::default()
     };
     let services = Services {
         fs,
@@ -3548,13 +3552,13 @@ fn window_title_follows_the_active_tab(cx: &mut TestAppContext) {
     let view = ws.update(cx, |ws, _| ws.active_view().clone());
     wait_until(cx, &view, "alpha", loaded(r"C:\alpha"));
     cx.run_until_parked();
-    assert_eq!(cx.window_title().as_deref(), Some("alpha - Arke"));
+    assert_eq!(cx.window_title().as_deref(), Some("alpha - Arke-Q"));
     open_tabs(&ws, cx, &[r"C:\beta"]);
     cx.run_until_parked();
-    assert_eq!(cx.window_title().as_deref(), Some("beta - Arke"));
+    assert_eq!(cx.window_title().as_deref(), Some("beta - Arke-Q"));
     ws.update_in(cx, |ws, window, cx| ws.activate(0, window, cx));
     cx.run_until_parked();
-    assert_eq!(cx.window_title().as_deref(), Some("alpha - Arke"));
+    assert_eq!(cx.window_title().as_deref(), Some("alpha - Arke-Q"));
 }
 
 /// In a split tab the title follows the pane in use; a page names the window after the page.
@@ -3570,15 +3574,15 @@ fn window_title_follows_the_active_pane_and_names_pages(cx: &mut TestAppContext)
     let view = ws.update(cx, |ws, _| ws.active_view().clone());
     wait_until(cx, &view, "alpha", loaded(r"C:\alpha"));
     let title = |cx: &mut VisualTestContext| cx.window_title().unwrap_or_default();
-    let page = |key: &str| format!("{} - Arke", t!(key));
+    let page = |key: &str| format!("{} - Arke-Q", t!(key));
 
     let (left, right) = split_to(&ws, cx, r"C:\beta");
     right.update(cx, |_, cx| cx.emit(ExplorerEvent::Activated));
     cx.run_until_parked();
-    assert_eq!(title(cx), "beta - Arke");
+    assert_eq!(title(cx), "beta - Arke-Q");
     left.update(cx, |_, cx| cx.emit(ExplorerEvent::Activated));
     cx.run_until_parked();
-    assert_eq!(title(cx), "alpha - Arke");
+    assert_eq!(title(cx), "alpha - Arke-Q");
 
     ws.update_in(cx, |ws, window, cx| {
         ws.open_external(Target::RecycleBin, Vec::new(), window, cx);
@@ -3596,7 +3600,7 @@ fn window_title_follows_the_active_pane_and_names_pages(cx: &mut TestAppContext)
     // Back to the split tab.
     ws.update_in(cx, |ws, window, cx| ws.activate(0, window, cx));
     cx.run_until_parked();
-    assert_eq!(title(cx), "alpha - Arke");
+    assert_eq!(title(cx), "alpha - Arke-Q");
 }
 
 // --- History menus that go stale, the timeline, pinned tabs (#152) ---
@@ -4109,6 +4113,11 @@ fn a_saved_workspace_has_its_own_pinned_tabs(cx: &mut TestAppContext) {
         page: None,
         expanded: Vec::new(),
         searches: Vec::new(),
+
+        quadrant: 0,
+        quad_active: false,
+        preview: Vec::new(),
+        color: None,
         other: serde_json::Map::new(),
     };
     let tabs = vec![tab(r"C:\p", true), tab(r"C:\x", false)];
@@ -4424,6 +4433,11 @@ fn restored_pinned_tabs_are_locked(cx: &mut TestAppContext) {
         page: None,
         expanded: Vec::new(),
         searches: Vec::new(),
+
+        quadrant: 0,
+        quad_active: false,
+        preview: Vec::new(),
+        color: None,
         other: serde_json::Map::new(),
     };
     let session = Session {
@@ -4431,7 +4445,7 @@ fn restored_pinned_tabs_are_locked(cx: &mut TestAppContext) {
         split: None,
         tabs: vec![tab(r"C:\p", true), tab(r"C:\q", false)],
         active: 0,
-        other: serde_json::Map::new(),
+        ..Session::default()
     };
     let services = Services {
         fs,
@@ -4715,6 +4729,11 @@ fn session_restore_brings_back_several_home_tabs(cx: &mut TestAppContext) {
         page: None,
         expanded: Vec::new(),
         searches: Vec::new(),
+
+        quadrant: 0,
+        quad_active: false,
+        preview: Vec::new(),
+        color: None,
         other: serde_json::Map::new(),
     };
     let session = Session {
@@ -4722,7 +4741,7 @@ fn session_restore_brings_back_several_home_tabs(cx: &mut TestAppContext) {
         split: None,
         tabs: vec![tab(r"C:\p", true), tab(r"C:\q", true), tab(r"C:\r", false)],
         active: 0,
-        other: serde_json::Map::new(),
+        ..Session::default()
     };
     let services = Services {
         fs,
@@ -4776,6 +4795,11 @@ fn session_restore_brings_back_settings_and_recycle_bin_tabs(cx: &mut TestAppCon
         page,
         expanded: Vec::new(),
         searches: Vec::new(),
+
+        quadrant: 0,
+        quad_active: false,
+        preview: Vec::new(),
+        color: None,
         other: serde_json::Map::new(),
     };
     let session = Session {
@@ -4788,7 +4812,7 @@ fn session_restore_brings_back_settings_and_recycle_bin_tabs(cx: &mut TestAppCon
             tab(r"C:\r", None),
         ],
         active: 1,
-        other: serde_json::Map::new(),
+        ..Session::default()
     };
     let services = Services {
         fs,

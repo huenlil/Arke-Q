@@ -62,6 +62,8 @@ pub(super) struct ClosedTab {
     together: Together,
     /// It was the tab shown.
     shown: bool,
+    /// Quad layouts: the quadrant it comes back to.
+    quadrant: usize,
 }
 
 impl ClosedTab {
@@ -136,8 +138,17 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // In quad, one tab per folder is per quadrant: the same folder may sit in
+        // another quadrant on purpose, and opening it here stays here.
+        let right = self.slot_at(at).right;
+        let showing = if self.is_quad() {
+            self.tab_showing(&path, false, cx)
+                .filter(|&(tab, _)| self.tabs[tab].quadrant == self.quad_active_quadrant)
+        } else {
+            self.tab_showing(&path, right, cx)
+        };
         if Self::one_tab_per_folder(cx)
-            && let Some((tab, pane)) = self.tab_showing(&path, self.slot_at(at).right, cx)
+            && let Some((tab, pane)) = showing
         {
             if activate {
                 self.activate_pane(tab, pane, window, cx);
@@ -315,6 +326,7 @@ impl Workspace {
 
     /// [`Self::open_tab`], returning where the tab went: new tabs never go among the pinned ones.
     /// It joins the side of the tab before it.
+    /// In quad layouts it joins the quadrant of the tab before it.
     pub(super) fn insert_tab(
         &mut self,
         path: PathBuf,
@@ -323,7 +335,52 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> usize {
+        if self.is_quad() {
+            let quadrant = if at == 0 {
+                self.tabs.first().map_or(0, |tab| tab.quadrant)
+            } else if at >= self.tabs.len() {
+                self.quad_active_quadrant
+            } else {
+                self.tabs
+                    .get(at - 1)
+                    .map_or(self.quad_active_quadrant, |tab| tab.quadrant)
+            };
+            return self.insert_tab_in_quadrant(path, quadrant, at, activate, window, cx);
+        }
         self.insert_tab_at(path, self.slot_at(at), activate, window, cx)
+    }
+
+    /// [`Self::insert_tab`] into quadrant `quadrant`: clamped to that quadrant's group,
+    /// after its pinned tabs. In classic layouts the group is the whole list's unpinned part.
+    pub(super) fn insert_tab_in_quadrant(
+        &mut self,
+        path: PathBuf,
+        quadrant: usize,
+        at: usize,
+        activate: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> usize {
+        let slot = Slot {
+            at,
+            right: false,
+        };
+        let ix = self.insert_tab_at(path, slot, activate, window, cx);
+        if let Some(tab) = self.tabs.get_mut(ix) {
+            tab.quadrant = quadrant.min(3);
+        }
+        if self.is_quad() {
+            let id = self.tabs[ix].id;
+            self.sort_tabs_for_layout();
+            let new_ix = self.tabs.iter().position(|t| t.id == id).unwrap_or(ix);
+            if activate {
+                self.active = new_ix;
+                self.quad_active_quadrant = quadrant.min(3);
+                self.quad_active_tabs[quadrant.min(3)] = Some(id);
+            }
+            return new_ix;
+        }
+        ix
     }
 
     /// [`Self::insert_tab`] at a place on a given side.
@@ -365,11 +422,27 @@ impl Workspace {
     }
 
     pub(crate) fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        // A dormant tab (Q4 in a three-pane layout): bringing it forward switches
+        // to the quad grid so it is actually shown.
+        if self.is_quad()
+            && self
+                .tabs
+                .get(ix)
+                .is_some_and(|tab| tab.quadrant >= self.pane_count())
+        {
+            let id = self.tabs[ix].id;
+            self.apply_layout(crate::settings::LayoutPreset::QuadGrid, window, cx);
+            if let Some(ix) = self.tabs.iter().position(|tab| tab.id == id) {
+                self.activate(ix, window, cx);
+            }
+            return;
+        }
         if ix < self.tabs.len() {
             if ix != self.active {
                 self.opener_run = None;
             }
             self.active = ix;
+            self.note_active_tab();
             self.focus_active(window, cx);
             cx.notify();
         }
@@ -388,6 +461,7 @@ impl Workspace {
         if pane_ix < tab.panes.len() {
             tab.active_pane = pane_ix;
             self.active = tab_ix;
+            self.note_active_tab();
             self.focus_active(window, cx);
             cx.notify();
         }
@@ -456,6 +530,38 @@ impl Workspace {
             window.remove_window();
             return;
         }
+        // Quad: a quadrant never empties. Its last tab is replaced by a Home tab, and
+        // closing the shown tab shows the replacement; closing another quadrant's last
+        // tab leaves the keyboard where it was.
+        if self.is_quad()
+            && self.tabs[ix].quadrant < self.pane_count()
+            && self.quadrant_tabs(self.tabs[ix].quadrant).len() <= 1
+        {
+            let quadrant = self.tabs[ix].quadrant;
+            let was_active = ix == self.active;
+            let active_id = self.tabs[self.active].id;
+            let at = self.quadrant_span(quadrant).1;
+            let replacement = self.insert_tab_in_quadrant(home(), quadrant, at, false, window, cx);
+            let replacement_id = self.tabs[replacement].id;
+            self.remember_closed(ix, cx);
+            self.tabs.remove(ix);
+            self.active = self
+                .tabs
+                .iter()
+                .position(|tab| {
+                    tab.id
+                        == if was_active {
+                            replacement_id
+                        } else {
+                            active_id
+                        }
+                })
+                .unwrap_or(0);
+            self.note_active_tab();
+            self.focus_active(window, cx);
+            cx.notify();
+            return;
+        }
         self.remember_closed(ix, cx);
         // Dropping the tab stops its directory service, watchers and searches.
         self.take_tab(ix, cx);
@@ -504,6 +610,7 @@ impl Workspace {
             at: ix,
             together: Together::Last,
             shown: ix == self.active,
+            quadrant: tab.quadrant,
         })
     }
 
@@ -679,18 +786,38 @@ impl Workspace {
             at: closed.at,
             right: closed.right,
         };
-        let mut at = self.insert_tab_at(first, slot, true, window, cx);
+        let mut at = if self.is_quad() {
+            self.insert_tab_in_quadrant(first, closed.quadrant, closed.at, true, window, cx)
+        } else {
+            let at = self.insert_tab_at(first, slot, true, window, cx);
+            if let Some(tab) = self.tabs.get_mut(at) {
+                tab.quadrant = closed.quadrant;
+            }
+            at
+        };
         if closed.pinned {
-            // Back among the pinned tabs, where it was.
+            // Back among the pinned tabs (of its quadrant in quad), where it was.
             self.tabs[at].pinned = true;
             self.tabs[at].name = closed.name;
-            at = self.move_tab(at, closed.at, cx);
+            let id = self.tabs[at].id;
+            self.sort_tabs_for_layout();
+            at = self.tabs.iter().position(|tab| tab.id == id).unwrap_or(at);
             self.active = at;
+            self.note_active_tab();
         }
         if let Some(second) = second {
-            self.split_tab(at, second, window, cx);
-            if let Some(tab) = self.tabs.get_mut(at) {
-                tab.pair = closed.pair;
+            if self.is_quad() {
+                let second_at =
+                    self.insert_tab_in_quadrant(second, closed.quadrant, at + 1, false, window, cx);
+                if closed.active_pane > 0 {
+                    at = second_at;
+                }
+                self.activate(at, window, cx);
+            } else {
+                self.split_tab(at, second, window, cx);
+                if let Some(tab) = self.tabs.get_mut(at) {
+                    tab.pair = closed.pair;
+                }
             }
         }
         let id = self.tabs.get(at)?.id;
@@ -740,6 +867,17 @@ impl Workspace {
         let Some(id) = self.tabs.get(keep).map(|t| t.id) else {
             return;
         };
+        if self.is_quad() {
+            let quadrant = self.tabs[keep].quadrant;
+            let doomed: Vec<u64> = self
+                .tabs
+                .iter()
+                .filter(|t| t.quadrant == quadrant && t.id != id)
+                .map(|t| t.id)
+                .collect();
+            self.close_tabs_by_id(&doomed, Some(id), window, cx);
+            return;
+        }
         // On its side of the window: the others on the same strip.
         let doomed: Vec<u64> = self.tabs[self.side_range(self.is_right(keep))]
             .iter()
@@ -752,6 +890,24 @@ impl Workspace {
     /// Tab context menu "Close all tabs": closes every tab that isn't pinned. With nothing
     /// pinned, one tab on the home folder stays so the window doesn't close.
     pub(crate) fn close_all_tabs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_quad() {
+            let quadrant = self.quad_active_quadrant;
+            let keep = if self.tabs.iter().any(|t| t.quadrant == quadrant && t.pinned) {
+                None
+            } else {
+                let at = self.quadrant_span(quadrant).1;
+                let at = self.insert_tab_in_quadrant(home(), quadrant, at, false, window, cx);
+                Some(self.tabs[at].id)
+            };
+            let doomed: Vec<u64> = self
+                .tabs
+                .iter()
+                .filter(|t| t.quadrant == quadrant && Some(t.id) != keep)
+                .map(|t| t.id)
+                .collect();
+            self.close_tabs_by_id(&doomed, keep, window, cx);
+            return;
+        }
         let kept = if self.tabs.iter().any(|t| t.pinned) {
             None
         } else {
@@ -773,11 +929,16 @@ impl Workspace {
         let Some(keep) = self.tabs.get(from).map(|t| t.id) else {
             return;
         };
-        // On its side of the window: those after it on the same strip.
-        let end = self.side_range(self.is_right(from)).end;
+        let quadrant = self.tabs[from].quadrant;
+        let quad = self.is_quad();
+        let end = if quad {
+            self.tabs.len()
+        } else {
+            self.side_range(self.is_right(from)).end
+        };
         let doomed: Vec<u64> = self.tabs[from + 1..end]
             .iter()
-            .filter(|t| !t.pinned)
+            .filter(|t| !t.pinned && (!quad || t.quadrant == quadrant))
             .map(|t| t.id)
             .collect();
         self.close_tabs_by_id(&doomed, Some(keep), window, cx);
@@ -809,13 +970,29 @@ impl Workspace {
             })
             .collect();
         let beside = self.beside_tab();
-        let stays = |ix: usize, tab: &Tab| tab.pinned || ix == self.active || Some(ix) == beside;
-        let mut held: std::collections::HashSet<&(bool, String)> = std::collections::HashSet::new();
+        let quad = self.is_quad();
+        let quadrant_active: Vec<Option<usize>> = (0..4)
+            .map(|quadrant| self.quadrant_active_ix(quadrant))
+            .collect();
+        let stays = |ix: usize, tab: &Tab| {
+            tab.pinned
+                || ix == self.active
+                || (!quad && Some(ix) == beside)
+                || (quad && quadrant_active[tab.quadrant.min(3)] == Some(ix))
+        };
+        let held_key = |tab: &Tab, (right, key): &(bool, String)| {
+            if quad {
+                format!("{}:{key}", tab.quadrant)
+            } else {
+                format!("{right}:{key}")
+            }
+        };
+        let mut held: std::collections::HashSet<String> = std::collections::HashSet::new();
         for (ix, tab) in self.tabs.iter().enumerate() {
             if let Some(key) = &keys[ix]
                 && stays(ix, tab)
             {
-                held.insert(key);
+                held.insert(held_key(tab, key));
             }
         }
         let mut doomed = Vec::new();
@@ -826,7 +1003,9 @@ impl Workspace {
             if stays(ix, tab) {
                 continue;
             }
-            if held.contains(key) || !held.insert(key) {
+            let key = held_key(tab, key);
+            if held.contains(&key) || !held.insert(key) {
+
                 doomed.push(tab.id);
             }
         }
@@ -888,6 +1067,8 @@ impl Workspace {
             .position(|t| t.id == active_id)
             .or_else(|| self.tabs.iter().position(|t| Some(t.id) == fallback))
             .unwrap_or(0);
+        self.ensure_quadrants(window, cx);
+        self.note_active_tab();
         self.focus_active(window, cx);
         cx.notify();
     }
@@ -905,6 +1086,9 @@ impl Workspace {
         if let Some(merged) = &mut tab.merged {
             merged.repinned();
         }
+        if self.is_quad() {
+            self.sort_tabs_for_layout();
+        } else {
         // The flag is already flipped: the count now includes (or leaves out) this tab.
         let side = self.side_range(self.is_right(ix));
         let pinned = self.tabs[side.clone()].iter().filter(|t| t.pinned).count();
@@ -915,6 +1099,7 @@ impl Workspace {
                 pinned
             };
         self.move_tab(ix, to, cx);
+        }
         self.sync_locks(cx);
         cx.notify();
     }
@@ -937,11 +1122,26 @@ impl Workspace {
         }
     }
 
+    /// Restores the rule that pinned tabs come first (after loading a session or a workspace
+    /// that broke it, e.g. a hand-edited file). Keeps the active tab active.
+    pub(super) fn keep_pins_first(&mut self) {
+        self.sort_tabs_for_layout();
+    }
+
     /// Opens a new tab on the current folder without going through Ctrl+T.
     pub(super) fn new_tab(&mut self, _: &NewTab, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.current_dir(cx);
-        let at = self.end_of_tabs();
+        let at = self.new_tab_slot();
         self.open_tab(path, at, true, window, cx);
+    }
+
+    /// Where a tab opened at "the end" goes: the active quadrant's end in quad.
+    pub(super) fn new_tab_slot(&self) -> usize {
+        if self.is_quad() {
+            self.quadrant_span(self.quad_active_quadrant).1
+        } else {
+            self.tabs.len()
+        }
     }
 
     /// Ctrl+N: opens another window on this tab's folder. On a page (Home, Settings...) there is
@@ -1025,6 +1225,7 @@ impl Workspace {
                 page: None,
                 together: Together::Last,
                 shown: false,
+                quadrant: self.tabs[tab_ix].quadrant,
             });
         }
         let tab = &mut self.tabs[tab_ix];
@@ -1049,8 +1250,18 @@ impl Workspace {
         self.step_tab(false, window, cx);
     }
 
-    /// The next or previous tab, around the ends, of the strip in use.
+    /// The next or previous tab, around the ends, of the active quadrant in quad or strip in use.
     fn step_tab(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_quad() {
+            let scope = self.quadrant_tabs(self.quad_active_quadrant);
+            if scope.is_empty() {
+                return;
+            }
+            let here = scope.iter().position(|&ix| ix == self.active).unwrap_or(0);
+            let step = if forward { 1 } else { scope.len() - 1 };
+            self.activate(scope[(here + step) % scope.len()], window, cx);
+            return;
+        }
         let lane = self.lane();
         let step = if forward { 1 } else { lane.len() - 1 };
         let ix = lane.start + (self.active - lane.start + step) % lane.len();
@@ -1071,11 +1282,20 @@ impl Workspace {
         let Ok(n) = ks.key.parse::<usize>() else {
             return;
         };
-        let mut lane = self.lane();
-        let ix = match n {
-            1..=8 => lane.nth(n - 1),
-            9 => lane.last(),
-            _ => return,
+        let ix = if self.is_quad() {
+            let scope = self.quadrant_tabs(self.quad_active_quadrant);
+            match n {
+                1..=8 => scope.get(n - 1).copied(),
+                9 => scope.last().copied(),
+                _ => return,
+            }
+        } else {
+            let mut lane = self.lane();
+            match n {
+                1..=8 => lane.nth(n - 1),
+                9 => lane.last(),
+                _ => return,
+            }
         };
         if let Some(ix) = ix {
             self.activate(ix, window, cx);
@@ -1152,7 +1372,8 @@ impl Workspace {
         if self.open_favorite_file(&path, cx) {
             return;
         }
-        let at = self.end_of_tabs();
+        let at = self.new_tab_slot();
+
         self.open_folder_tab(path, at, modifiers.control, window, cx);
     }
 
@@ -1188,7 +1409,8 @@ impl Workspace {
             return;
         }
         if modifiers.control {
-            let at = self.end_of_tabs();
+            let at = self.new_tab_slot();
+
             self.open_folder_tab(path, at, modifiers.shift, window, cx);
         } else {
             self.navigate_active(path, window, cx);
@@ -1198,6 +1420,21 @@ impl Workspace {
     /// Where tab `from` may go on its side when asked to move to `to`: pinned tabs stay among the
     /// pinned ones and the others below them.
     pub(super) fn clamp_move(&self, from: usize, to: usize) -> usize {
+        if self.is_quad()
+            && let Some(tab) = self.tabs.get(from)
+        {
+            let (start, end) = self.quadrant_span(tab.quadrant);
+            let pinned = self
+                .tabs
+                .iter()
+                .filter(|t| t.quadrant == tab.quadrant && t.pinned)
+                .count();
+            return if tab.pinned {
+                to.clamp(start, start + pinned.saturating_sub(1))
+            } else {
+                to.clamp(start + pinned, end.saturating_sub(1))
+            };
+        }
         let side = self.side_range(self.is_right(from));
         let pinned = self.tabs[side.clone()].iter().filter(|t| t.pinned).count();
         let pins_end = side.start + pinned;
@@ -1223,6 +1460,7 @@ impl Workspace {
         let tab = self.tabs.remove(from);
         self.tabs.insert(to, tab);
         self.active = index_after_move(self.active, from, to);
+        self.note_active_tab();
         cx.notify();
         to
     }

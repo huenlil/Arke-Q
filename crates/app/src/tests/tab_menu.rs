@@ -275,6 +275,11 @@ fn the_name_is_saved_and_loaded(cx: &mut TestAppContext) {
         page: None,
         expanded: Vec::new(),
         searches: Vec::new(),
+
+        quadrant: 0,
+        quad_active: false,
+        preview: Vec::new(),
+        color: None,
         other: serde_json::Map::new(),
     };
     let session = Session {
@@ -282,7 +287,7 @@ fn the_name_is_saved_and_loaded(cx: &mut TestAppContext) {
         split: None,
         tabs: vec![tab(r"C:\p", true, Some("Docs")), tab(r"C:\q", false, None)],
         active: 0,
-        other: serde_json::Map::new(),
+        ..Session::default()
     };
     // Written and read back as a file does.
     let text = serde_json::to_string(&session).expect("a session is written");

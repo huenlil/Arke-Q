@@ -515,6 +515,11 @@ impl Sidebar {
                             })),
                     )
                     .child(self.new_tab_button(cx))
+                    .child(Workspace::layout_menu_button_for(
+                        self.props.tabs.pane_layout,
+                        self.workspace.clone(),
+                        cx,
+                    ))
                     .child(tab_layout_button(false)),
             });
         self.nav_row(
@@ -533,6 +538,7 @@ impl Sidebar {
                 }),
                 expand: None,
                 menu: Some(Rc::new(|this, cx| this.tabs_heading_menu(cx))),
+
                 pin: None,
                 section: Some(Item::Tabs),
             },

@@ -752,7 +752,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if self.drawn().is_two() {
+        // Quad draws Home inside its quadrant (`render_home_in_tab`).
+        if self.is_quad() || self.drawn().is_two() {
             return None;
         }
         let page = self.home_here()?;
@@ -806,7 +807,36 @@ impl Workspace {
         )
     }
 
-    /// What `home` asks acts on the side it shows in (#1031), which becomes the
+    /// Home in tab `tab_ix`'s place, for a quadrant: the paper only, and a press there
+    /// makes that tab (and its quadrant) the active one.
+    pub(super) fn render_home_in_tab(
+        &self,
+        tab_ix: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let view = self.tabs.get(tab_ix)?.view().clone();
+        let home = self.home_of(view.entity_id())?;
+        let paper = Self::home_paper(home, &view, window, cx);
+        Some(
+            div()
+                .id(("home-in-tab", tab_ix))
+                .size_full()
+                .flex()
+                .flex_col()
+                .capture_any_mouse_down(cx.listener(
+                    move |this, _: &gpui::MouseDownEvent, window, cx| {
+                        if this.active != tab_ix {
+                            this.activate(tab_ix, window, cx);
+                        }
+                    },
+                ))
+                .child(paper)
+                .into_any_element(),
+        )
+    }
+
+    /// What `home` asks acts on the side of the split tab it shows in (#1031), which becomes the
     /// active one: a screen reader's click comes without the press that would have made it so.
     fn activate_home_side(
         &mut self,
@@ -911,6 +941,14 @@ impl Workspace {
             .bg(theme::paper())
             .shadow(theme::elev_2())
             .overflow_hidden()
+            .children(view.read(cx).pane.color.map(|color| {
+                div()
+                    .debug_selector(|| "pane-color-wash".to_owned())
+                    .absolute()
+                    .inset_0()
+                    .rounded(theme::r_paper())
+                    .bg(color.body_bg())
+            }))
             .child(path_row)
             .child(div().flex().flex_1().min_h_0().child(page.view.clone()))
             .children(toasts)

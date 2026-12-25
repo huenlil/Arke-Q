@@ -157,7 +157,9 @@ pub(crate) use menu::{
 pub(crate) use menu::{Cues, access_key_text, access_text, assign_access};
 // The menus of folders and files outside the file list, and the submenus of the window's own
 // menus, which are the file list's menu's.
-pub(crate) use menu::{MenuCommand, PlaceMenu, SideMenu, SideRow, glyph_for, submenu_chevron};
+pub(crate) use menu::{
+    MenuCommand, MenuSwatch, PlaceMenu, SideMenu, SideRow, glyph_for, submenu_chevron,
+};
 // The menus Settings › Context menu shows the order of (#1431).
 pub(crate) use menu::{
     Inside, MenuKind, MenuOwner, Shown, ShownButton, ShownRow, action_label, action_name,
@@ -964,6 +966,10 @@ pub(crate) struct PaneInfo {
     /// Dual pane: the sync and compare toggles go in this pane's context bar. They act on the
     /// pair, so a split tab draws them once (the rightmost pane), not once per side.
     pub(crate) pair_toggles: bool,
+    /// Quad layouts: which quadrant (0..=3) this pane is in.
+    pub(crate) quadrant: Option<usize>,
+    /// Quad layouts: this pane's chosen tint or gradient.
+    pub(crate) color: Option<crate::settings::PaneColor>,
 }
 
 impl Default for PaneInfo {
@@ -981,6 +987,8 @@ impl Default for PaneInfo {
             syncable: false,
             comparing: false,
             pair_toggles: false,
+            quadrant: None,
+            color: None,
         }
     }
 }
@@ -1435,8 +1443,11 @@ pub(crate) struct DisplayPrefs {
     hidden_rules: u32,
     /// List density (settings, shared by all tabs).
     pub(crate) density: Density,
-    /// Preview pane on the right is open (settings).
+    /// Preview pane on the right is open (per-pane; initialized from settings).
     pub(crate) preview_pane: bool,
+    /// Last `preview_pane` value seen from settings, so per-pane toggles stay independent
+    /// until the user changes the setting itself.
+    preview_setting: bool,
     /// The tab strip is in the title bar (settings): the search is in the path box
     /// (`top_bar.rs`).
     pub(crate) search_in_path: bool,
@@ -1460,16 +1471,33 @@ impl DisplayPrefs {
             hidden_rules: arke_core::entry::hidden_rules_version(),
             density: settings.density,
             preview_pane: settings.preview_pane,
+            preview_setting: settings.preview_pane,
             search_in_path: top_bar::tabs_in_title_bar_of(settings),
             bar: crate::layout::Bar::of(settings),
         }
+    }
+
+    /// The `preview_pane` setting this pane last synced with.
+    pub(crate) const fn preview_setting(&self) -> bool {
+        self.preview_setting
+    }
+
+    /// Updates the tracked `preview_pane` setting; returns whether it changed.
+    fn sync_preview_setting(&mut self, setting: bool) -> bool {
+        if setting == self.preview_setting {
+            return false;
+        }
+        self.preview_setting = setting;
+        true
     }
 
     /// Takes over what `settings` say of what only has to be drawn again. Changes that need more
     /// than that are made where they are found (`on_settings_changed`).
     fn follow(&mut self, settings: &crate::settings::Settings) {
         self.density = settings.density;
-        self.preview_pane = settings.preview_pane;
+        if self.sync_preview_setting(settings.preview_pane) {
+            self.preview_pane = settings.preview_pane;
+        }
         self.search_in_path = top_bar::tabs_in_title_bar_of(settings);
         self.show_extensions = settings.show_extensions;
         self.show_checkboxes = settings.show_checkboxes;

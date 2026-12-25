@@ -23,7 +23,8 @@ use gpui::{AnyElement, Bounds, Context, Entity, Pixels, Window};
 use rust_i18n::t;
 
 use super::menu::{
-    line_before, list_command, menu_access, menu_checked, menu_glyph, menu_place, place_entry,
+    line_before, list_command, menu_access, menu_checked, menu_glyph, menu_place, menu_swatch,
+    place_entry,
 };
 use super::{SidebarAction, SidebarRow, row};
 use crate::explorer::{Explorer, MenuCommand, PlaceMenu, SideMenu, SideRow};
@@ -77,6 +78,7 @@ fn side_rows(
             command: command(ix, action),
             access,
             icon: menu_glyph(action),
+            swatch: menu_swatch(action),
             checked: menu_checked(action),
             line_before: line_before(rows, ix),
             shortcut: shortcut(action),
@@ -111,7 +113,9 @@ pub(in crate::workspace) struct OpenPlaceMenu {
 /// Whether a row opens a submenu (it has a chevron).
 pub(super) const fn opens_submenu(action: &SidebarAction) -> bool {
     match action {
-        SidebarAction::GroupsFor(_) => true,
+        SidebarAction::GroupsFor(_)
+        | SidebarAction::TabColorMenu(_)
+        | SidebarAction::PaneColorMenu(_) => true,
         SidebarAction::Layout(layout) => layout.opens_list(),
         _ => false,
     }
@@ -210,10 +214,13 @@ impl Workspace {
             entered: Rc::clone(&entered),
             back: Rc::clone(&back),
         };
-        if !opens_submenu(&action) {
-            return;
-        }
-        let listed = self.listed_rows(&action, cx);
+        let listed = match &action {
+            SidebarAction::GroupsFor(_) => self.listed_rows(&action, cx),
+            SidebarAction::Layout(layout) if layout.opens_list() => self.listed_rows(&action, cx),
+            SidebarAction::TabColorMenu(tab) => self.tab_color_rows(*tab),
+            SidebarAction::PaneColorMenu(quadrant) => self.pane_color_rows(*quadrant),
+            _ => return,
+        };
         // Each by its place: several may do the same to different things.
         let rows = side_rows(&listed, |ix, _| MenuCommand::Side(ix, None), |_| None);
         let actions = listed.into_iter().map(|(_, action)| action).collect();

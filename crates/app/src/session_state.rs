@@ -286,15 +286,21 @@ impl SessionState {
             let same =
                 |t: &SessionTab| t.shows_same(tab) || (tab.page.is_some() && t.page == tab.page);
             if !tabs.iter().any(same) {
-                tabs.push(tab.clone());
+                // Pinned tabs come back in a classic window: no quadrant, no layout.
+                // Keep `home` and `page` so pinned Home/Recycle/Settings pages survive.
+                tabs.push(SessionTab {
+                    quadrant: 0,
+                    quad_active: false,
+                    preview: Vec::new(),
+                    color: None,
+                    ..tab.clone()
+                });
             }
         }
         Session {
             tabs,
             active: 0,
-            workspace: None,
-            split: None,
-            other: serde_json::Map::new(),
+            ..Session::default()
         }
     }
 
@@ -635,6 +641,10 @@ mod tests {
             page: None,
             expanded: Vec::new(),
             searches: Vec::new(),
+            quadrant: 0,
+            quad_active: false,
+            preview: Vec::new(),
+            color: None,
             other: serde_json::Map::new(),
         }
     }

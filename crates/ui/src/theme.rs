@@ -890,6 +890,110 @@ const fn hex(v: u32) -> Rgba {
     }
 }
 
+/// Tab color marks (red, orange, yellow, green, teal, blue, purple, pink): one saturated
+/// palette for light and dark strips alike.
+pub const TAB_MARKS: [Rgba; 8] = [
+    hex(0xe03131),
+    hex(0xf07700),
+    hex(0xe6b800),
+    hex(0x2f9e44),
+    hex(0x0ca678),
+    hex(0x1c7ed6),
+    hex(0x7048e8),
+    hex(0xd6336c),
+];
+
+/// Pane color presets (Arke-Q): 8 distinct, spectrum-balanced solid colors
+/// whose keys match their actual hues.
+pub const PANE_PRESETS: [(&str, Rgba); 8] = [
+    ("blue", hex(0x2563eb)),
+    ("cyan", hex(0x06b6d4)),
+    ("teal", hex(0x0d9488)),
+    ("green", hex(0x16a34a)),
+    ("orange", hex(0xea580c)),
+    ("red", hex(0xdc2626)),
+    ("purple", hex(0x7c3aed)),
+    ("pink", hex(0xec4899)),
+];
+
+/// Pane gradient presets: 6 harmonious two-stop gradients whose colors match
+/// their names and interpolate cleanly across sRGB.
+pub const PANE_GRADIENTS: [(&str, Rgba, Rgba); 6] = [
+    ("sunset", hex(0xf97316), hex(0xdb2777)),
+    ("ocean", hex(0x06b6d4), hex(0x1d4ed8)),
+    ("aurora", hex(0x10b981), hex(0x4f46e5)),
+    ("flame", hex(0xf59e0b), hex(0xdc2626)),
+    ("forest", hex(0x84cc16), hex(0x047857)),
+    ("lavender", hex(0x8b5cf6), hex(0xec4899)),
+];
+
+fn pane_luminance(color: Rgba) -> f32 {
+    0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
+}
+
+/// Richer tint for a pane's header/tab strip so two-stop gradients remain
+/// unmistakable while keeping strip text readable in both light and dark themes.
+pub fn pane_strip_tint(color: Rgba) -> Rgba {
+    let lum = pane_luminance(color);
+    let a = if is_dark() {
+        if lum > 0.7 {
+            0.26
+        } else if lum < 0.15 {
+            0.40
+        } else {
+            0.32
+        }
+    } else if lum < 0.15 {
+        0.24
+    } else if lum > 0.7 {
+        0.34
+    } else {
+        0.28
+    };
+    Rgba { a, ..color }
+}
+
+/// Softer translucent tint for a pane's paper wash and outer frame gap so the
+/// gradient sweeps across the whole pane without reducing list readability.
+pub fn pane_body_tint(color: Rgba) -> Rgba {
+    let lum = pane_luminance(color);
+    let a = if is_dark() {
+        if lum > 0.7 {
+            0.11
+        } else if lum < 0.15 {
+            0.20
+        } else {
+            0.15
+        }
+    } else if lum < 0.15 {
+        0.10
+    } else if lum > 0.7 {
+        0.16
+    } else {
+        0.13
+    };
+    Rgba { a, ..color }
+}
+
+/// Border color for an inactive colored pane.
+pub fn pane_border_inactive(color: Rgba) -> Rgba {
+    alpha(color, if is_dark() { 0.55 } else { 0.50 })
+}
+
+/// Parses `#RRGGBB` or `#AARRGGBB` (EdgeBar's color forms).
+pub fn parse_hex_color(text: &str) -> Option<Rgba> {
+    let digits = text.trim().strip_prefix('#')?;
+    let value = u32::from_str_radix(digits, 16).ok()?;
+    match digits.len() {
+        6 => Some(hex(value)),
+        8 => Some(Rgba {
+            a: ((value >> 24) & 0xff) as f32 / 255.,
+            ..hex(value & 0x00ff_ffff)
+        }),
+        _ => None,
+    }
+}
+
 /// Light. Contrast on surface/ground: muted 8.4/7.8, subtle 5.0/4.8, signal 5.0/4.7.
 pub(crate) const LIGHT: Palette = Palette {
     ground: hex(0xf3f3f3),

@@ -28,12 +28,12 @@ fn pane_min() -> gpui::Pixels {
 /// had of its own, so closing the split gives both tabs back (#1300).
 pub(super) struct Merged {
     /// The dragged tab's id and its side.
-    id: u64,
-    side: gpui::EntityId,
-    pinned: bool,
-    name: Option<String>,
+    pub(super) id: u64,
+    pub(super) side: gpui::EntityId,
+    pub(super) pinned: bool,
+    pub(super) name: Option<String>,
     /// The split tab took its pin from the dragged tab.
-    carried: bool,
+    pub(super) carried: bool,
 }
 
 impl Merged {
@@ -99,7 +99,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.tabs.get(tab_ix).is_none_or(Tab::is_split) {
+        // Quad tabs have one pane; splitting is the classic dual layout's gesture.
+        if self.is_quad() || self.tabs.get(tab_ix).is_none_or(Tab::is_split) {
             return;
         }
         let mut pane = self.make_pane(path, None, Instant::now(), window, cx);
@@ -221,7 +222,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if from == into
+        if self.is_quad()
+            || from == into
             || from >= self.tabs.len()
             || into >= self.tabs.len()
             || self.tabs[from].is_split()
@@ -251,6 +253,10 @@ impl Workspace {
 
     /// Before paint, gives each pane its layout info (split, active, the other side's folder).
     pub(super) fn sync_panes(&mut self, cx: &mut Context<Self>) {
+        if self.is_quad() {
+            self.sync_quad_panes(cx);
+            return;
+        }
         let shown = self.shown();
         let beside = shown.is_two();
         let split = self.drawn().is_two();
@@ -322,6 +328,8 @@ impl Workspace {
                 reserve,
                 trailing: shared.is_some() && i == last,
                 preview_host: shared.filter(|_| i == in_use),
+                quadrant: None,
+                color: None,
             };
             view.update(cx, |e, cx| e.set_pane_info(info, cx));
         }
@@ -346,23 +354,92 @@ impl Workspace {
         (self.panes_width_hint() - reserve) * self.drawn_ratio()
     }
 
+    /// Quad: each quadrant's active pane is told where it sits. The peer (copy/move
+    /// destination) is the next quadrant's active folder; sync/compare are classic-dual
+    /// only, so no pair toggles. No shared preview: a quadrant previews inside itself
+    /// when it is wide enough, Quick Look otherwise.
+    fn sync_quad_panes(&mut self, cx: &mut Context<Self>) {
+        self.shared_preview = None;
+        let share = match self.layout {
+            crate::settings::LayoutPreset::QuadColumns => 0.25,
+            crate::settings::LayoutPreset::TripleColumns => 1. / 3.,
+            _ => 0.5,
+        };
+        for quadrant in 0..self.pane_count() {
+            let Some(ix) = self.quadrant_active_ix(quadrant) else {
+                continue;
+            };
+            let peer = self.quadrant_peer_path(quadrant, cx);
+            let info = PaneInfo {
+                split: true,
+                beside: true,
+                active: quadrant == self.quad_active_quadrant,
+                peer,
+                synced: false,
+                syncable: false,
+                comparing: false,
+                pair_toggles: false,
+                share: match self.layout {
+                    crate::settings::LayoutPreset::QuadGrid => {
+                        if quadrant % 2 == 0 {
+                            self.quad_col_ratio
+                        } else {
+                            1. - self.quad_col_ratio
+                        }
+                    }
+                    crate::settings::LayoutPreset::TripleLeft => {
+                        if quadrant == 0 {
+                            self.quad_col_ratio
+                        } else {
+                            1. - self.quad_col_ratio
+                        }
+                    }
+                    crate::settings::LayoutPreset::TripleRight => {
+                        if quadrant == 2 {
+                            1. - self.quad_col_ratio
+                        } else {
+                            self.quad_col_ratio
+                        }
+                    }
+                    _ => share,
+                },
+                reserve: px(0.),
+                trailing: false,
+                preview_host: None,
+                quadrant: Some(quadrant),
+                color: self.pane_color(quadrant),
+            };
+            let view = self.tabs[ix].view().clone();
+            view.update(cx, |e, cx| e.set_pane_info(info, cx));
+        }
+        self.note_panes_drawn(cx);
+
+    }
+
     /// Tells the panes that came to the front since the last frame, and the ones now behind
     /// another tab, so what those keep up to date waits until they are back. One that went to
     /// another window hears from that one.
     fn note_panes_drawn(&mut self, cx: &mut Context<Self>) {
-        let drawn = self.drawn();
-        let same = drawn.spots().count() == self.panes_drawn.len()
-            && drawn
+        let now: Vec<Entity<Explorer>> = if self.is_quad() {
+            (0..self.pane_count())
+                .filter_map(|quadrant| self.quadrant_active_ix(quadrant))
+                .map(|ix| self.tabs[ix].view().clone())
+                .collect()
+        } else {
+            let drawn = self.drawn();
+            drawn
                 .spots()
+                .map(|spot| self.view_at(spot).clone())
+                .collect()
+        };
+        let same = now.len() == self.panes_drawn.len()
+            && now
+                .iter()
                 .zip(&self.panes_drawn)
-                .all(|(spot, drawn)| self.view_at(spot).entity_id() == drawn.entity_id());
+                .all(|(view, drawn)| view.entity_id() == drawn.entity_id());
         if same {
             return;
         }
-        let now: Vec<Entity<Explorer>> = drawn
-            .spots()
-            .map(|spot| self.view_at(spot).clone())
-            .collect();
         let before = std::mem::replace(
             &mut self.panes_drawn,
             now.iter().map(Entity::downgrade).collect(),
@@ -439,6 +516,9 @@ impl Workspace {
     }
 
     fn render_pane_area(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.is_quad() {
+            return self.render_quad(window, cx);
+        }
         let drawn = self.drawn();
         // While the layout editor is open a split tab shows both panes, the other one faded
         // (`edit_layout.rs`): one pane bar is arranged for both, and both draw it.
@@ -545,6 +625,10 @@ impl Workspace {
     /// on is. None where the split would show nothing of it: in a window too narrow for two
     /// folders, or with a page that takes the whole width.
     pub(super) fn render_split_drop_zone(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        // Quad: dropping a tab on a quadrant moves it there instead.
+        if self.is_quad() {
+            return None;
+        }
         let from = self.tab_drag.tab?;
         let into = self.active;
         let on_top = Self::horizontal_tabs(cx);
@@ -577,7 +661,7 @@ impl Workspace {
                 .id("split-drop-zone")
                 .debug_selector(|| "split-drop-zone".into())
                 .absolute()
-                .top(Self::top_rows_height(cx))
+                .top(self.top_rows_height(cx))
                 .bottom(theme::paper_gap())
                 .map(|zone| {
                     if to_right {

@@ -170,7 +170,68 @@ mod lenient {
         )*};
     }
 
-    fields!(page, expanded, searches, scope, split);
+    fields!(
+        page,
+        expanded,
+        searches,
+        scope,
+        split,
+        pane_layout,
+        quadrant,
+        quad_active,
+        quad_active_quadrant,
+        preview,
+        color,
+        pane_names,
+        pane_colors
+    );
+}
+
+/// [`lenient_field`] for the layout fields of a saved workspace (`saved_workspaces.rs`), whose
+/// file must survive a value this version doesn't know just as the session's does.
+pub(crate) fn lenient_pane_layout<'de, D>(deserializer: D) -> Result<Option<LayoutPreset>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    lenient_field(deserializer, "pane_layout")
+}
+
+/// [`lenient_pane_layout`] for custom pane names.
+pub(crate) fn lenient_pane_names<'de, D>(deserializer: D) -> Result<Vec<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    lenient_field(deserializer, "pane_names")
+}
+
+/// [`lenient_pane_layout`] for pane colors.
+pub(crate) fn lenient_pane_colors<'de, D>(deserializer: D) -> Result<Vec<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    lenient_field(deserializer, "pane_colors")
+}
+
+/// [`lenient_pane_layout`] for a divider ratio: half when unreadable.
+pub(crate) fn lenient_ratio<'de, D>(deserializer: D) -> Result<f32, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = serde_json::Value::deserialize(deserializer)?;
+    Ok(f32::deserialize(&raw).unwrap_or_else(|err| {
+        log::warn!(
+            "settings: a divider ratio is {raw}, which this version doesn't know; using half ({err})"
+        );
+        half()
+    }))
+}
+
+/// [`lenient_pane_layout`] for a quadrant index: 0 when unreadable.
+pub(crate) fn lenient_quadrant<'de, D>(deserializer: D) -> Result<usize, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    lenient_field(deserializer, "quadrant")
 }
 
 /// 0.10 fails to parse a settings file whose `material` it doesn't know and then uses every
@@ -457,8 +518,241 @@ pub(crate) enum StartLocation {
     Folder,
 }
 
+/// How a window arranges its tabs: Arke's classic single/dual pane, or the Q-Dir-style quad
+/// layouts (four quadrants, each with its own tab strip). Saved in sessions and saved
+/// workspaces (presets); files written before quad layouts have no layout and are read as
+/// classic (dual when the active tab is split, single otherwise).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum LayoutPreset {
+    #[default]
+    ClassicSingle,
+    ClassicDual,
+    /// 1+2: one tall pane on the left, two stacked on the right.
+    TripleLeft,
+    /// 2+1: two stacked panes on the left, one tall on the right.
+    TripleRight,
+    /// Three columns.
+    TripleColumns,
+    QuadGrid,
+    QuadColumns,
+}
+
+impl LayoutPreset {
+    /// The multi-pane layouts (three or four panes, each with its own tab strip).
+    /// The name stays from the quad-only days; every quad behavior applies to them.
+    pub(crate) const fn is_quad(self) -> bool {
+        matches!(
+            self,
+            Self::TripleLeft
+                | Self::TripleRight
+                | Self::TripleColumns
+                | Self::QuadGrid
+                | Self::QuadColumns
+        )
+    }
+
+    /// How many panes the layout shows. Tabs assigned beyond this (quadrant 4 in a
+    /// three-pane layout) stay dormant and come back in a four-pane layout.
+    pub(crate) const fn pane_count(self) -> usize {
+        match self {
+            Self::ClassicSingle => 1,
+            Self::ClassicDual => 2,
+            Self::TripleLeft | Self::TripleRight | Self::TripleColumns => 3,
+            Self::QuadGrid | Self::QuadColumns => 4,
+        }
+    }
+
+    /// The next layout in the cycle command's order.
+    pub(crate) const fn next(self) -> Self {
+        match self {
+            Self::ClassicSingle => Self::ClassicDual,
+            Self::ClassicDual => Self::TripleLeft,
+            Self::TripleLeft => Self::TripleRight,
+            Self::TripleRight => Self::TripleColumns,
+            Self::TripleColumns => Self::QuadGrid,
+            Self::QuadGrid => Self::QuadColumns,
+            Self::QuadColumns => Self::ClassicSingle,
+        }
+    }
+
+    /// The name the integration API gives this layout.
+    pub(crate) const fn api_name(self) -> &'static str {
+        match self {
+            Self::ClassicSingle => "classic_single",
+            Self::ClassicDual => "classic_dual",
+            Self::TripleLeft => "triple_left",
+            Self::TripleRight => "triple_right",
+            Self::TripleColumns => "triple_columns",
+            Self::QuadGrid => "quad_grid",
+            Self::QuadColumns => "quad_columns",
+        }
+    }
+
+    /// The layout an old session/workspace (no layout saved) opens as.
+    pub(crate) fn inferred(tabs: &[SessionTab], active: usize) -> Self {
+        if tabs.get(active).is_some_and(|tab| tab.panes.len() > 1) {
+            Self::ClassicDual
+        } else {
+            Self::ClassicSingle
+        }
+    }
+}
+
+/// A tab's color mark, picked from the tab's menu so tabs are told apart at a glance.
+/// Drawn as a colored bar/dot on every tab strip; saved with the tab.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TabColor {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Teal,
+    Blue,
+    Purple,
+    Pink,
+}
+
+impl TabColor {
+    pub(crate) const ALL: [Self; 8] = [
+        Self::Red,
+        Self::Orange,
+        Self::Yellow,
+        Self::Green,
+        Self::Teal,
+        Self::Blue,
+        Self::Purple,
+        Self::Pink,
+    ];
+
+    /// The name `.qdr` export writes in its `ArkeTabColor` extra key.
+    pub(crate) const fn api_name(self) -> &'static str {
+        match self {
+            Self::Red => "red",
+            Self::Orange => "orange",
+            Self::Yellow => "yellow",
+            Self::Green => "green",
+            Self::Teal => "teal",
+            Self::Blue => "blue",
+            Self::Purple => "purple",
+            Self::Pink => "pink",
+        }
+    }
+
+    pub(crate) fn from_api_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.api_name() == name)
+    }
+
+    /// The mark's color, saturated enough to read on light and dark tab strips.
+    pub(crate) const fn rgba(self) -> gpui::Rgba {
+        arke_ui::theme::TAB_MARKS[self as usize]
+    }
+}
+
+/// A pane color spec as saved: a solid `#RRGGBB`/`#AARRGGBB`, or a gradient
+/// `grad:#RRGGBB:#RRGGBB:right|down|diag`. Presets come from EdgeBar's themes
+/// (`arke_ui::theme::PANE_PRESETS`/`PANE_GRADIENTS`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum PaneColor {
+    Solid(gpui::Rgba),
+    Gradient(gpui::Rgba, gpui::Rgba, PaneGradientDir),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PaneGradientDir {
+    Right,
+    Down,
+    Diag,
+}
+
+impl PaneGradientDir {
+    pub(crate) const fn angle(self) -> f32 {
+        match self {
+            Self::Right => 90.,
+            Self::Down => 180.,
+            Self::Diag => 135.,
+        }
+    }
+}
+
+impl PaneColor {
+    pub(crate) fn parse(spec: &str) -> Option<Self> {
+        let spec = spec.trim();
+        if let Some(rest) = spec.strip_prefix("grad:") {
+            let mut parts = rest.split(':');
+            let from = arke_ui::theme::parse_hex_color(parts.next()?)?;
+            let to = arke_ui::theme::parse_hex_color(parts.next()?)?;
+            let dir = match parts.next().unwrap_or("right") {
+                "right" => PaneGradientDir::Right,
+                "down" => PaneGradientDir::Down,
+                "diag" => PaneGradientDir::Diag,
+                _ => return None,
+            };
+            return parts
+                .next()
+                .is_none()
+                .then_some(Self::Gradient(from, to, dir));
+        }
+        arke_ui::theme::parse_hex_color(spec).map(Self::Solid)
+    }
+
+    pub(crate) fn spec(color: gpui::Rgba) -> String {
+        format!(
+            "#{:02X}{:02X}{:02X}",
+            (color.r * 255.).round() as u8,
+            (color.g * 255.).round() as u8,
+            (color.b * 255.).round() as u8
+        )
+    }
+
+    pub(crate) fn gradient_spec(from: gpui::Rgba, to: gpui::Rgba, dir: PaneGradientDir) -> String {
+        let dir = match dir {
+            PaneGradientDir::Right => "right",
+            PaneGradientDir::Down => "down",
+            PaneGradientDir::Diag => "diag",
+        };
+        format!("grad:{}:{}:{dir}", Self::spec(from), Self::spec(to))
+    }
+
+    /// The border/badge color (gradient: its first stop).
+    pub(crate) const fn main(self) -> gpui::Rgba {
+        match self {
+            Self::Solid(color) | Self::Gradient(color, _, _) => color,
+        }
+    }
+
+    /// Background fill for the pane header/tab strip.
+    pub(crate) fn strip_bg(self) -> gpui::Background {
+        match self {
+            Self::Solid(color) => arke_ui::theme::pane_strip_tint(color).into(),
+            Self::Gradient(from, to, dir) => gpui::linear_gradient(
+                dir.angle(),
+                gpui::linear_color_stop(arke_ui::theme::pane_strip_tint(from), 0.),
+                gpui::linear_color_stop(arke_ui::theme::pane_strip_tint(to), 1.),
+            ),
+        }
+    }
+
+    /// Background fill for the pane body wash and outer frame gap.
+    pub(crate) fn body_bg(self) -> gpui::Background {
+        match self {
+            Self::Solid(color) => arke_ui::theme::pane_body_tint(color).into(),
+            Self::Gradient(from, to, dir) => gpui::linear_gradient(
+                dir.angle(),
+                gpui::linear_color_stop(arke_ui::theme::pane_body_tint(from), 0.),
+                gpui::linear_color_stop(arke_ui::theme::pane_body_tint(to), 1.),
+            ),
+        }
+    }
+}
+
 /// A saved tab: the folder of each of its one or two panes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent tab flags saved as they are"
+)]
 pub(crate) struct SessionTab {
     pub(crate) panes: Vec<PathBuf>,
     #[serde(default)]
@@ -503,6 +797,37 @@ pub(crate) struct SessionTab {
         deserialize_with = "lenient::searches"
     )]
     pub(crate) searches: Vec<Option<SessionSearch>>,
+    /// Quad layouts: which quadrant (0..=3) this tab belongs to. Kept in classic layouts too,
+    /// so returning to quad restores the grouping. Older files have none (quadrant 0).
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero",
+        deserialize_with = "lenient::quadrant"
+    )]
+    pub(crate) quadrant: usize,
+    /// Quad layouts: this tab is its quadrant's active tab.
+    #[serde(
+        default,
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "lenient::quad_active"
+    )]
+    pub(crate) quad_active: bool,
+    /// The preview pane of each of this tab's panes, in pane order: each pane (a quadrant in
+    /// quad layouts, a side in dual) opens its own preview, as Q-Dir's views do. Empty in
+    /// older files: every pane then follows the `preview_pane` setting, as it did before.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "lenient::preview"
+    )]
+    pub(crate) preview: Vec<bool>,
+    /// The tab's color mark. Older files have none; an unknown color is ignored.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient::color"
+    )]
+    pub(crate) color: Option<TabColor>,
     /// Keys this version doesn't know, such as a later version's: kept and written back as they
     /// were, as [`Settings::other`] is.
     #[serde(flatten)]
@@ -536,12 +861,53 @@ const fn half() -> f32 {
     0.5
 }
 
+const fn is_zero(value: &usize) -> bool {
+    *value == 0
+}
+
 /// The tabs of one window.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Session {
     pub(crate) tabs: Vec<SessionTab>,
     pub(crate) active: usize,
+    /// The window's layout preset. `None` in files written before quad layouts: inferred from
+    /// the active tab (see [`LayoutPreset::inferred`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient::pane_layout"
+    )]
+    pub(crate) pane_layout: Option<LayoutPreset>,
+    /// Quad layouts: width fraction of the left column (grid) and height fraction of the top
+    /// row (grid). Four columns divides the width evenly.
+    #[serde(default = "half", deserialize_with = "lenient_ratio")]
+    pub(crate) quad_col_ratio: f32,
+    #[serde(default = "half", deserialize_with = "lenient_ratio")]
+    pub(crate) quad_row_ratio: f32,
+    /// Quad layouts: the quadrant with the keyboard (0..=3).
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero",
+        deserialize_with = "lenient::quad_active_quadrant"
+    )]
+    pub(crate) quad_active_quadrant: usize,
+    /// Custom pane names by pane index (shared across layouts; empty entries show
+    /// Q1..Q4). Older files have none.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "lenient::pane_names"
+    )]
+    pub(crate) pane_names: Vec<Option<String>>,
+    /// Pane colors by pane index: `#RRGGBB` or `grad:#RRGGBB:#RRGGBB:dir`
+    /// (dir: right/down/diag). Older files have none.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "lenient::pane_colors"
+    )]
+    pub(crate) pane_colors: Vec<Option<String>>,
     /// The saved workspace the window showed (#269), so its name comes back with the tabs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) workspace: Option<SessionWorkspace>,
@@ -577,6 +943,32 @@ pub(crate) struct SessionSplit {
     /// were, as [`Settings::other`] is.
     #[serde(flatten)]
     pub(crate) other: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Default for Session {
+    fn default() -> Self {
+        Self {
+            tabs: Vec::new(),
+            active: 0,
+            pane_layout: None,
+            quad_col_ratio: half(),
+            quad_row_ratio: half(),
+            quad_active_quadrant: 0,
+            pane_names: Vec::new(),
+            pane_colors: Vec::new(),
+            workspace: None,
+            split: None,
+            other: serde_json::Map::new(),
+        }
+    }
+}
+
+impl Session {
+    /// The layout to open with: the saved one, or inferred for old files.
+    pub(crate) fn layout_preset(&self) -> LayoutPreset {
+        self.pane_layout
+            .unwrap_or_else(|| LayoutPreset::inferred(&self.tabs, self.active))
+    }
 }
 
 /// The saved workspace a window showed: its name and which of the session's tabs came from it.
@@ -680,9 +1072,18 @@ impl Session {
         keep_unknown_keys(&saved.other, &mut self.other);
         let mut taken = vec![false; saved.tabs.len()];
         for tab in &mut self.tabs {
-            let Some(ix) =
-                (0..saved.tabs.len()).find(|&ix| !taken[ix] && saved.tabs[ix].panes == tab.panes)
-            else {
+            // The same folder can be open in several quadrants: prefer the same quadrant.
+            let ix = (0..saved.tabs.len())
+                .find(|&ix| {
+                    !taken[ix]
+                        && saved.tabs[ix].panes == tab.panes
+                        && saved.tabs[ix].quadrant == tab.quadrant
+                })
+                .or_else(|| {
+                    (0..saved.tabs.len())
+                        .find(|&ix| !taken[ix] && saved.tabs[ix].panes == tab.panes)
+                });
+            let Some(ix) = ix else {
                 continue;
             };
             taken[ix] = true;
@@ -5529,7 +5930,7 @@ mod tests {
     fn a_rebuilt_session_keeps_the_saved_unknown_keys() {
         let saved: Session = from(serde_json::json!({
             "tabs": [
-                {"panes": ["C:\\a"], "color": "red"},
+                {"panes": ["C:\\a"], "tag": "red"},
                 {"panes": ["C:\\b"], "group": 2},
             ],
             "active": 0,
@@ -5540,7 +5941,7 @@ mod tests {
             "tabs": [
                 {"panes": ["C:\\b"]},
                 {"panes": ["C:\\c"]},
-                {"panes": ["C:\\a"], "color": "blue"},
+                {"panes": ["C:\\a"], "tag": "blue"},
             ],
             "active": 1,
             "workspace": {"name": "Work", "tabs": [2]},
@@ -5550,8 +5951,69 @@ mod tests {
         assert_eq!(rebuilt.tabs[0].other["group"], 2);
         assert!(rebuilt.tabs[1].other.is_empty());
         // A key the rebuilt tab has is its own.
-        assert_eq!(rebuilt.tabs[2].other["color"], "blue");
+        assert_eq!(rebuilt.tabs[2].other["tag"], "blue");
         assert_eq!(rebuilt.workspace.unwrap().other["icon"], "star");
+    }
+
+    /// A session from before quad layouts (no `pane_layout`, no quadrants) opens classic:
+    /// dual when the active tab is split, single otherwise.
+    #[test]
+    fn an_old_session_opens_classic() {
+        let single: Session = from(serde_json::json!({
+            "tabs": [{"panes": ["C:\\a"]}, {"panes": ["C:\\b"]}],
+            "active": 1,
+        }));
+        assert_eq!(single.layout_preset(), LayoutPreset::ClassicSingle);
+        assert!(
+            single
+                .tabs
+                .iter()
+                .all(|t| t.quadrant == 0 && !t.quad_active && t.preview.is_empty())
+        );
+        let dual: Session = from(serde_json::json!({
+            "tabs": [{"panes": ["C:\\a", "C:\\b"]}],
+            "active": 0,
+        }));
+        assert_eq!(dual.layout_preset(), LayoutPreset::ClassicDual);
+    }
+
+    /// A quad session round-trips: layout, ratios, active quadrant and each tab's
+    /// quadrant and per-quadrant active flag.
+    #[test]
+    fn a_quad_session_round_trips() {
+        let session: Session = from(serde_json::json!({
+            "tabs": [
+                {"panes": ["C:\\a"], "quadrant": 0, "quad_active": true, "preview": [true]},
+                {"panes": ["C:\\b"], "quadrant": 1, "pinned": true, "name": "Docs"},
+                {"panes": ["C:\\c"], "quadrant": 1, "quad_active": true},
+                {"panes": ["C:\\d"], "quadrant": 3, "quad_active": true},
+            ],
+            "active": 2,
+            "pane_layout": "quad_grid",
+            "quad_col_ratio": 0.4,
+            "quad_row_ratio": 0.6,
+            "quad_active_quadrant": 1,
+        }));
+        assert_eq!(session.layout_preset(), LayoutPreset::QuadGrid);
+        let text = serde_json::to_string(&session).unwrap();
+        let back: Session = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, session);
+    }
+
+    /// A layout or quadrant this version doesn't know (a later version's, or a hand edit)
+    /// falls back instead of losing the session's tabs.
+    #[test]
+    fn an_unknown_layout_or_quadrant_falls_back() {
+        let session: Session = from(serde_json::json!({
+            "tabs": [{"panes": ["C:\\a"], "quadrant": "left", "preview": "on"}],
+            "active": 0,
+            "pane_layout": "hexagon",
+            "quad_col_ratio": "wide",
+        }));
+        assert_eq!(session.layout_preset(), LayoutPreset::ClassicSingle);
+        assert_eq!(session.tabs[0].quadrant, 0);
+        assert!(session.tabs[0].preview.is_empty());
+        assert_eq!(session.quad_col_ratio, 0.5);
     }
 
     /// Two tabs on the same folder each take one saved tab's keys, and a workspace that was
@@ -5585,7 +6047,7 @@ mod tests {
                 "place": {"x": 0.0, "y": 0.0, "width": 800.0, "height": 600.0, "snapped": true},
             },
             {
-                "tabs": [{"panes": ["C:\\b"], "color": "red"}], "active": 0, "monitor": "right",
+                "tabs": [{"panes": ["C:\\b"], "tag": "red"}], "active": 0, "monitor": "right",
                 "place": {"x": 900.0, "y": 0.0, "width": 800.0, "height": 600.0, "snapped": false},
             },
         ]));
@@ -5598,7 +6060,7 @@ mod tests {
         ]));
         SessionWindow::keep_unknown_keys_of(&mut open, &saved);
         assert_eq!(open[0].session.other["monitor"], "right");
-        assert_eq!(open[0].session.tabs[1].other["color"], "red");
+        assert_eq!(open[0].session.tabs[1].other["tag"], "red");
         let place = open[0].place.as_ref().unwrap();
         assert_eq!(
             (place.x, &place.other["snapped"]),
@@ -5645,5 +6107,40 @@ mod tests {
             serde_json::json!([1, 2])
         );
         assert_eq!(settings.remote_places[1].other["label"], "A");
+    }
+    #[test]
+    fn pane_color_specs_parse() {
+        assert!(matches!(
+            PaneColor::parse("#BD93F9"),
+            Some(PaneColor::Solid(_))
+        ));
+        assert!(matches!(
+            PaneColor::parse("#80BD93F9"),
+            Some(PaneColor::Solid(_))
+        ));
+        assert!(matches!(
+            PaneColor::parse("grad:#8BE9FD:#9580FF:diag"),
+            Some(PaneColor::Gradient(_, _, PaneGradientDir::Diag))
+        ));
+        assert!(PaneColor::parse("grad:#8BE9FD:#9580FF:sideways").is_none());
+        assert!(PaneColor::parse("purple").is_none());
+        assert!(PaneColor::parse("#12345").is_none());
+        let spec = PaneColor::gradient_spec(
+            arke_ui::theme::PANE_GRADIENTS[0].1,
+            arke_ui::theme::PANE_GRADIENTS[0].2,
+            PaneGradientDir::Right,
+        );
+        assert_eq!(spec, "grad:#F97316:#DB2777:right");
+        assert!(PaneColor::parse(&spec).is_some());
+        let diag = PaneColor::gradient_spec(
+            arke_ui::theme::PANE_GRADIENTS[0].1,
+            arke_ui::theme::PANE_GRADIENTS[0].2,
+            PaneGradientDir::Diag,
+        );
+        assert_eq!(diag, "grad:#F97316:#DB2777:diag");
+        assert!(matches!(
+            PaneColor::parse(&diag),
+            Some(PaneColor::Gradient(_, _, PaneGradientDir::Diag))
+        ));
     }
 }
