@@ -191,6 +191,12 @@ impl Workspace {
             ExplorerEvent::OpenInSplit { path } => {
                 self.open_in_split(tab_ix, pane_ix, path.clone(), window, cx);
             }
+            ExplorerEvent::OpenInQuadrant { path, quadrant } => {
+                if self.is_quad() && *quadrant < self.pane_count() {
+                    let at = self.quadrant_span(*quadrant).1;
+                    self.insert_tab_in_quadrant(path.clone(), *quadrant, at, true, window, cx);
+                }
+            }
             ExplorerEvent::OpenBeside { folders } => {
                 self.open_beside(source, folders, window, cx);
             }

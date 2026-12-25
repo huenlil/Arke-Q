@@ -328,8 +328,8 @@ menu_entries! {
         }
         entry("panes", Icon::Copy, &["menu.copy_to_other_pane", "menu.move_to_other_pane"])
             .row_only() => {
-            C::CopyToPeer => plain().keyed("copy_to_peer"),
-            C::MoveToPeer => plain()
+            C::CopyToPeer | C::CopyToQuadrant(_) => plain().keyed("copy_to_peer"),
+            C::MoveToPeer | C::MoveToQuadrant(_) => plain()
                 .label("menu.move_to_other_pane")
                 .glyph(Icon::Cut)
                 .keyed("move_to_peer")
@@ -347,7 +347,7 @@ menu_entries! {
             C::OpenInNewWindow => row("new_window").verbs(&["opennewwindow"]).local(),
         }
         entry("open_split", Icon::Split, &["menu.open_in_split"]) => {
-            C::OpenInSplit => plain(),
+            C::OpenInSplit | C::OpenInQuadrant(_) => plain(),
         }
         // The row reads "Paste", as the empty space's does: only the entry's name tells them apart.
         entry("paste_into", Icon::Paste, &["menu.paste_into"]) => {

@@ -660,3 +660,93 @@ fn quad_pane_color_presets_and_gradient_propagation(cx: &mut TestAppContext) {
     let cleared = ws.update(cx, |ws, cx| ws.active_view().read(cx).pane.color);
     assert_eq!(cleared, None);
 }
+
+/// Multi-pane quad layouts replace the single-target "next quadrant" peer actions with explicit
+/// target-pane submenus for Copy, Move, and Open, and hide the ambiguous toolbar peer buttons.
+#[gpui::test]
+fn quad_context_menu_offers_target_pane_submenus_and_hides_peer_toolbar(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\a", vec![dir("sub"), file("one.txt", 1)]);
+    fs.insert_dir(r"C:\b", vec![]);
+    fs.insert_dir(r"C:\c", vec![]);
+    let shell = Arc::new(FakeShell::default());
+    apply_to_fake_fs(&fs, &shell);
+    let (ws, cx) = setup_workspace_with(cx, Arc::clone(&fs), Arc::clone(&shell), r"C:\a");
+    let q0 = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &q0, "load Q1", loaded(r"C:\a"));
+
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+        ws.focus_quadrant(1, window, cx);
+        let v = ws.active_view().clone();
+        v.update(cx, |e, cx| e.navigate(p(r"C:\b"), NavKind::New, cx));
+        ws.focus_quadrant(2, window, cx);
+        let v = ws.active_view().clone();
+        v.update(cx, |e, cx| e.navigate(p(r"C:\c"), NavKind::New, cx));
+        ws.focus_quadrant(0, window, cx);
+    });
+    cx.run_until_parked();
+    let (q1, q2) = ws.update(cx, |ws, _| {
+        let views: Vec<_> = ws.tab_views().collect();
+        (views[1].clone(), views[2].clone())
+    });
+    wait_until(cx, &q1, "load Q2", loaded(r"C:\b"));
+    wait_until(cx, &q2, "load Q3", loaded(r"C:\c"));
+    cx.run_until_parked();
+
+    // Selecting a file in Q1: peer toolbar buttons stay hidden in quad mode.
+    assert!(
+        q0.update(cx, |v, _| v.pane.peer.is_none()
+            && v.pane.quad_peers.len() == 3),
+        "quad pane carries quad_peers without single-target peer"
+    );
+    right_click(&q0, cx, Some(1));
+    assert!(cx.debug_bounds("sel-copy-peer").is_none());
+    assert!(cx.debug_bounds("sel-move-peer").is_none());
+    let labels = menu_labels(&q0, cx).expect("file context menu opens");
+    assert!(labels.contains(&format!("{} ›", t!("menu.copy_to_pane"))));
+    assert!(labels.contains(&format!("{} ›", t!("menu.move_to_pane"))));
+
+    // Submenu lists only the panes currently showing folders (Q2 and Q3, skipping Q4 on Home).
+    super::popup_menus::highlight_row(cx, &t!("menu.copy_to_pane"));
+    cx.simulate_keystrokes("right");
+    let copy_targets = q0.update(cx, |v, _| {
+        v.context_menu.open.as_ref().map(|m| m.labels_at(1))
+    });
+    let expected_copy = vec![
+        format!("{} — b", t!("quad.quadrant", n = 2)),
+        format!("{} — c", t!("quad.quadrant", n = 3)),
+    ];
+    assert_eq!(copy_targets, Some(expected_copy));
+
+    // Triggering CopyToQuadrant(2) copies one.txt into Q3 (C:\c).
+    run_command(&q0, cx, MenuCommand::CopyToQuadrant(2));
+    wait_shell("copy to Q3", || !shell.ops().is_empty());
+    assert_eq!(
+        shell.ops(),
+        [FileOp::Copy {
+            sources: vec![p(r"C:\a\one.txt")],
+            dest: p(r"C:\c"),
+        }]
+    );
+
+    // Right-clicking a folder offers "Open in pane" listing all three other quadrants (incl. Q4).
+    right_click(&q0, cx, Some(0));
+    let labels = menu_labels(&q0, cx).expect("folder context menu opens");
+    assert!(labels.contains(&format!("{} ›", t!("menu.open_in_pane"))));
+    super::popup_menus::highlight_row(cx, &t!("menu.open_in_pane"));
+    cx.simulate_keystrokes("right");
+    let open_targets = q0.update(cx, |v, _| {
+        v.context_menu.open.as_ref().map(|m| m.labels_at(1))
+    });
+    assert_eq!(
+        open_targets,
+        Some(vec![
+            format!("{} — b", t!("quad.quadrant", n = 2)),
+            format!("{} — c", t!("quad.quadrant", n = 3)),
+            t!("quad.quadrant", n = 4).into_owned(),
+        ])
+    );
+    cx.simulate_keystrokes("escape escape");
+    cx.run_until_parked();
+}

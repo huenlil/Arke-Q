@@ -183,6 +183,11 @@ pub(crate) enum MenuCommand {
     OpenInNewTab,
     /// Folder: open it in the other side of a split tab, splitting the tab when it isn't.
     OpenInSplit,
+    /// Folder: open it as a new tab in a specific quadrant of a multi-pane quad layout.
+    OpenInQuadrant(usize),
+    /// Copy/move selection to a specific quadrant's active folder.
+    CopyToQuadrant(usize),
+    MoveToQuadrant(usize),
     ExtractToFolder,
     ExtractHere,
     /// In an archive: all of it, into a new folder beside the archive.
