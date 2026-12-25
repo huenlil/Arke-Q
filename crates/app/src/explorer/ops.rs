@@ -29,6 +29,7 @@ use crate::shell::{
     Undo,
 };
 
+mod batch_dialog;
 mod batch_names;
 mod clipboard;
 mod create;
@@ -36,6 +37,7 @@ mod rename;
 mod taken_name;
 mod undo;
 
+pub(crate) use batch_dialog::BatchDialog;
 use batch_names::BatchRename;
 pub(crate) use clipboard::CutMarks;
 pub(crate) use create::NewItem;
@@ -81,6 +83,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("tab", RenameNext, Some("RenameBox")),
         KeyBinding::new("shift-tab", RenamePrev, Some("RenameBox")),
     ]);
+    batch_dialog::bind_keys(cx);
 }
 
 /// What to do after an operation finishes.

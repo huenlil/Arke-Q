@@ -221,16 +221,42 @@ impl Explorer {
             }
             return;
         };
-        // Multiple selected with the cursor inside: edit the cursor item, then rename all selected
-        // to
-        // "name (1)", "name (2)", ...
-        let batch: Vec<Arc<str>> = if self.selection.len() > 1 && self.selection.contains(&name) {
-            self.view().map_or_default(|v| {
+        // Multiple selected with the cursor inside: the batch-rename dialog (find & replace,
+        // numbering, preview), starting from the cursor item's name so its defaults give the
+        // old "name (1)", "name (2)", ... outcome.
+        let batch = if self.selection.len() > 1 && self.selection.contains(&name) {
+            let batch: Vec<Arc<str>> = self.view().map_or_default(|v| {
                 v.iter()
                     .filter(|e| self.selection.contains(&e.name))
                     .map(|e| Arc::clone(&e.name))
                     .collect()
-            })
+            });
+            if batch.len() > 1
+                && let Some(dir) = self.current_path().map(Path::to_path_buf)
+            {
+                if self.refused_in_archive(&dir, cx) {
+                    return;
+                }
+                let leaf = arke_core::tree::leaf(&name);
+                let is_dir = self
+                    .view()
+                    .and_then(|v| {
+                        v.iter()
+                            .find(|e| e.name == name)
+                            .map(arke_core::Entry::is_dir_like)
+                    })
+                    .unwrap_or(false);
+                let stem = if is_dir {
+                    leaf.to_owned()
+                } else {
+                    Path::new(leaf)
+                        .file_stem()
+                        .map_or_else(|| leaf.to_owned(), |s| s.to_string_lossy().into_owned())
+                };
+                self.open_batch_rename(dir, batch, stem, window, cx);
+                return;
+            }
+            batch
         } else {
             Vec::new()
         };

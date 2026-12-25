@@ -948,6 +948,11 @@ impl Explorer {
                 None,
                 C::MoveToNewFolder,
             ));
+            entries.push(item(
+                lab("copy_new", t!("menu.copy_to_new_folder")),
+                None,
+                C::CopyToNewFolder,
+            ));
         }
         // Split view: Alt+C / Alt+M are hard to find from the keyboard alone.
         if self.pane.peer.is_some() {

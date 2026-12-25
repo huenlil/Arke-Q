@@ -323,6 +323,9 @@ menu_entries! {
         entry("move_new_folder", Icon::FolderPlus, &["menu.move_to_new_folder"]) => {
             C::MoveToNewFolder => row("move_new").puts_in().takes_away(),
         }
+        entry("copy_new_folder", Icon::FolderPlus, &["menu.copy_to_new_folder"]) => {
+            C::CopyToNewFolder => row("copy_new").puts_in(),
+        }
         entry("panes", Icon::Copy, &["menu.copy_to_other_pane", "menu.move_to_other_pane"])
             .row_only() => {
             C::CopyToPeer => plain().keyed("copy_to_peer"),
@@ -459,7 +462,7 @@ mod tests {
         for key in "open open_as_folder new_tab new_folder new paste paste_shortcut undo view \
                     search_folder pin move_place move_group rename_place hide_place disconnect \
                     eject format cleanup search_network forget secure terminal extract archive \
-                    set_background import_settings move_new_folder panes new_window open_split \
+                    set_background import_settings move_new_folder copy_new_folder panes new_window open_split \
                     paste_into target open_with tags shelf cloud copy_path relative_path reveal \
                     properties more_options remove_recent cut copy rename delete"
             .split_whitespace()

@@ -473,12 +473,12 @@ fn context_menu_items_selection_and_keyboard(cx: &mut TestAppContext) {
     // Multi-item rename is allowed ("name (1)", "name (2)", ...).
     assert_eq!(rename_enabled, Some(true));
 
-    // Copy as path (quoted, one per line) and "Show more options" (background thread).
+    // Copy as path (plain, no quotes by default, one per line) and "Show more options" (background thread).
     run_command(&view, cx, MenuCommand::CopyPath);
     wait_shell("copy path", || shell.clipboard_text.lock().is_some());
     assert_eq!(
         shell.clipboard_text.lock().as_deref(),
-        Some("\"C:\\c\\a.txt\"\r\n\"C:\\c\\b.txt\"")
+        Some("C:\\c\\a.txt\r\nC:\\c\\b.txt")
     );
     // "Show more options": the Windows menu is read in the background on open and placed in the
     // submenu (earlier menus were each read once too).
@@ -547,17 +547,17 @@ fn context_menu_items_selection_and_keyboard(cx: &mut TestAppContext) {
     assert_eq!(labels.first(), Some(&format!("{} ›", t!("menu.new"))));
     cx.simulate_keystrokes("escape");
 
-    // Keyboard: Shift+F10 opens the menu; Down x8 then Enter runs the eighth enabled item (after
-    // "Tags", "Add to favorites" and "Add to shelf"). Cut, copy, rename and delete are in the icon
+    // Keyboard: Shift+F10 opens the menu; Down x9 then Enter runs the ninth enabled item (after
+    // "Copy to new folder", "Tags", "Add to favorites" and "Add to shelf"). Cut, copy, rename and delete are in the icon
     // row, and the keyboard uses their shortcuts.
     *shell.clipboard_text.lock() = None;
     cx.simulate_keystrokes("home down shift-f10");
     assert!(menu_labels(&view, cx).is_some());
-    cx.simulate_keystrokes("down down down down down down down down enter");
+    cx.simulate_keystrokes("down down down down down down down down down enter");
     wait_shell("copy path", || shell.clipboard_text.lock().is_some());
     assert_eq!(
         shell.clipboard_text.lock().as_deref(),
-        Some("\"C:\\c\\a.txt\"")
+        Some("C:\\c\\a.txt")
     );
     assert!(menu_labels(&view, cx).is_none());
 }
