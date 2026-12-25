@@ -907,7 +907,7 @@ impl Workspace {
             // 1+2 / 2+1: a tall pane beside a stacked pair, sharing the quad
             // divider ratios (draggable, double-click resets).
             let width = self.panes_width_hint();
-            let height = window.viewport_size().height - Self::top_rows_height(cx);
+            let height = window.viewport_size().height - self.top_rows_height(cx);
             let col = (width - gap) * clamp_ratio(self.quad_col_ratio);
             let row = (height - gap) * clamp_ratio(self.quad_row_ratio);
             let stacked =
@@ -972,7 +972,7 @@ impl Workspace {
                 .into_any_element()
         } else {
             let width = self.panes_width_hint();
-            let height = window.viewport_size().height - Self::top_rows_height(cx);
+            let height = window.viewport_size().height - self.top_rows_height(cx);
             let col = (width - gap) * clamp_ratio(self.quad_col_ratio);
             let row = (height - gap) * clamp_ratio(self.quad_row_ratio);
             div()
@@ -1105,7 +1105,7 @@ impl Workspace {
                 cx.notify();
             }))
             .on_drag(cx.listener(|this, e: &MouseMoveEvent, window, cx| {
-                let top = Self::top_rows_height(cx);
+                let top = this.top_rows_height(cx);
                 let height = window.viewport_size().height - top;
                 let ratio = (e.position.y - top) / height;
                 this.quad_row_ratio = clamp_ratio(ratio);
@@ -1132,7 +1132,8 @@ impl Workspace {
         let pane_color = self.pane_color(quadrant);
         let content = match self.quadrant_active_ix(quadrant) {
             Some(ix) => self
-                .render_home_in_tab(ix, window, cx)
+                .render_settings_in_tab(ix, window, cx)
+                .or_else(|| self.render_home_in_tab(ix, window, cx))
                 .unwrap_or_else(|| self.tabs[ix].view().clone().into_any_element()),
             None => div().into_any_element(),
         };
