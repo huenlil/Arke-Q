@@ -46,6 +46,7 @@ pub(crate) struct InUseDialog {
     retry: Option<FileOp>,
     skip: Option<FileOp>,
     focus: FocusHandle,
+    focused: bool,
 }
 
 /// Groups the holders of `failed` by process, most items first. Pure, for tests.
@@ -149,6 +150,7 @@ impl Explorer {
             retry,
             skip,
             focus: cx.focus_handle(),
+            focused: false,
         });
         cx.notify();
         true
@@ -206,9 +208,16 @@ impl Explorer {
 
     pub(crate) fn render_inuse(
         &mut self,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
+        if let Some(dialog) = self.inuse_dialog.as_mut()
+            && !dialog.focused
+        {
+            dialog.focused = true;
+            let focus = dialog.focus.clone();
+            window.focus(&focus, cx);
+        }
         let dialog = self.inuse_dialog.as_ref()?;
         let single = dialog.holders.len() == 1;
         let title = t!("inuse.title", op = t!(dialog.verb)).into_owned();
@@ -247,6 +256,7 @@ impl Explorer {
                         label,
                         holder.checked,
                     )
+                    .key_stop()
                     .on_toggle({
                         let this = cx.entity();
                         move |want, _, cx| {
