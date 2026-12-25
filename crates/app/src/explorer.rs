@@ -69,6 +69,9 @@ mod held_up;
 mod hover_info;
 pub(crate) use hover_info::{Facts, HoverInfo, HoverList, Spot};
 mod icons;
+mod inuse_dialog;
+#[cfg(test)]
+pub(crate) use inuse_dialog::InUseAct;
 mod kept_search;
 mod late_files;
 mod layout;
@@ -357,6 +360,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
     scope::bind_keys(cx);
     ops::bind_keys(cx);
     confirm::bind_keys(cx);
+    inuse_dialog::bind_keys(cx);
     tagging::bind_keys(cx);
     conflict_dialog::bind_keys(cx);
     menu::bind_keys(cx);
@@ -1245,6 +1249,8 @@ pub(crate) struct Explorer {
     pub(crate) confirm_dialog: confirm::ConfirmDialog,
     /// The advanced batch-rename dialog, open on this pane (`ops/batch_dialog.rs`).
     pub(crate) batch_dialog: Option<ops::BatchDialog>,
+    /// The file-in-use dialog, open on this pane (`inuse_dialog.rs`).
+    pub(crate) inuse_dialog: Option<inuse_dialog::InUseDialog>,
     /// Items a recycle left because they are too big for the Recycle Bin (or, off Windows, have
     /// no trash where they are), waiting to be asked about with why (the dialog needs a Window;
     /// asked during render, once no other dialog is open).
@@ -1681,6 +1687,7 @@ impl Explorer {
             renders: 0,
             confirm_dialog: confirm::ConfirmDialog::new(),
             batch_dialog: None,
+            inuse_dialog: None,
             too_big_ask: None,
             redirect_ask: None,
             admin_ask: None,
