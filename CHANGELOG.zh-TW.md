@@ -2,6 +2,15 @@
 
 由 `cargo xtask version` 從 `.changeset/` 的檔案產生；英文版是 [CHANGELOG.md](CHANGELOG.md)。
 
+## 1.0.3 (2026-12-25)
+
+### 新功能
+
+- 進階批次改名：多選後按 F2 開 dialog，可 find/replace、編號（名稱前/後、自訂起始、位數補零、分隔符），即時預覽 old→new 並標記重複與已占用名稱，Ctrl+Z 一次還原整批
+- 檔案占用 dialog：刪除、移動或改名因程式占用失敗時，列出占用程式，可 Switch to / Try again，或勾選關閉程式、Skip 占用項目、Retry、Cancel
+- 格子顏色：每格可設顏色或雙色漸層（EdgeBar 主題預設、自訂 hex），以 tint、彩色邊框與漸層分頁列顯示，隨 session、preset 與 .qdr 匯出保存
+- 四格 UI 調整：Settings 在四格模式改為在所屬格內以分頁開啟、不再蓋住整個視窗，主分頁列在四格版面隱藏，Open in split 在四格隱藏（由版面模式取代）
+
 ## 1.0.2 (2026-12-24)
 
 ### 新功能
