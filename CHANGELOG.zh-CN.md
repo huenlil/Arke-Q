@@ -2,6 +2,14 @@
 
 由 `cargo xtask version` 根据 `.changeset/` 中的文件生成；英文版是 [CHANGELOG.md](CHANGELOG.md)。
 
+## 1.0.3 (2026-12-25)
+
+### 新功能
+
+- 进阶批量重命名：多选后按 F2 打开 dialog，可 find/replace、编号（名称前/后、自定义起始、位数补零、分隔符），实时预览 old→new 并标记重复与已占用名称，Ctrl+Z 一次还原整批
+- 文件占用 dialog：删除、移动或重命名因程序占用失败时，列出占用程序，可 Switch to / Try again，或勾选关闭程序、Skip 占用项目、Retry、Cancel
+- 格子颜色：每格可设颜色或双色渐变（EdgeBar 主题预设、自定义 hex），以 tint、彩色边框与渐变标签栏显示，随 session、preset 与 .qdr 导出保存
+
 ## 1.0.2 (2026-12-24)
 
 ### 新功能
