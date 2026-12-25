@@ -1886,23 +1886,23 @@ workspaces.auto:
   sk: "Automaticky si pamätať karty"
   cs: "Automaticky si pamatovat karty"
 workspaces.open_first:
-  en: "Open first when Arke starts"
-  zh-TW: "開啟 Arke 時先開這個"
-  zh-CN: "打开 Arke 时先开这个"
-  de: "Beim Start von Arke zuerst öffnen"
-  es: "Abrir primero al iniciar Arke"
-  pt-BR: "Abrir primeiro ao iniciar o Arke"
-  ja: "Arke の起動時に最初に開く"
-  ru: "Открывать первой при запуске Arke"
-  fr: "Ouvrir en premier au démarrage d’Arke"
-  ko: "Arke 시작 시 먼저 열기"
-  th: "เปิดก่อนเมื่อ Arke เริ่มทำงาน"
-  vi: "Mở đầu tiên khi Arke khởi động"
-  it: "Apri per prima all’avvio di Arke"
-  pl: "Otwieraj jako pierwszy po uruchomieniu Arke"
-  uk: "Відкривати першою під час запуску Arke"
-  sk: "Otvoriť ako prvý pri spustení Arke"
-  cs: "Otevřít jako první při spuštění Arke"
+  en: "Open first when Arke-Q starts"
+  zh-TW: "開啟 Arke-Q 時先開這個"
+  zh-CN: "打开 Arke-Q 时先开这个"
+  de: "Beim Start von Arke-Q zuerst öffnen"
+  es: "Abrir primero al iniciar Arke-Q"
+  pt-BR: "Abrir primeiro ao iniciar o Arke-Q"
+  ja: "Arke-Q の起動時に最初に開く"
+  ru: "Открывать первой при запуске Arke-Q"
+  fr: "Ouvrir en premier au démarrage d’Arke-Q"
+  ko: "Arke-Q 시작 시 먼저 열기"
+  th: "เปิดก่อนเมื่อ Arke-Q เริ่มทำงาน"
+  vi: "Mở đầu tiên khi Arke-Q khởi động"
+  it: "Apri per prima all’avvio di Arke-Q"
+  pl: "Otwieraj jako pierwszy po uruchomieniu Arke-Q"
+  uk: "Відкривати першою під час запуску Arke-Q"
+  sk: "Otvoriť ako prvý pri spustení Arke-Q"
+  cs: "Otevřít jako první při spuštění Arke-Q"
 workspaces.delete_this:
   en: "Delete workspace"
   zh-TW: "刪除工作區"
@@ -3114,59 +3114,59 @@ cmd.open_setup_guide:
   sk: Uvítacia stránka
   cs: Uvítací stránka
 cmd.toggle_takeover:
-  en: Turn “Open folders in Arke” on or off
-  zh-TW: 開啟或關閉「用 Arke 開啟資料夾」
-  zh-CN: 开启或关闭“用 Arke 打开文件夹”
-  de: „Ordner in Arke öffnen“ ein- oder ausschalten
-  es: Activar o desactivar «Abrir carpetas en Arke»
-  pt-BR: Ativar ou desativar “Abrir pastas no Arke”
-  ja: 「フォルダーを Arke で開く」のオン/オフを切り替え
-  ru: Включить или выключить «Открывать папки в Arke»
-  fr: Activer ou désactiver « Ouvrir les dossiers dans Arke »
-  ko: "\"Arke에서 폴더 열기\" 켜기/끄기"
-  th: เปิดหรือปิด “เปิดโฟลเดอร์ใน Arke”
-  vi: Bật hoặc tắt “Mở thư mục bằng Arke”
-  it: Attiva o disattiva «Apri le cartelle in Arke»
-  pl: Włącz lub wyłącz „Otwieraj foldery w Arke”
-  uk: Увімкнути або вимкнути «Відкривати папки в Arke»
-  sk: Zapnúť alebo vypnúť „Otvárať priečinky v Arke“
-  cs: Zapnout nebo vypnout „Otevírat složky v Arke“
+  en: Turn “Open folders in Arke-Q” on or off
+  zh-TW: 開啟或關閉「用 Arke-Q 開啟資料夾」
+  zh-CN: 开启或关闭“用 Arke-Q 打开文件夹”
+  de: „Ordner in Arke-Q öffnen“ ein- oder ausschalten
+  es: Activar o desactivar «Abrir carpetas en Arke-Q»
+  pt-BR: Ativar ou desativar “Abrir pastas no Arke-Q”
+  ja: 「フォルダーを Arke-Q で開く」のオン/オフを切り替え
+  ru: Включить или выключить «Открывать папки в Arke-Q»
+  fr: Activer ou désactiver « Ouvrir les dossiers dans Arke-Q »
+  ko: "\"Arke-Q에서 폴더 열기\" 켜기/끄기"
+  th: เปิดหรือปิด “เปิดโฟลเดอร์ใน Arke-Q”
+  vi: Bật hoặc tắt “Mở thư mục bằng Arke-Q”
+  it: Attiva o disattiva «Apri le cartelle in Arke-Q»
+  pl: Włącz lub wyłącz „Otwieraj foldery w Arke-Q”
+  uk: Увімкнути або вимкнути «Відкривати папки в Arke-Q»
+  sk: Zapnúť alebo vypnúť „Otvárať priečinky v Arke-Q“
+  cs: Zapnout nebo vypnout „Otevírat složky v Arke-Q“
 takeover.now:
-  en: "Open folders in Arke: %{state}"
-  zh-TW: "用 Arke 開啟資料夾：%{state}"
-  zh-CN: "用 Arke 打开文件夹：%{state}"
-  de: "Ordner in Arke öffnen: %{state}"
-  es: "Abrir carpetas en Arke: %{state}"
-  pt-BR: "Abrir pastas no Arke: %{state}"
-  ja: "フォルダーを Arke で開く: %{state}"
-  ru: "Открывать папки в Arke: %{state}"
-  fr: "Ouvrir les dossiers dans Arke : %{state}"
-  ko: "Arke에서 폴더 열기: %{state}"
-  th: "เปิดโฟลเดอร์ใน Arke: %{state}"
-  vi: "Mở thư mục bằng Arke: %{state}"
-  it: "Apri le cartelle in Arke: %{state}"
-  pl: "Otwieraj foldery w Arke: %{state}"
-  uk: "Відкривати папки в Arke: %{state}"
-  sk: "Otvárať priečinky v Arke: %{state}"
-  cs: "Otevírat složky v Arke: %{state}"
+  en: "Open folders in Arke-Q: %{state}"
+  zh-TW: "用 Arke-Q 開啟資料夾：%{state}"
+  zh-CN: "用 Arke-Q 打开文件夹：%{state}"
+  de: "Ordner in Arke-Q öffnen: %{state}"
+  es: "Abrir carpetas en Arke-Q: %{state}"
+  pt-BR: "Abrir pastas no Arke-Q: %{state}"
+  ja: "フォルダーを Arke-Q で開く: %{state}"
+  ru: "Открывать папки в Arke-Q: %{state}"
+  fr: "Ouvrir les dossiers dans Arke-Q : %{state}"
+  ko: "Arke-Q에서 폴더 열기: %{state}"
+  th: "เปิดโฟลเดอร์ใน Arke-Q: %{state}"
+  vi: "Mở thư mục bằng Arke-Q: %{state}"
+  it: "Apri le cartelle in Arke-Q: %{state}"
+  pl: "Otwieraj foldery w Arke-Q: %{state}"
+  uk: "Відкривати папки в Arke-Q: %{state}"
+  sk: "Otvárať priečinky v Arke-Q: %{state}"
+  cs: "Otevírat složky v Arke-Q: %{state}"
 cmd.quit:
-  en: Quit Arke
-  zh-TW: 結束 Arke
-  zh-CN: 退出 Arke
-  de: Arke beenden
-  es: Salir de Arke
-  pt-BR: Sair do Arke
-  ja: Arke を終了
-  ru: Выйти из Arke
-  fr: Quitter Arke
-  ko: Arke 종료
-  th: ออกจาก Arke
-  vi: Thoát Arke
-  it: Esci da Arke
-  pl: Zakończ Arke
-  uk: Вийти з Arke
-  sk: Ukončiť Arke
-  cs: Ukončit Arke
+  en: Quit Arke-Q
+  zh-TW: 結束 Arke-Q
+  zh-CN: 退出 Arke-Q
+  de: Arke-Q beenden
+  es: Salir de Arke-Q
+  pt-BR: Sair do Arke-Q
+  ja: Arke-Q を終了
+  ru: Выйти из Arke-Q
+  fr: Quitter Arke-Q
+  ko: Arke-Q 종료
+  th: ออกจาก Arke-Q
+  vi: Thoát Arke-Q
+  it: Esci da Arke-Q
+  pl: Zakończ Arke-Q
+  uk: Вийти з Arke-Q
+  sk: Ukončiť Arke-Q
+  cs: Ukončit Arke-Q
 cmd.edit_layout:
   en: Edit layout
   zh-TW: 編輯版面
@@ -3438,23 +3438,23 @@ cmd.focus_computer_search:
   sk: Hľadať v tomto počítači
   cs: Hledat v tomto počítači
 cmd.global_search:
-  en: Bring Arke forward and search this PC
-  zh-TW: 叫出 Arke 並搜尋這台電腦
-  zh-CN: 调出 Arke 并搜索这台电脑
-  de: Arke nach vorn holen und diesen PC durchsuchen
-  es: Traer Arke al frente y buscar en este equipo
-  pt-BR: Trazer o Arke para a frente e pesquisar neste computador
-  ja: Arke を前面に出して PC を検索
-  ru: "Вывести Arke на передний план и искать на этом компьютере"
-  fr: "Mettre Arke au premier plan et rechercher dans ce PC"
-  ko: "Arke를 앞으로 가져와 내 PC 검색"
-  th: "นำ Arke มาด้านหน้าและค้นหาพีซีเครื่องนี้"
-  vi: Đưa Arke lên trước và tìm kiếm trong PC này
-  it: Porta Arke in primo piano e cerca in Questo PC
-  pl: Przywołaj Arke i szukaj na tym komputerze
-  uk: Показати Arke й шукати на цьому ПК
-  sk: Preniesť Arke do popredia a hľadať v tomto počítači
-  cs: Přenést Arke do popředí a hledat v tomto počítači
+  en: Bring Arke-Q forward and search this PC
+  zh-TW: 叫出 Arke-Q 並搜尋這台電腦
+  zh-CN: 调出 Arke-Q 并搜索这台电脑
+  de: Arke-Q nach vorn holen und diesen PC durchsuchen
+  es: Traer Arke-Q al frente y buscar en este equipo
+  pt-BR: Trazer o Arke-Q para a frente e pesquisar neste computador
+  ja: Arke-Q を前面に出して PC を検索
+  ru: "Вывести Arke-Q на передний план и искать на этом компьютере"
+  fr: "Mettre Arke-Q au premier plan et rechercher dans ce PC"
+  ko: "Arke-Q를 앞으로 가져와 내 PC 검색"
+  th: "นำ Arke-Q มาด้านหน้าและค้นหาพีซีเครื่องนี้"
+  vi: Đưa Arke-Q lên trước và tìm kiếm trong PC này
+  it: Porta Arke-Q in primo piano e cerca in Questo PC
+  pl: Przywołaj Arke-Q i szukaj na tym komputerze
+  uk: Показати Arke-Q й шукати на цьому ПК
+  sk: Preniesť Arke-Q do popredia a hľadať v tomto počítači
+  cs: Přenést Arke-Q do popředí a hledat v tomto počítači
 cmd.refresh:
   en: Refresh
   zh-TW: 重新整理
