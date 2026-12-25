@@ -407,7 +407,6 @@ const STAYS_LOCAL: &[&str] = &[
     // The bubble every tooltip draws in: a tooltip, not a control.
     "workspace/tooltips.rs tooltip_card",
     "explorer/hover_info.rs card",
-
     // Arke-Q layout-menu pill: icon-and-text pill sized to the tab strip it sits in.
     "workspace/quad.rs layout_menu_button",
 ];

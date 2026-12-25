@@ -1082,7 +1082,10 @@ mod tests {
             parsed.workspaces.get("Old").unwrap().layout_preset(),
             LayoutPreset::ClassicDual
         );
-        let odd = parsed.workspaces.get("Odd").expect("the workspace still loads");
+        let odd = parsed
+            .workspaces
+            .get("Odd")
+            .expect("the workspace still loads");
         assert_eq!(odd.layout_preset(), LayoutPreset::ClassicSingle);
         assert_eq!(odd.tabs[0].quadrant, 0);
     }

@@ -252,7 +252,12 @@ impl Workspace {
             })
             .when(self.is_quad(), |d| {
                 d.when(theme::sidebar_gone(), |d| d.child(Self::window_lead(cx)))
-                    .child(drag_area("title-start", cx).flex_none().w(theme::s_8()).h_full())
+                    .child(
+                        drag_area("title-start", cx)
+                            .flex_none()
+                            .w(theme::s_8())
+                            .h_full(),
+                    )
                     .child(self.layout_menu_button(cx))
                     .child(Self::workspaces_button(cx.entity().downgrade()))
                     .child(

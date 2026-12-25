@@ -727,7 +727,7 @@ fn the_workspace_name_comes_back_with_the_session(cx: &mut TestAppContext) {
             tabs: vec![0, 2],
             other: serde_json::Map::new(),
         }),
-..Session::default()
+        ..Session::default()
     };
     let services = Services {
         fs,

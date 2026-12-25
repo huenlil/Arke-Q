@@ -413,7 +413,6 @@ impl Workspace {
             view.update(cx, |e, cx| e.set_pane_info(info, cx));
         }
         self.note_panes_drawn(cx);
-
     }
 
     /// Tells the panes that came to the front since the last frame, and the ones now behind

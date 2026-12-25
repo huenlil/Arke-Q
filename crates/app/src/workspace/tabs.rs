@@ -361,10 +361,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> usize {
-        let slot = Slot {
-            at,
-            right: false,
-        };
+        let slot = Slot { at, right: false };
         let ix = self.insert_tab_at(path, slot, activate, window, cx);
         if let Some(tab) = self.tabs.get_mut(ix) {
             tab.quadrant = quadrant.min(3);
@@ -1005,7 +1002,6 @@ impl Workspace {
             }
             let key = held_key(tab, key);
             if held.contains(&key) || !held.insert(key) {
-
                 doomed.push(tab.id);
             }
         }
@@ -1089,16 +1085,16 @@ impl Workspace {
         if self.is_quad() {
             self.sort_tabs_for_layout();
         } else {
-        // The flag is already flipped: the count now includes (or leaves out) this tab.
-        let side = self.side_range(self.is_right(ix));
-        let pinned = self.tabs[side.clone()].iter().filter(|t| t.pinned).count();
-        let to = side.start
-            + if self.tabs[ix].pinned {
-                pinned - 1
-            } else {
-                pinned
-            };
-        self.move_tab(ix, to, cx);
+            // The flag is already flipped: the count now includes (or leaves out) this tab.
+            let side = self.side_range(self.is_right(ix));
+            let pinned = self.tabs[side.clone()].iter().filter(|t| t.pinned).count();
+            let to = side.start
+                + if self.tabs[ix].pinned {
+                    pinned - 1
+                } else {
+                    pinned
+                };
+            self.move_tab(ix, to, cx);
         }
         self.sync_locks(cx);
         cx.notify();

@@ -1355,7 +1355,9 @@ impl Workspace {
         let dragged = DraggedTab {
             ix,
             title: title.clone(),
-            page: self.page_title(tab.view().entity_id()).map(|(_, icon)| icon),
+            page: self
+                .page_title(tab.view().entity_id())
+                .map(|(_, icon)| icon),
             root: {
                 let view = tab.view().read(cx);
                 let known = crate::known_places::KnownMap::of(&view.places);

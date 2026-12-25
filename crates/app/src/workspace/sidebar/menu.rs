@@ -213,14 +213,12 @@ pub(super) const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         | A::MoveToGroup { .. }
         | A::WorkspaceAuto { on: false, .. }
         | A::WorkspaceFirst { on: false, .. }
-
         | A::TabColorMenu(_)
         | A::SetTabColor { .. }
         | A::RenamePane(_)
         | A::PaneColorMenu(_)
         | A::SetPaneColor { .. }
         | A::PaneColorCustom(_)
-
         | A::MoreWorkspaces => return None,
     })
 }
@@ -250,6 +248,10 @@ pub(in crate::workspace) enum MenuAt {
 
 /// The `access.*` name of the letter that picks a row, the same as the file list's menu has for
 /// the same command (#795). `None` for the rows that take none: a history folder, a section.
+#[expect(
+    clippy::too_many_lines,
+    reason = "every sidebar action mapped to its access key name"
+)]
 fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
     use SidebarAction as A;
     Some(match action {
@@ -444,9 +446,9 @@ fn menu_group(action: &SidebarAction) -> u8 {
         | A::PaneColorMenu(_) => 4,
         A::SetPaneColor {
             spec: Some(spec), ..
-        } if !spec.starts_with("grad:") => 27,
-        A::SetPaneColor { spec: Some(_), .. } => 28,
-        A::PaneColorCustom(_) | A::SetPaneColor { spec: None, .. } => 29,
+        } if !spec.starts_with("grad:") => 36,
+        A::SetPaneColor { spec: Some(_), .. } => 37,
+        A::PaneColorCustom(_) | A::SetPaneColor { spec: None, .. } => 38,
         A::CloseTab(_)
         | A::CloseOtherTabs(_)
         | A::CloseTabsAfter(_)
@@ -1946,9 +1948,10 @@ impl Workspace {
         // Pinned tabs are spared by both, so offer them only when they would close something.
         let side = self.side_range(self.is_right(ix));
         let others = if self.is_quad() {
-            self.tabs.iter().enumerate().any(|(i, t)| {
-                i != ix && !t.pinned && t.quadrant == self.tabs[ix].quadrant
-            })
+            self.tabs
+                .iter()
+                .enumerate()
+                .any(|(i, t)| i != ix && !t.pinned && t.quadrant == self.tabs[ix].quadrant)
         } else {
             let closes = |mut range: std::ops::Range<usize>| {
                 range.any(|i| i != ix && self.tabs.get(i).is_some_and(|t| !t.pinned))
