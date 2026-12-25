@@ -1935,6 +1935,24 @@ menu.move_to_new_folder:
   uk: Перемістити до нової папки
   sk: Presunúť do nového priečinka
   cs: Přesunout do nové složky
+menu.copy_to_new_folder:
+  en: Copy to new folder
+  zh-TW: 複製到新資料夾
+  zh-CN: 复制到新文件夹
+  de: In neuen Ordner kopieren
+  es: Copiar a carpeta nueva
+  pt-BR: Copiar para nova pasta
+  ja: 新しいフォルダーにコピー
+  ru: "Копировать в новую папку"
+  fr: "Copier vers un nouveau dossier"
+  ko: "새 폴더로 복사"
+  th: "คัดลอกไปยังโฟลเดอร์ใหม่"
+  vi: Sao chép vào thư mục mới
+  it: Copia in nuova cartella
+  pl: Kopiuj do nowego folderu
+  uk: Копіювати до нової папки
+  sk: Kopírovať do nového priečinka
+  cs: Kopírovat do nové složky
 menu.extract_to_other_pane:
   en: Extract to other pane
   zh-TW: 解壓縮到另一個窗格
@@ -3750,6 +3768,24 @@ access.move_new:
   uk: Ї
   sk: D
   cs: D
+access.copy_new:
+  en: "-"
+  zh-TW: "Z"
+  zh-CN: "Z"
+  de: "-"
+  es: "-"
+  pt-BR: "-"
+  ja: "Z"
+  ru: "ь"
+  fr: "-"
+  ko: "Z"
+  th: "Z"
+  vi: "é"
+  it: "-"
+  pl: "-"
+  uk: "-"
+  sk: "-"
+  cs: "-"
 access.new_window:
   en: "E"
   zh-TW: "E"

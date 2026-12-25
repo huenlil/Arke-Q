@@ -1302,6 +1302,8 @@ pub(crate) struct Explorer {
     pub(crate) renders: u64,
     /// The confirmation dialog, open or fading out (`confirm.rs` keeps it).
     pub(crate) confirm_dialog: confirm::ConfirmDialog,
+    /// The advanced batch-rename dialog, open on this pane (`ops/batch_dialog.rs`).
+    pub(crate) batch_dialog: Option<ops::BatchDialog>,
     /// Items a recycle left because they are too big for the Recycle Bin (or, off Windows, have
     /// no trash where they are), waiting to be asked about with why (the dialog needs a Window;
     /// asked during render, once no other dialog is open).
@@ -1744,6 +1746,7 @@ impl Explorer {
             #[cfg(test)]
             renders: 0,
             confirm_dialog: confirm::ConfirmDialog::new(),
+            batch_dialog: None,
             too_big_ask: None,
             redirect_ask: None,
             admin_ask: None,

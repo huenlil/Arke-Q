@@ -605,8 +605,8 @@ fn extract_rows() -> [MenuEntry; 2] {
     ]
 }
 
-/// "Compress" and "Move to new folder", and the rows of a split view.
-fn moving_rows() -> [MenuEntry; 7] {
+/// "Compress", "Move/Copy to new folder", and the rows of a split view.
+fn moving_rows() -> [MenuEntry; 8] {
     use MenuCommand as C;
     [
         item(
@@ -618,6 +618,11 @@ fn moving_rows() -> [MenuEntry; 7] {
             lab("move_new", t!("menu.move_to_new_folder")),
             None,
             C::MoveToNewFolder,
+        ),
+        item(
+            lab("copy_new", t!("menu.copy_to_new_folder")),
+            None,
+            C::CopyToNewFolder,
         ),
         MenuEntry::Separator,
         item(t!("menu.copy_to_other_pane"), KEYED, C::CopyToPeer),

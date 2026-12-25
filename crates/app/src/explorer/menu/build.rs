@@ -944,6 +944,11 @@ impl Explorer {
                 None,
                 C::MoveToNewFolder,
             ));
+            entries.push(item(
+                lab("copy_new", t!("menu.copy_to_new_folder")),
+                None,
+                C::CopyToNewFolder,
+            ));
         }
         // Split view: Alt+C / Alt+M are hard to find from the keyboard alone.
         if self.pane.peer.is_some() {
@@ -1067,8 +1072,8 @@ impl Explorer {
                 [
                     action(lab("cut", t!("menu.cut")), C::Cut, true),
                     action(lab("copy", t!("menu.copy")), C::Copy, true),
-                    // Works on multiple items too: renames all selected to "name (1)",
-                    // "name (2)", ...
+                    // Works on multiple items too: opens the batch-rename dialog
+                    // (find & replace, numbering, preview).
                     action(lab("rename", t!("menu.rename")), C::Rename, true),
                 ]
                 .into_iter()
@@ -1386,6 +1391,7 @@ const fn command_pref(command: MenuCommand) -> Option<&'static str> {
         C::KeepOnDevice | C::FreeUpSpace => Some("cloud"),
         C::AddToShelf | C::TakeOffShelf => Some("shelf"),
         C::MoveToNewFolder => Some("move_new_folder"),
+        C::CopyToNewFolder => Some("copy_new_folder"),
         C::Custom(key) => Some(key),
         _ => None,
     }
@@ -1537,6 +1543,7 @@ const fn puts_in(command: &MenuCommand) -> bool {
             | C::NewFolderIn
             | C::NewFileIn
             | C::MoveToNewFolder
+            | C::CopyToNewFolder
     )
 }
 
@@ -1602,6 +1609,7 @@ const fn not_in_fixed_archive(command: &MenuCommand) -> bool {
                 | C::NewFolderIn
                 | C::NewFileIn
                 | C::MoveToNewFolder
+                | C::CopyToNewFolder
                 | C::MoveToPeer
         )
 }

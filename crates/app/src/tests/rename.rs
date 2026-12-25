@@ -97,10 +97,9 @@ fn everything_selected_first_thing_is_renamed(cx: &mut TestAppContext) {
     });
     cx.simulate_keystrokes("f2");
     view.update(cx, |v, _| {
-        let renaming = v.renaming.as_ref().expect("the box is open");
-        assert_eq!(&*renaming.name, "a.jpg");
-        assert_eq!(renaming.batch.len(), 3);
+        assert!(v.batch_dialog.is_some(), "the batch rename dialog is open");
     });
+    cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("trip");
     cx.simulate_keystrokes("enter");
     wait_until(cx, &view, "all renamed", |v| {
@@ -338,9 +337,9 @@ fn a_new_folder_shows_without_a_change_notice(cx: &mut TestAppContext) {
     }
 }
 
-/// Multi-item rename: items keep their extensions and are sent as one operation. A folder, a
-/// .jpg and a .png can all take the name, so none is numbered, as in File Explorer (#1173); the
-/// numbering itself is tested in `ops/batch_names.rs`.
+/// Multi-item rename opens the batch-rename dialog; its defaults (base name, numbering
+/// after) give "name (1)", "name (2)", … with each item's extension kept, sent as one
+/// operation. The pattern logic is tested in `ops/batch_dialog.rs`.
 #[gpui::test]
 fn renaming_several_items_names_them_all(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
@@ -361,7 +360,7 @@ fn renaming_several_items_names_them_all(cx: &mut TestAppContext) {
     wait_watcher(&fs, dir_path);
     // Album, a.jpg, b.png: select the first three with the cursor on b.png.
     cx.simulate_keystrokes("down shift-down shift-down f2 ctrl-a");
-    cx.simulate_input("trip.jpg");
+    cx.simulate_input("trip");
     cx.simulate_keystrokes("enter");
     wait_shell("batch rename", || !shell.ops().is_empty());
     let b = PathBuf::from(r"C:b");
@@ -369,17 +368,16 @@ fn renaming_several_items_names_them_all(cx: &mut TestAppContext) {
         shell.ops(),
         [FileOp::RenameMany {
             items: vec![
-                (b.join("album"), "trip".into()),
-                (b.join("a.jpg"), "trip.jpg".into()),
-                (b.join("b.png"), "trip.png".into()),
+                (b.join("album"), "trip (1)".into()),
+                (b.join("a.jpg"), "trip (2).jpg".into()),
+                (b.join("b.png"), "trip (3).png".into()),
             ],
         }]
     );
 }
 
-/// #2150: several items renamed to a name whose numbers are partly taken pass over those without
-/// a question, as in File Explorer; also a number only a hidden item has, which the list doesn't
-/// show.
+/// The batch-rename dialog flags a name already in the folder and refuses to apply until it
+/// is fixed (here "new (1).dat" is taken), instead of silently passing over it.
 #[gpui::test]
 #[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn renaming_several_items_passes_over_taken_numbers(cx: &mut TestAppContext) {
@@ -406,21 +404,14 @@ fn renaming_several_items_passes_over_taken_numbers(cx: &mut TestAppContext) {
         ["a.dat", "b.dat", "new (1).dat"]
     );
     cx.simulate_keystrokes("down shift-down f2 ctrl-a");
-    cx.simulate_input("new.dat");
+    cx.simulate_input("new");
     cx.simulate_keystrokes("enter");
-    wait_until(cx, &view, "renamed", |v| {
-        selected_names(v) == ["new (3).dat", "new (4).dat"]
-    });
-    assert_eq!(
-        shell.ops(),
-        [FileOp::RenameMany {
-            items: vec![
-                (dir_path.join("a.dat"), "new (3).dat".into()),
-                (dir_path.join("b.dat"), "new (4).dat".into()),
-            ],
-        }]
-    );
-    assert_eq!(view.update(cx, |v, _| v.confirm_title()), None);
+    cx.run_until_parked();
+    // "new (1).dat" is taken: nothing was renamed and the dialog is still open.
+    assert!(shell.ops().is_empty());
+    assert!(view.update(cx, |v, _| v.batch_dialog.is_some()));
+    cx.simulate_keystrokes("escape");
+    assert!(view.update(cx, |v, _| v.batch_dialog.is_none()));
 }
 
 /// #89: a slow second click on the name of the only selected item renames it once the

@@ -392,14 +392,15 @@ pub(crate) enum FileIcons {
     System,
 }
 
-/// How "Copy path" writes a path to the clipboard (#408 #391).
+/// How "Copy path" writes a path to the clipboard (#408 #391). Plain by default: no quotes
+/// around the path (Arke-Q issue #2); quotes and slashes stay a Settings choice.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum CopyPathStyle {
     /// `"C:\a\b"`: in quotes, as File Explorer's "Copy as path" writes it.
-    #[default]
     Quoted,
     /// `C:\a\b`: as it is, without quotes.
+    #[default]
     Plain,
     /// `C:/a/b`: without quotes, with forward slashes.
     Slash,
@@ -413,6 +414,15 @@ impl CopyPathStyle {
             Self::Plain => path.to_owned(),
             Self::Slash => path.replace('\\', "/"),
         }
+    }
+
+    /// Several paths, one per line, each written as [`Self::format`] writes it.
+    pub(crate) fn format_many<'a>(self, paths: impl IntoIterator<Item = &'a str>) -> String {
+        paths
+            .into_iter()
+            .map(|path| self.format(path))
+            .collect::<Vec<_>>()
+            .join("\r\n")
     }
 }
 
@@ -3593,14 +3603,24 @@ mod tests {
         assert!(!off.remember_folders && !off.home_recent_files && off.remember_commands);
     }
 
-    /// "Copy path" keeps its quotes unless the setting says otherwise (#408 #391).
+    /// "Copy path" writes the path plain, without quotes, unless the setting says otherwise
+    /// (#408 #391; Arke-Q issue #2).
     #[test]
     fn copy_path_styles_write_paths_as_named() {
         assert_eq!(CopyPathStyle::Quoted.format(r"C:\a b\c"), r#""C:\a b\c""#);
         assert_eq!(CopyPathStyle::Plain.format(r"C:\a b\c"), r"C:\a b\c");
         assert_eq!(CopyPathStyle::Slash.format(r"C:\a b\c"), "C:/a b/c");
+        // One path, spaces and all, and several at once: no quotes by default.
+        assert_eq!(
+            CopyPathStyle::default().format(r"C:\terry\Misc Outside"),
+            r"C:\terry\Misc Outside"
+        );
+        assert_eq!(
+            CopyPathStyle::default().format_many([r"C:\a b", r"D:\c"]),
+            "C:\\a b\r\nD:\\c"
+        );
         let old = parse_settings(b"{}", Path::new("settings.json")).unwrap();
-        assert_eq!(old.copy_path_style, CopyPathStyle::Quoted);
+        assert_eq!(old.copy_path_style, CopyPathStyle::Plain);
         let slash = parse_settings(
             br#"{"copy_path_style": "slash"}"#,
             Path::new("settings.json"),

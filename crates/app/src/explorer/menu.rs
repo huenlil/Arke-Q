@@ -225,6 +225,8 @@ pub(crate) enum MenuCommand {
     Compress,
     /// Move the selection into a new folder.
     MoveToNewFolder,
+    /// Copy the selection into a new folder.
+    CopyToNewFolder,
     /// Split view: copy the selection to the other pane's folder (Alt+C).
     CopyToPeer,
     /// Split view: move the selection to the other pane's folder (Alt+M).
@@ -392,7 +394,7 @@ pub(crate) const fn glyph_for(command: MenuCommand) -> Option<Icon> {
             Icon::Trash
         }
         C::CopyPath | C::CopyRelativePath => Icon::CopyPath,
-        C::NewFolder | C::NewFolderIn | C::MoveToNewFolder => Icon::FolderPlus,
+        C::NewFolder | C::NewFolderIn | C::MoveToNewFolder | C::CopyToNewFolder => Icon::FolderPlus,
         C::Undo => Icon::Undo,
         C::Redo => Icon::Redo,
         C::OpenTerminal => Icon::Terminal,

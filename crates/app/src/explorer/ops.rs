@@ -38,8 +38,11 @@ use crate::shell::{
 use crate::tags::TagUndo;
 use crate::text_input::{InputEvent, TextInput};
 
+mod batch_dialog;
 mod batch_names;
 mod taken_name;
+
+pub(crate) use batch_dialog::BatchDialog;
 
 use batch_names::BatchRename;
 use taken_name::Instead;
@@ -92,6 +95,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
     ]);
     // Also where no file list has the keyboard but files can be deleted or restored; the window
     // hands them to its active pane there (`workspace/render.rs`).
+    batch_dialog::bind_keys(cx);
     for place in UNDO_CONTEXTS {
         let place = Some(*place);
         cx.bind_keys([
@@ -3078,16 +3082,42 @@ impl Explorer {
             }
             return;
         };
-        // Multiple selected with the cursor inside: edit the cursor item, then rename all selected
-        // to
-        // "name (1)", "name (2)", ...
-        let batch: Vec<Arc<str>> = if self.selection.len() > 1 && self.selection.contains(&name) {
-            self.view().map_or_default(|v| {
+        // Multiple selected with the cursor inside: the batch-rename dialog (find & replace,
+        // numbering, preview), starting from the cursor item's name so its defaults give the
+        // old "name (1)", "name (2)", ... outcome.
+        let batch = if self.selection.len() > 1 && self.selection.contains(&name) {
+            let batch: Vec<Arc<str>> = self.view().map_or_default(|v| {
                 v.iter()
                     .filter(|e| self.selection.contains(&e.name))
                     .map(|e| Arc::clone(&e.name))
                     .collect()
-            })
+            });
+            if batch.len() > 1
+                && let Some(dir) = self.current_path().map(Path::to_path_buf)
+            {
+                if self.refused_in_archive(&dir, cx) {
+                    return;
+                }
+                let leaf = arke_core::tree::leaf(&name);
+                let is_dir = self
+                    .view()
+                    .and_then(|v| {
+                        v.iter()
+                            .find(|e| e.name == name)
+                            .map(arke_core::Entry::is_dir_like)
+                    })
+                    .unwrap_or(false);
+                let stem = if is_dir {
+                    leaf.to_owned()
+                } else {
+                    Path::new(leaf)
+                        .file_stem()
+                        .map_or_else(|| leaf.to_owned(), |s| s.to_string_lossy().into_owned())
+                };
+                self.open_batch_rename(dir, batch, stem, window, cx);
+                return;
+            }
+            batch
         } else {
             Vec::new()
         };
@@ -3746,11 +3776,11 @@ impl Explorer {
         }
     }
 
-    /// "Move to new folder": creates a folder here, moves the selection into it, then starts
-    /// renaming it.
-    /// Both steps run in order on one background thread. Ctrl+Z undoes the move and takes the
-    /// folder away again.
-    pub(super) fn move_into_new_folder(&mut self, cx: &mut Context<Self>) {
+    /// "Move/Copy to new folder": creates a folder here, moves (or copies) the selection into
+    /// it, then starts renaming it.
+    /// Both steps run in order on one background thread. Ctrl+Z undoes the transfer and takes
+    /// the folder away again.
+    pub(super) fn gather_into_new_folder(&mut self, copy: bool, cx: &mut Context<Self>) {
         if self.search.mode {
             return;
         }
@@ -3786,9 +3816,11 @@ impl Explorer {
             parent: parent.clone(),
             name: name.clone(),
         };
-        let mut mv = FileOp::Move {
-            sources,
-            dest: parent.join(&name),
+        let dest = parent.join(&name);
+        let mut mv = if copy {
+            FileOp::Copy { sources, dest }
+        } else {
+            FileOp::Move { sources, dest }
         };
         let shell = Arc::clone(&self.services.shell);
         let env = self.job_env(false, cx);
@@ -3797,7 +3829,7 @@ impl Explorer {
         self.running.start();
         self.notice.text = None;
         let (job, progress) = self.track_op(mv.verb(), mv.subject(), mv.listed(), cx);
-        spawn_thread("move-to-new-folder", move || {
+        spawn_thread("into-new-folder", move || {
             let (created, made) = shell.file_op_tracked(&create, owner, &progress);
             if let Err(error) = created {
                 deliver(
@@ -3815,7 +3847,7 @@ impl Explorer {
             }
             // Into the folder just made, never one by its name that the list doesn't show.
             let mut into_new = None;
-            if let FileOp::Move { dest, .. } = &mut mv {
+            if let FileOp::Move { dest, .. } | FileOp::Copy { dest, .. } = &mut mv {
                 *dest = made_item(made.as_ref(), dest);
                 into_new = Some(dest.clone());
             }

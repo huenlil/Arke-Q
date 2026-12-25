@@ -239,7 +239,10 @@ mod access_tests {
 
     /// No key for these: every letter of their words was taken by something they share a menu
     /// with.
-    const NO_KEY: [(&str, &str); 18] = [
+    const NO_KEY: [(&str, &str); 28] = [
+        ("en", "copy_new"),
+        ("sk", "copy_new"),
+        ("cs", "copy_new"),
         ("en", "tags"),
         ("de", "tags"),
         ("ru", "tags"),
@@ -258,6 +261,13 @@ mod access_tests {
         ("fr", "move_group"),
         ("it", "move_group"),
         ("vi", "move_group"),
+        ("de", "copy_new"),
+        ("es", "copy_new"),
+        ("pt-BR", "copy_new"),
+        ("fr", "copy_new"),
+        ("it", "copy_new"),
+        ("pl", "copy_new"),
+        ("uk", "copy_new"),
     ];
 
     /// The own items each menu can show at once, by their `access.*` key. An item that never shows
@@ -268,49 +278,49 @@ mod access_tests {
     const MENUS: &[(&str, &str)] = &[
         (
             "folder",
-            "open open_tab new search_folder fav_add terminal compress move_new new_window tags \
+            "open open_tab new search_folder fav_add terminal compress move_new copy_new new_window tags \
          shelf copy_path reveal props more new_folder cut copy rename delete copy_rel link keep \
          free",
         ),
         (
             "folder_rm",
-            "open open_tab new search_folder fav_remove terminal compress move_new new_window \
+            "open open_tab new search_folder fav_remove terminal compress move_new copy_new new_window \
          tags shelf copy_path reveal props more new_folder cut copy rename delete copy_rel link \
          keep free",
         ),
         (
             "file_archive",
-            "open compress move_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
+            "open compress move_new copy_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
          copy rename delete extract_to extract_here copy_rel link keep free",
         ),
         (
             "file_archive_rm",
-            "open compress move_new choose_app fav_file_remove tags shelf copy_path reveal props more \
+            "open compress move_new copy_new choose_app fav_file_remove tags shelf copy_path reveal props more \
          cut copy rename delete extract_to extract_here copy_rel link keep free",
         ),
         (
             "files_archives",
-            "open compress move_new tags shelf copy_path reveal props more cut copy rename delete \
+            "open compress move_new copy_new tags shelf copy_path reveal props more cut copy rename delete \
          extract_each extract_here copy_rel keep free",
         ),
         (
             "file_image",
-            "open compress move_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
+            "open compress move_new copy_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
          copy rename delete set_bg copy_rel link keep free",
         ),
         (
             "file_image_rm",
-            "open compress move_new choose_app fav_file_remove tags shelf copy_path reveal props more \
+            "open compress move_new copy_new choose_app fav_file_remove tags shelf copy_path reveal props more \
          cut copy rename delete set_bg copy_rel link keep free",
         ),
         (
             "file_json",
-            "open compress move_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
+            "open compress move_new copy_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
          copy rename delete import copy_rel link keep free",
         ),
         (
             "file_lnk",
-            "open compress move_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
+            "open compress move_new copy_new choose_app fav_file_add tags shelf copy_path reveal props more cut \
          copy rename delete file_location copy_rel link keep free",
         ),
         (
@@ -440,7 +450,7 @@ mod access_tests {
          fav_file_add=sidebar.add_favorite fav_file_remove=sidebar.remove_favorite \
          terminal=menu.open_terminal extract_to=menu.extract_to extract_each=menu.extract_each \
          extract_here=menu.extract_here set_bg=menu.set_background \
-         import=menu.import_settings compress=menu.compress move_new=menu.move_to_new_folder \
+         import=menu.import_settings compress=menu.compress move_new=menu.move_to_new_folder copy_new=menu.copy_to_new_folder \
          new_window=menu.open_new_window link=menu.go_to_link_target \
          file_location=menu.open_file_location choose_app=menu.open_with_menu \
          choose_other=menu.choose_another_app \

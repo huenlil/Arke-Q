@@ -469,6 +469,15 @@ const SURFACES: &[Surface] = &[
         sources: &["dialog:settings-reset-dialog"],
     },
     Surface {
+        name: "batch rename",
+        kind: Kind::Dialog,
+        open: |ws, cx| {
+            on_a_file(ws, cx);
+            cx.simulate_keystrokes("shift-down f2");
+        },
+        sources: &["dialog:batch-rename"],
+    },
+    Surface {
         name: "command palette",
         kind: Kind::Dialog,
         open: |ws, cx| {
@@ -1182,7 +1191,8 @@ fn check_menu(
         };
         // A menu with access keys (a Windows menu's underlined letters) has one on every item,
         // but for one whose every letter another row has (`NO_KEY` in `explorer/menu/access.rs`).
-        let keyless = |n: &Node<'_>| n.label() == t!("tag.list");
+        let keyless =
+            |n: &Node<'_>| n.label() == t!("tag.list") || n.label() == t!("menu.copy_to_new_folder");
         if all.iter().any(|n| access(n).is_some()) {
             for item in all.iter().filter(|n| access(n).is_none() && !keyless(n)) {
                 problems.push(format!("{} tells no access key", desc(item)));
@@ -1446,6 +1456,7 @@ keyboard_reach_tests! {
     #[cfg_attr(not(windows), ignore = "the uninstaller is Windows only")]
     remove_arke_by_keyboard => "remove Arke",
     reset_settings_by_keyboard => "reset settings",
+    batch_rename_by_keyboard => "batch rename",
     command_palette_by_keyboard => "command palette",
     highlights_by_keyboard => "highlights",
     tag_list_by_keyboard => "list of tags",
