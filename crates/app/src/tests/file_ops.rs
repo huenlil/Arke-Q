@@ -538,8 +538,8 @@ fn failed_delete_names_the_program_and_retries_only_what_failed(cx: &mut TestApp
     shell.fail_delete.lock().clear();
     cx.update(|window, cx| {
         view.update(cx, |v, cx| {
-            v.inuse_act(crate::explorer::InUseAct::Retry, window, cx)
-        })
+            v.inuse_act(crate::explorer::InUseAct::Retry, window, cx);
+        });
     });
     wait_until(cx, &view, "retried", |v| {
         v.running.count() == 0 && names(v).is_empty()
