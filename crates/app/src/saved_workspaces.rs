@@ -379,6 +379,7 @@ impl Workspaces {
     /// Saves `tabs` under `name`. An existing workspace of that name (any case) is replaced in
     /// place, keeping its spot in the list, its icon and color and whether it keeps up with its
     /// window; a new one does. Tabs without a folder are not saved.
+    #[cfg(test)]
     pub(crate) fn save(
         &mut self,
         name: &str,

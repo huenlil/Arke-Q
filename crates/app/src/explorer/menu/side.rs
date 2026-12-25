@@ -134,6 +134,7 @@ fn entry_of(row: SideRow) -> MenuEntry {
         return MenuEntry::Item(MenuItem {
             access: row.access,
             glyph: row.icon,
+            swatch: row.swatch,
             checked: row.checked,
             danger: row.danger,
             ..text_row(row.label, shortcut, row.command, true)

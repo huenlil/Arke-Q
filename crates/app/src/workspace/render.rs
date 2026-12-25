@@ -13,14 +13,14 @@ use gpui::{
 use super::sidebar::SidebarAction;
 use super::tooltips::{note_drop, note_menu_open};
 use super::{
-    ClearShelf, CompareFolders, CycleLayout, DraggedTab, DuplicateTab, FocusNextQuadrant,
-    FocusPrevQuadrant, FocusQuadrant1, FocusQuadrant2, FocusQuadrant3, FocusQuadrant4, GoHome,
-    LayoutClassicDual, LayoutClassicSingle, LayoutQuadColumns, LayoutQuadGrid,
-    LayoutTripleColumns, LayoutTripleLeft, LayoutTripleRight, MoveTabNextQuadrant,
-    MoveTabPrevQuadrant, OpenPalette, OpenSetupGuide, OpenTerminal, OpenWorkspaces,
-    SameFolderInOtherPane, SelectDifferences, ShelfCopyHere, ShelfMoveHere, SwapPanes,
-    ToggleSplit, ToggleSyncBrowsing, Workspace, drag_area, sidebar, strip_drag_area, tabmove,
-    tabstrip,
+    ClearShelf, CompareFolders, CycleLayout, DraggedTab, DuplicateTab, ExportQdrPreset,
+    FocusNextQuadrant, FocusPrevQuadrant, FocusQuadrant1, FocusQuadrant2, FocusQuadrant3,
+    FocusQuadrant4, GoHome, ImportQdrPreset, LayoutClassicDual, LayoutClassicSingle,
+    LayoutQuadColumns, LayoutQuadGrid, LayoutTripleColumns, LayoutTripleLeft, LayoutTripleRight,
+    MoveTabNextQuadrant, MoveTabPrevQuadrant, OpenPalette, OpenSetupGuide, OpenTerminal,
+    OpenWorkspaces, SameFolderInOtherPane, SelectDifferences, ShelfCopyHere, ShelfMoveHere,
+    SwapPanes, ToggleSplit, ToggleSyncBrowsing, Workspace, drag_area, sidebar, strip_drag_area,
+    tabmove, tabstrip,
 };
 use crate::a11y::A11yExt as _;
 use crate::settings::{LayoutPreset, SettingsStore};
@@ -273,6 +273,12 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|this, _: &OpenWorkspaces, window, cx| {
                 this.open_workspaces(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ImportQdrPreset, window, cx| {
+                this.import_qdr_preset(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ExportQdrPreset, _, cx| {
+                this.export_qdr_current(cx);
             }))
             .on_action(cx.listener(Self::toggle_takeover))
             .on_action(|_: &super::Quit, _, cx| crate::tray::quit(cx))

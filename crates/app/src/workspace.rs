@@ -200,7 +200,7 @@ actions!(
         /// Quad: moves the active tab to the next quadrant (Ctrl+Alt+Shift+Right).
         MoveTabNextQuadrant,
         /// Quad: moves the active tab to the previous quadrant (Ctrl+Alt+Shift+Left).
-        MoveTabPrevQuadrant
+        MoveTabPrevQuadrant,
     ]
 );
 

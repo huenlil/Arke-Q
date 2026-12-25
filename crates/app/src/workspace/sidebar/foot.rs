@@ -858,6 +858,11 @@ impl Workspace {
             t!("workspaces.save_tabs"),
             SidebarAction::SaveWorkspace,
         ));
+        items.push(row(t!("workspaces.qdr_import"), SidebarAction::ImportQdr));
+        items.push(row(
+            t!("workspaces.qdr_export_current"),
+            SidebarAction::ExportQdrCurrent,
+        ));
         items
     }
 
@@ -950,6 +955,10 @@ impl Workspace {
         items.push(row(
             t!("sidebar.change_icon"),
             SidebarAction::WorkspaceIcon(name.clone()),
+        ));
+        items.push(row(
+            t!("workspaces.qdr_export"),
+            SidebarAction::ExportQdrSaved(name.clone()),
         ));
         items.push(row(
             t!("workspaces.delete_this"),
