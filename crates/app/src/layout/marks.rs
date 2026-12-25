@@ -37,8 +37,11 @@ pub(crate) enum Mark {
     SidebarFoot,
     /// The active pane's bar: a place of the navigation group.
     PaneBar,
-    /// The other pane's bar, in a split tab: the editor draws the same bar there, following.
-    OtherPaneBar,
+    /// Another pane's bar (the other side of a split tab, or a non-active quadrant in a quad
+    /// layout, keyed by quadrant): the editor draws the same bar there, following. Keyed so
+    /// quad's three non-active quadrants each keep their own place instead of overwriting
+    /// one another.
+    OtherPaneBar(Option<usize>),
     /// A button on the editor's own bar: where its label shows while the pointer is on it.
     Tile(Item),
     /// The editor's dock, under the window's content.

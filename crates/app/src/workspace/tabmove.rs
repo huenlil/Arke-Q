@@ -40,6 +40,8 @@ pub(crate) struct MovedTab {
     /// The name a pinned tab was given.
     name: Option<String>,
     synced: bool,
+    /// Quad layouts: the quadrant it came from (a classic window keeps it for later).
+    quadrant: usize,
 }
 
 impl MovedTab {
@@ -417,6 +419,7 @@ impl Workspace {
             pinned: tab.pinned,
             name: tab.name.clone().filter(|_| tab.pinned),
             synced: tab.pair.synced && panes.len() > 1,
+            quadrant: tab.quadrant,
             panes,
         })
     }
@@ -436,7 +439,26 @@ impl Workspace {
         let Some(first) = moved.first_folder().map(Path::to_path_buf) else {
             return;
         };
-        let ix = self.insert_tab_at(first, slot, true, window, cx);
+        let quadrant = if self.is_quad() {
+            if slot.at == 0 {
+                self.tabs.first().map_or(0, |t| t.quadrant)
+            } else if slot.at >= self.tabs.len() {
+                self.quad_active_quadrant
+            } else {
+                self.tabs[slot.at - 1].quadrant
+            }
+        } else {
+            moved.quadrant
+        };
+        let ix = if self.is_quad() {
+            self.insert_tab_in_quadrant(first, quadrant, slot.at, true, window, cx)
+        } else {
+            let ix = self.insert_tab_at(first, slot, true, window, cx);
+            if let Some(tab) = self.tabs.get_mut(ix) {
+                tab.quadrant = quadrant;
+            }
+            ix
+        };
         let id = self.tabs[ix].id;
         if moved.pinned {
             self.tabs[ix].pinned = true;
@@ -473,8 +495,14 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if let Some(second) = moved.panes.get(1) {
-            // On top it goes to both sides, or becomes two tabs (`settle_tabs`).
-            self.split_tab(ix, second.path.clone(), window, cx);
+            if self.is_quad() {
+                let quadrant = self.tabs[ix].quadrant;
+                let at = self.quadrant_span(quadrant).1;
+                self.insert_tab_in_quadrant(second.path.clone(), quadrant, at, false, window, cx);
+            } else {
+                // On top it goes to both sides, or becomes two tabs (`settle_tabs`).
+                self.split_tab(ix, second.path.clone(), window, cx);
+            }
         }
         let Some(tab) = self.tabs.get_mut(ix) else {
             return;
@@ -499,7 +527,17 @@ impl Workspace {
             window.remove_window();
             return;
         }
-        self.take_tab(ix, cx);
+        if self.is_quad() && self.quadrant_tabs(self.tabs[ix].quadrant).len() <= 1 {
+            let quadrant = self.tabs[ix].quadrant;
+            let at = self.quadrant_span(quadrant).1;
+            self.insert_tab_in_quadrant(super::home(), quadrant, at, false, window, cx);
+            let Some(ix) = self.tabs.iter().position(|t| t.id == id) else {
+                return;
+            };
+            self.take_tab(ix, cx);
+        } else {
+            self.take_tab(ix, cx);
+        }
         self.focus_active(window, cx);
         cx.notify();
     }

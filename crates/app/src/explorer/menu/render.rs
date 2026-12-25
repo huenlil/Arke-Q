@@ -816,6 +816,7 @@ impl Explorer {
             submenu,
             command,
             glyph,
+            swatch,
             pin,
             tag,
         }) = RowParts::of(entry)
@@ -947,6 +948,7 @@ impl Explorer {
                 ))
             })
             .children(mark)
+            .children(swatch.map(row_swatch))
             .child(
                 div()
                     .flex_1()
@@ -1001,6 +1003,8 @@ struct RowParts {
     /// Submenu rows have no command; clicking opens the submenu.
     command: Option<MenuCommand>,
     glyph: Option<Icon>,
+    /// Color/gradient preview swatch beside the label.
+    swatch: Option<super::MenuSwatch>,
     /// Windows menu items: pin key (row shows a pin on the right).
     pin: Option<String>,
     /// A tag's row: its color.
@@ -1105,6 +1109,7 @@ impl RowParts {
                 submenu: false,
                 command: Some(it.command),
                 glyph: it.glyph,
+                swatch: it.swatch,
                 pin: it.pin.clone(),
                 tag: it.tag,
             }),
@@ -1128,10 +1133,36 @@ impl RowParts {
                 submenu: true,
                 command: None,
                 glyph: *glyph,
+                swatch: None,
                 pin: pin.clone(),
                 tag: None,
             }),
         }
+    }
+}
+
+/// Color or gradient preview swatch beside a submenu row label.
+fn row_swatch(swatch: super::MenuSwatch) -> gpui::Div {
+    match swatch {
+        super::MenuSwatch::Solid(color) => div()
+            .flex_none()
+            .size(theme::s_12())
+            .rounded(theme::R_FULL)
+            .border_1()
+            .border_color(theme::line_strong())
+            .bg(color),
+        super::MenuSwatch::Gradient(from, to) => div()
+            .flex_none()
+            .w(crate::theme::scaled_px(22.))
+            .h(theme::s_12())
+            .rounded(theme::R_FULL)
+            .border_1()
+            .border_color(theme::line_strong())
+            .bg(gpui::linear_gradient(
+                90.,
+                gpui::linear_color_stop(from, 0.),
+                gpui::linear_color_stop(to, 1.),
+            )),
     }
 }
 

@@ -1,0 +1,652 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
+//! GPUI tests for the Q-Dir quad layouts: entering/leaving quad without losing tabs,
+//! per-quadrant tab scope, and folder presets carrying the layout.
+
+use super::*;
+use crate::saved_workspaces::WorkspaceStore;
+use crate::settings::LayoutPreset;
+
+fn p(path: &str) -> PathBuf {
+    PathBuf::from(path)
+}
+
+/// Each quadrant's tab folders, from the session snapshot (the saved form of the window).
+fn quadrants(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> [Vec<PathBuf>; 4] {
+    let snapshot = ws.update(cx, |ws, cx| ws.session_snapshot(cx));
+    let mut out: [Vec<PathBuf>; 4] = Default::default();
+    for tab in &snapshot.tabs {
+        out[tab.quadrant.min(3)].extend(tab.panes.iter().cloned());
+    }
+    out
+}
+
+fn open_tab(ws: &Entity<Workspace>, cx: &mut VisualTestContext, path: &str) {
+    ws.update_in(cx, |ws, window, cx| {
+        let at = ws.tab_views().count();
+        ws.open_tab(p(path), at, true, window, cx);
+    });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn entering_quad_fills_quadrants_and_leaving_keeps_every_tab(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b"] {
+        fs.insert_many(dir, 1);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    open_tab(&ws, cx, r"C:\b");
+
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+    });
+    cx.run_until_parked();
+    let snapshot = ws.update(cx, |ws, cx| ws.session_snapshot(cx));
+    assert_eq!(snapshot.pane_layout, Some(LayoutPreset::QuadGrid));
+    // Both tabs survive in quadrant 1; the other quadrants got a tab each.
+    let groups = quadrants(&ws, cx);
+    assert_eq!(groups[0], [p(r"C:\a"), p(r"C:\b")]);
+    assert!(groups[1..].iter().all(|g| g.len() == 1), "{groups:?}");
+    // Each quadrant has exactly one active tab marked.
+    for quadrant in 0..4 {
+        assert_eq!(
+            snapshot
+                .tabs
+                .iter()
+                .filter(|t| t.quadrant == quadrant && t.quad_active)
+                .count(),
+            1,
+            "quadrant {quadrant}"
+        );
+    }
+
+    // Leaving quad keeps every tab; coming back restores the grouping.
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::ClassicSingle, window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(ws.update(cx, |ws, _| ws.tab_views().count()), 5);
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadColumns, window, cx);
+    });
+    cx.run_until_parked();
+    let groups = quadrants(&ws, cx);
+    assert_eq!(groups[0], [p(r"C:\a"), p(r"C:\b")]);
+    assert!(groups[1..].iter().all(|g| g.len() == 1), "{groups:?}");
+}
+
+#[gpui::test]
+fn quad_tab_commands_stay_in_the_active_quadrant(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b", r"C:\c"] {
+        fs.insert_many(dir, 1);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    open_tab(&ws, cx, r"C:\b");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+        ws.focus_quadrant(0, window, cx);
+    });
+    cx.run_until_parked();
+
+    // Ctrl+Tab cycles quadrant 1's two tabs, never into another quadrant.
+    let active_path = |ws: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        ws.update(cx, |ws, cx| {
+            ws.active_view()
+                .read(cx)
+                .display_path()
+                .map(Path::to_path_buf)
+        })
+    };
+    assert_eq!(active_path(&ws, cx), Some(p(r"C:\b")));
+    cx.simulate_keystrokes("ctrl-tab");
+    cx.run_until_parked();
+    assert_eq!(active_path(&ws, cx), Some(p(r"C:\a")));
+    cx.simulate_keystrokes("ctrl-tab");
+    cx.run_until_parked();
+    assert_eq!(active_path(&ws, cx), Some(p(r"C:\b")));
+
+    // Ctrl+Alt+2 focuses quadrant 2; Ctrl+W there closes its only tab and a
+    // replacement keeps the quadrant filled.
+    cx.simulate_keystrokes("ctrl-alt-2");
+    cx.run_until_parked();
+    let before = ws.update(cx, |ws, _| ws.tab_views().count());
+    cx.simulate_keystrokes("ctrl-w");
+    cx.run_until_parked();
+    assert_eq!(ws.update(cx, |ws, _| ws.tab_views().count()), before);
+    let groups = quadrants(&ws, cx);
+    assert!(groups.iter().all(|g| !g.is_empty()), "{groups:?}");
+
+    // Moving the active tab to the next quadrant regroups it there.
+    ws.update_in(cx, |ws, window, cx| {
+        ws.focus_quadrant(0, window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-alt-shift-right");
+    cx.run_until_parked();
+    let groups = quadrants(&ws, cx);
+    assert_eq!(groups[0], [p(r"C:\a")]);
+    assert!(groups[1].contains(&p(r"C:\b")), "{groups:?}");
+}
+
+#[gpui::test]
+fn a_quad_folder_preset_opens_with_its_layout(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b", r"C:\c", r"C:\d"] {
+        fs.insert_many(dir, 1);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    // Save a quad preset directly in the store, as the panel would.
+    cx.update(|_, cx| {
+        WorkspaceStore::global(cx).update(cx, |store, cx| {
+            let tab = |path: &str, quadrant: usize| crate::settings::SessionTab {
+                panes: vec![p(path)],
+                active_pane: 0,
+                ratio: 0.5,
+                pinned: false,
+                name: None,
+                synced: false,
+                home: false,
+                page: None,
+                expanded: Vec::new(),
+                searches: Vec::new(),
+                quadrant,
+                quad_active: true,
+                preview: Vec::new(),
+                color: None,
+                other: serde_json::Map::new(),
+            };
+            store
+                .update(
+                    |w| {
+                        w.save_layout(
+                            "Quad",
+                            vec![
+                                tab(r"C:\a", 0),
+                                tab(r"C:\b", 1),
+                                tab(r"C:\c", 2),
+                                tab(r"C:\d", 3),
+                            ],
+                            1,
+                            Some(LayoutPreset::QuadGrid),
+                            0.4,
+                            0.6,
+                            1,
+                            Vec::new(),
+                            Vec::new(),
+                        )
+                    },
+                    cx,
+                )
+                .expect("saved");
+        });
+    });
+    ws.update_in(cx, |ws, window, cx| {
+        ws.open_saved_workspace("Quad", window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(ws.update(cx, |ws, _| ws.layout()), LayoutPreset::QuadGrid);
+    let groups = quadrants(&ws, cx);
+    assert_eq!(groups[0], [p(r"C:\a")]);
+    assert_eq!(groups[1], [p(r"C:\b")]);
+    assert_eq!(groups[2], [p(r"C:\c")]);
+    assert_eq!(groups[3], [p(r"C:\d")]);
+    // The preset's active quadrant (2, on C:\b) has the keyboard.
+    let snapshot = ws.update(cx, |ws, cx| ws.session_snapshot(cx));
+    assert_eq!(snapshot.quad_active_quadrant, 1);
+    assert_eq!(snapshot.quad_col_ratio, 0.4);
+    assert_eq!(snapshot.quad_row_ratio, 0.6);
+}
+
+fn drawn(cx: &mut VisualTestContext, selector: &str) -> bool {
+    let id: &'static str = selector.to_owned().leak();
+    cx.debug_bounds(id).is_some()
+}
+
+fn settle(cx: &mut VisualTestContext) {
+    for _ in 0..4 {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+}
+
+/// Quad with the tabs placed in the title bar: the quadrant strips are the tabs, so the
+/// title row keeps the Presets button but no strip, "All tabs" list or "+" duplicating them.
+#[gpui::test]
+fn quad_title_bar_has_no_duplicate_tab_strip(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.tab_layout = crate::settings::TabLayout::Horizontal;
+                    st.tab_strip_place = crate::settings::TabStripPlace::TitleBar;
+                },
+                cx,
+            );
+        });
+    });
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+    });
+    settle(cx);
+    assert!(drawn(cx, "title-row"), "the title row stays");
+    assert!(drawn(cx, "open-workspaces"), "the Presets button stays");
+    let layout_button = cx.debug_bounds("layout-menu").expect("layout button");
+    let presets = cx.debug_bounds("open-workspaces").expect("Presets button");
+    assert!(
+        layout_button.right() <= presets.left() + gpui::px(0.5),
+        "Presets right after the layout dropdown: {layout_button:?} then {presets:?}"
+    );
+    assert!(
+        !drawn(cx, "tab-strip"),
+        "no duplicate strip in the title bar"
+    );
+    assert!(!drawn(cx, "all-tabs"), "no All tabs list");
+    assert!(!drawn(cx, "strip-new-tab"), "no duplicate +");
+    for quadrant in 0..4 {
+        assert!(
+            drawn(cx, &format!("quadrant-strip-{quadrant}")),
+            "quadrant {quadrant}'s own strip is drawn"
+        );
+    }
+    // Classic layouts keep the title-bar strip.
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::ClassicSingle, window, cx);
+    });
+    settle(cx);
+    assert!(drawn(cx, "tab-strip"), "classic keeps its title-bar tabs");
+    // The layout button opens a dropdown of the seven layouts; picking quad applies it.
+    let at = cx
+        .debug_bounds("layout-menu")
+        .expect("layout button")
+        .center();
+    cx.simulate_click(at, gpui::Modifiers::none());
+    settle(cx);
+    let labels = super::side_menus::labels(cx).expect("the layout dropdown opens");
+    assert_eq!(labels.len(), 7, "the seven layouts: {labels:?}");
+    super::side_menus::pick_row(cx, 5);
+    settle(cx);
+    assert_eq!(
+        ws.update(cx, |ws, _| ws.layout()),
+        LayoutPreset::QuadGrid,
+        "picking from the dropdown applies the layout"
+    );
+    assert!(!drawn(cx, "tab-strip"), "and the title strip goes again");
+}
+
+/// The layout editor's preview bar shows in every folder quadrant, not just the active
+/// one and whichever non-active quadrant happened to note its bar last.
+#[gpui::test]
+fn quad_layout_editor_previews_every_quadrant_bar(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b", r"C:\c", r"C:\d"] {
+        fs.insert_many(dir, 1);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    cx.update(|_, cx| {
+        WorkspaceStore::global(cx).update(cx, |store, cx| {
+            let tab = |path: &str, quadrant: usize| crate::settings::SessionTab {
+                panes: vec![p(path)],
+                active_pane: 0,
+                ratio: 0.5,
+                pinned: false,
+                name: None,
+                synced: false,
+                home: false,
+                page: None,
+                expanded: Vec::new(),
+                searches: Vec::new(),
+                quadrant,
+                quad_active: true,
+                preview: Vec::new(),
+                color: None,
+                other: serde_json::Map::new(),
+            };
+            store
+                .update(
+                    |w| {
+                        w.save_layout(
+                            "QuadBars",
+                            vec![
+                                tab(r"C:\a", 0),
+                                tab(r"C:\b", 1),
+                                tab(r"C:\c", 2),
+                                tab(r"C:\d", 3),
+                            ],
+                            0,
+                            Some(LayoutPreset::QuadGrid),
+                            0.5,
+                            0.5,
+                            0,
+                            Vec::new(),
+                            Vec::new(),
+                        )
+                    },
+                    cx,
+                )
+                .expect("saved");
+        });
+    });
+    ws.update_in(cx, |ws, window, cx| {
+        ws.open_saved_workspace("QuadBars", window, cx);
+    });
+    settle(cx);
+    cx.dispatch_action(crate::layout::EditLayout);
+    settle(cx);
+    assert!(drawn(cx, "layout-pane-bar"), "the active quadrant's bar");
+    for quadrant in 1..4 {
+        assert!(
+            drawn(cx, &format!("layout-pane-bar-other-{quadrant}")),
+            "quadrant {quadrant}'s preview bar"
+        );
+    }
+}
+
+/// Each quadrant's preview is its own (Q-Dir's views each have one): toggling two
+/// quadrants on leaves the others shut, the shared setting is untouched, the session
+/// snapshot carries each tab's state, and changing the setting itself applies to all.
+#[gpui::test]
+fn quad_preview_toggles_per_quadrant(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+    });
+    settle(cx);
+    let views: Vec<_> = ws.update(cx, |ws, _| ws.tab_views().cloned().collect());
+    assert_eq!(views.len(), 4, "one tab per quadrant");
+    let states = |cx: &mut VisualTestContext| {
+        views
+            .iter()
+            .map(|v| v.update(cx, |v, _| v.display.preview_pane))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(states(cx), [false, false, false, false]);
+
+    views[0].update(cx, crate::explorer::Explorer::toggle_preview_pane);
+    views[2].update(cx, crate::explorer::Explorer::toggle_preview_pane);
+    settle(cx);
+    assert_eq!(states(cx), [true, false, true, false]);
+    let setting = cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .preview_pane
+    });
+    assert!(!setting, "the shared setting is not the toggle");
+
+    // The snapshot keeps each quadrant's state with its tab.
+    let snapshot = ws.update(cx, |ws, cx| ws.session_snapshot(cx));
+    let saved: Vec<_> = snapshot.tabs.iter().map(|t| t.preview.clone()).collect();
+    assert_eq!(
+        saved,
+        [vec![true], Vec::new(), vec![true], Vec::new()],
+        "only panes differing from the setting are written"
+    );
+
+    // Changing the setting itself (Settings panel) applies to every quadrant, and an
+    // unrelated settings change afterwards does not undo a quadrant's own toggle.
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .update(cx, |s, cx| s.update(|st| st.preview_pane = true, cx));
+    });
+    settle(cx);
+    assert_eq!(states(cx), [true, true, true, true]);
+    views[1].update(cx, crate::explorer::Explorer::toggle_preview_pane);
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.show_hidden = !st.show_hidden, cx);
+        });
+    });
+    settle(cx);
+    assert_eq!(states(cx), [true, false, true, true]);
+}
+
+#[gpui::test]
+fn triple_layouts_keep_dormant_q4_and_tab_marks(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b", r"C:\c", r"C:\d"] {
+        fs.insert_many(dir, 1);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+        ws.rename_pane(0, "Work");
+        ws.rename_pane(1, "  ");
+    });
+    cx.run_until_parked();
+    // Color the first tab through the menu action path.
+    let rows = ws.update(cx, |ws, _| ws.tab_color_rows(0));
+    assert_eq!(rows.len(), 9);
+    ws.update_in(cx, |ws, window, _cx| {
+        ws.set_tab_color(0, Some(crate::settings::TabColor::Red));
+        let _ = window;
+    });
+    cx.run_until_parked();
+    for layout in [
+        LayoutPreset::TripleLeft,
+        LayoutPreset::TripleRight,
+        LayoutPreset::TripleColumns,
+    ] {
+        ws.update_in(cx, |ws, window, cx| ws.apply_layout(layout, window, cx));
+        cx.run_until_parked();
+        assert_eq!(ws.update(cx, |ws, _| ws.layout()), layout);
+        // No tab lost: Q4's tab is dormant, still assigned to quadrant 4.
+        let groups = quadrants(&ws, cx);
+        assert!(
+            groups.iter().all(|g| !g.is_empty()),
+            "{layout:?} {groups:?}"
+        );
+        assert_eq!(ws.update(cx, |ws, _| ws.pane_label(0)), "Work");
+        assert_eq!(ws.update(cx, |ws, _| ws.pane_label(1)), "Q2");
+        // Ctrl+Alt+4 does nothing in a three-pane layout.
+        let before = ws.update(cx, |ws, cx| ws.session_snapshot(cx).quad_active_quadrant);
+        cx.simulate_keystrokes("ctrl-alt-4");
+        cx.run_until_parked();
+        assert_eq!(
+            ws.update(cx, |ws, cx| ws.session_snapshot(cx).quad_active_quadrant),
+            before
+        );
+    }
+    // Back to quad: Q4 restored, color and pane name in the snapshot.
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+    });
+    cx.run_until_parked();
+    let snapshot = ws.update(cx, |ws, cx| ws.session_snapshot(cx));
+    assert_eq!(snapshot.pane_names[0].as_deref(), Some("Work"));
+    assert_eq!(
+        snapshot.pane_names.len(),
+        1,
+        "trailing unnamed panes left out"
+    );
+    assert!(
+        snapshot
+            .tabs
+            .iter()
+            .any(|t| t.color == Some(crate::settings::TabColor::Red)),
+        "tab color persists"
+    );
+    // Layout dropdown lists all seven, current checked.
+    let rows = crate::workspace::Workspace::layout_menu_rows(LayoutPreset::QuadGrid);
+    assert_eq!(rows.len(), 7);
+}
+
+/// Pane strip tabs drag: reorder inside a pane by the insertion line, drop at a
+/// position in another pane, and append by dropping on a pane body.
+#[gpui::test]
+fn quad_strip_tabs_drag_to_reorder_and_between_panes(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b"] {
+        fs.insert_many(dir, 1);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    open_tab(&ws, cx, r"C:\b");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+        ws.focus_quadrant(0, window, cx);
+    });
+    settle(cx);
+    assert_eq!(quadrants(&ws, cx)[0], [p(r"C:\a"), p(r"C:\b")]);
+
+    let drag = |cx: &mut VisualTestContext, from: &str, to: gpui::Point<gpui::Pixels>| {
+        let from_id: &'static str = from.to_owned().leak();
+        let at = cx.debug_bounds(from_id).expect("tab drawn").center();
+        cx.simulate_mouse_down(at, gpui::MouseButton::Left, gpui::Modifiers::none());
+        cx.simulate_mouse_move(
+            at + gpui::point(gpui::px(12.), gpui::px(1.)),
+            Some(gpui::MouseButton::Left),
+            gpui::Modifiers::none(),
+        );
+        cx.run_until_parked();
+        cx.update(|_, cx| assert!(cx.has_active_drag(), "pane tab drag starts"));
+        cx.simulate_mouse_move(to, Some(gpui::MouseButton::Left), gpui::Modifiers::none());
+        cx.run_until_parked();
+        cx.simulate_mouse_up(to, gpui::MouseButton::Left, gpui::Modifiers::none());
+        cx.run_until_parked();
+        settle(cx);
+    };
+
+    // Reorder in Q1: drag b (tab 1) to the left half of a (tab 0).
+    let a = cx.debug_bounds("quadrant-tab-0").expect("a drawn");
+    drag(
+        cx,
+        "quadrant-tab-1",
+        gpui::point(a.left() + gpui::px(4.), a.center().y),
+    );
+    assert_eq!(
+        quadrants(&ws, cx)[0],
+        [p(r"C:\b"), p(r"C:\a")],
+        "reordered inside the pane"
+    );
+
+    // Across panes at a position: drag a (now tab 1) before Q2's tab (tab 2).
+    let q2 = cx.debug_bounds("quadrant-tab-2").expect("Q2 tab drawn");
+    drag(
+        cx,
+        "quadrant-tab-1",
+        gpui::point(q2.left() + gpui::px(4.), q2.center().y),
+    );
+    let groups = quadrants(&ws, cx);
+    assert_eq!(groups[0], [p(r"C:\b")], "{groups:?}");
+    assert_eq!(
+        groups[1][0],
+        p(r"C:\a"),
+        "landed before Q2's tab: {groups:?}"
+    );
+    assert_eq!(groups[1].len(), 2, "{groups:?}");
+
+    // Append: drag b (tab 0) onto Q3's body; Q1 keeps a replacement tab.
+    let body = cx.debug_bounds("quadrant-2").expect("Q3 drawn");
+    drag(
+        cx,
+        "quadrant-tab-0",
+        gpui::point(body.center().x, body.bottom() - gpui::px(40.)),
+    );
+    let groups = quadrants(&ws, cx);
+    assert_eq!(groups[0].len(), 1, "replacement left behind: {groups:?}");
+    assert_eq!(
+        groups[2].last(),
+        Some(&p(r"C:\b")),
+        "appended to Q3: {groups:?}"
+    );
+}
+
+/// Settings in quad is a tab inside its quadrant: the other quadrants stay drawn and
+/// the panel does not cover the whole window.
+#[gpui::test]
+fn quad_settings_stays_in_its_quadrant(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+    });
+    cx.run_until_parked();
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    for quadrant in 0..4 {
+        assert!(
+            drawn(cx, &format!("quadrant-{quadrant}")),
+            "quadrant {quadrant} drawn beside Settings"
+        );
+    }
+    let settings = cx.debug_bounds("settings-nav").expect("Settings drawn");
+    let quadrant = cx.debug_bounds("quadrant-0").expect("Q1 drawn");
+    assert!(
+        settings.size.width <= quadrant.size.width,
+        "Settings {settings:?} within its quadrant {quadrant:?}"
+    );
+}
+
+#[gpui::test]
+fn quad_pane_color_presets_and_gradient_propagation(cx: &mut TestAppContext) {
+    use crate::settings::{PaneColor, PaneGradientDir};
+    use crate::workspace::SidebarAction;
+
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+        ws.focus_quadrant(0, window, cx);
+    });
+    cx.run_until_parked();
+
+    let rows = ws.update(cx, |ws, _| ws.pane_color_rows(0));
+    assert_eq!(rows.len(), 8 + 6 + 2);
+    let solids: Vec<String> = rows
+        .iter()
+        .filter_map(|(_, action)| match action {
+            SidebarAction::SetPaneColor {
+                spec: Some(spec), ..
+            } if !spec.starts_with("grad:") => Some(spec.clone()),
+            _ => None,
+        })
+        .collect();
+    let grads: Vec<String> = rows
+        .iter()
+        .filter_map(|(_, action)| match action {
+            SidebarAction::SetPaneColor {
+                spec: Some(spec), ..
+            } if spec.starts_with("grad:") => Some(spec.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(solids.len(), 8);
+    assert_eq!(grads.len(), 6);
+    for spec in &solids {
+        assert!(matches!(PaneColor::parse(spec), Some(PaneColor::Solid(_))));
+    }
+    for spec in &grads {
+        assert!(matches!(
+            PaneColor::parse(spec),
+            Some(PaneColor::Gradient(_, _, PaneGradientDir::Diag))
+        ));
+    }
+
+    let picked = grads[0].clone();
+    ws.update(cx, |ws, cx| {
+        ws.set_pane_color(0, Some(picked.clone()));
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let pane_color = ws.update(cx, |ws, cx| ws.active_view().read(cx).pane.color);
+    assert_eq!(pane_color, PaneColor::parse(&picked));
+    assert!(drawn(cx, "pane-color-wash"));
+
+    ws.update(cx, |ws, cx| {
+        ws.set_pane_color(0, None);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let cleared = ws.update(cx, |ws, cx| ws.active_view().read(cx).pane.color);
+    assert_eq!(cleared, None);
+}

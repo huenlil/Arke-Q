@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use gpui::{App, Context, Subscription, Window};
 
-use super::{Startup, Workspace};
+use super::{Startup, Tab, Workspace};
 use crate::settings::{KeepsUnknownKeys, SettingsStore};
 
 /// What a window saves of itself: its tabs in the session, again only when they change, and its
@@ -55,6 +55,25 @@ impl Workspace {
         }
     }
 
+    /// Each kept pane's own preview state, in pane order; empty when every pane follows the
+    /// `preview_pane` setting, which is what an older file (no `preview`) restores to.
+    fn preview_snapshot(tab: &Tab, cx: &App) -> Vec<bool> {
+        let panes: Vec<_> = tab
+            .panes
+            .iter()
+            .map(|p| p.view.read(cx))
+            .filter(|e| e.display_path().is_some())
+            .collect();
+        if panes
+            .iter()
+            .all(|e| e.display.preview_pane == e.display.preview_setting())
+        {
+            Vec::new()
+        } else {
+            panes.iter().map(|e| e.display.preview_pane).collect()
+        }
+    }
+
     /// Snapshot of this window's tabs for the last session. Panes without a path are skipped.
     pub(crate) fn session_snapshot(&self, cx: &App) -> crate::settings::Session {
         self.snapshot(false, cx)
@@ -73,6 +92,7 @@ impl Workspace {
         let mut shown_tabs = Vec::new();
         // The tabs saved, by id.
         let mut kept = Vec::with_capacity(self.tabs.len());
+        let mut active_kept = 0;
         for (ix, tab) in self.tabs.iter().enumerate() {
             let panes: Vec<PathBuf> = tab
                 .panes
@@ -86,6 +106,9 @@ impl Workspace {
                 shown_tabs.push(tabs.len());
             }
             kept.push(tab.id);
+            if ix <= self.active {
+                active_kept = tabs.len();
+            }
             // One list per pane kept above (those with a path), none when nothing is expanded.
             let folds: Vec<Vec<String>> = if expanded {
                 tab.panes
@@ -102,6 +125,7 @@ impl Workspace {
             } else {
                 folds
             };
+            let preview = Self::preview_snapshot(tab, cx);
             tabs.push(crate::settings::SessionTab {
                 expanded: folds,
                 searches: tab.searches(cx),
@@ -112,6 +136,10 @@ impl Workspace {
                 synced: tab.pair.synced && panes.len() > 1,
                 home: self.tab_has_home(ix),
                 page: self.tab_page(ix, cx),
+                quadrant: tab.quadrant,
+                quad_active: self.quadrant_active_ix(tab.quadrant) == Some(ix),
+                preview,
+                color: tab.color,
                 panes,
                 other: serde_json::Map::new(),
             });
@@ -125,8 +153,14 @@ impl Workspace {
                     other: serde_json::Map::new(),
                 });
         crate::settings::Session {
-            active: self.active.min(tabs.len().saturating_sub(1)),
+            active: active_kept.min(tabs.len().saturating_sub(1)),
             tabs,
+            pane_layout: Some(self.layout),
+            quad_col_ratio: self.quad_col_ratio,
+            quad_row_ratio: self.quad_row_ratio,
+            quad_active_quadrant: self.quad_active_quadrant,
+            pane_names: self.pane_names_snapshot(),
+            pane_colors: self.pane_colors_snapshot(),
             workspace,
             split: self.saved_sides(&kept),
             other: serde_json::Map::new(),
@@ -144,6 +178,7 @@ impl Workspace {
         let mut shown_tabs = Vec::new();
         // With two sides, the tabs kept, by id: where each side starts and what it shows.
         let mut ids = Vec::new();
+        let mut active_kept = 0;
         for (ix, tab) in self.tabs.iter().enumerate() {
             let saved_tab = saved.tabs.get(kept);
             let mut panes = 0;
@@ -165,6 +200,9 @@ impl Workspace {
                 return false;
             };
             // Compared exactly, as the derived `PartialEq` of `SessionTab` does (the ratio too).
+            if ix <= self.active {
+                active_kept = kept;
+            }
             let want = (
                 tab.active_pane.min(panes - 1),
                 tab.pair.ratio,
@@ -172,6 +210,8 @@ impl Workspace {
                 tab.pair.synced && panes > 1,
                 self.tab_has_home(ix),
                 self.tab_page(ix, cx),
+                tab.quadrant,
+                self.quadrant_active_ix(tab.quadrant) == Some(ix),
             );
             let have = (
                 saved_tab.active_pane,
@@ -180,12 +220,16 @@ impl Workspace {
                 saved_tab.synced,
                 saved_tab.home,
                 saved_tab.page,
+                saved_tab.quadrant,
+                saved_tab.quad_active,
             );
             let own_name = tab.name.as_deref().filter(|_| tab.pinned);
             if saved_tab.panes.len() != panes
                 || have != want
                 || saved_tab.name.as_deref() != own_name
                 || !tab.searches_match(&saved_tab.searches, cx)
+                || saved_tab.preview != Self::preview_snapshot(tab, cx)
+                || saved_tab.color != tab.color
             {
                 return false;
             }
@@ -201,7 +245,13 @@ impl Workspace {
             .filter(|_| !shown_tabs.is_empty())
             .map(|s| (s.name(), shown_tabs.as_slice()));
         kept == saved.tabs.len()
-            && saved.active == self.active.min(kept.saturating_sub(1))
+            && saved.active == active_kept.min(kept.saturating_sub(1))
+            && saved.pane_layout == Some(self.layout)
+            && saved.quad_col_ratio.to_bits() == self.quad_col_ratio.to_bits()
+            && saved.quad_row_ratio.to_bits() == self.quad_row_ratio.to_bits()
+            && saved.quad_active_quadrant == self.quad_active_quadrant
+            && saved.pane_names == self.pane_names_snapshot()
+            && saved.pane_colors == self.pane_colors_snapshot()
             && saved
                 .workspace
                 .as_ref()

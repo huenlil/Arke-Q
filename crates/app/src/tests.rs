@@ -118,6 +118,7 @@ mod program_marks;
 mod properties_card;
 mod properties_lost;
 mod properties_window;
+mod quad;
 mod quick_look;
 mod quick_look_video;
 mod quiet_toasts;
@@ -3572,6 +3573,11 @@ fn saved_tab(path: &str, home: bool) -> crate::settings::SessionTab {
         page: None,
         expanded: Vec::new(),
         searches: Vec::new(),
+
+        quadrant: 0,
+        quad_active: false,
+        preview: Vec::new(),
+        color: None,
         other: serde_json::Map::new(),
     }
 }

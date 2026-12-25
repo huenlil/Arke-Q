@@ -121,6 +121,11 @@ fn tab(path: &str) -> SessionTab {
         page: None,
         expanded: Vec::new(),
         searches: Vec::new(),
+
+        quadrant: 0,
+        quad_active: false,
+        preview: Vec::new(),
+        color: None,
         other: serde_json::Map::new(),
     }
 }
@@ -188,7 +193,7 @@ fn saved_window(paths: &[&str], place: Option<WindowPlace>) -> SessionWindow {
             split: None,
             tabs: paths.iter().map(|path| tab(path)).collect(),
             active: 0,
-            other: serde_json::Map::new(),
+            ..Session::default()
         },
         place,
         taskbar: None,
@@ -1393,7 +1398,7 @@ fn saved_window_with_pins(paths: &[&str], pinned: &[&str]) -> SessionWindow {
                 })
                 .collect(),
             active: 0,
-            other: serde_json::Map::new(),
+            ..Session::default()
         },
         place: None,
         taskbar: None,

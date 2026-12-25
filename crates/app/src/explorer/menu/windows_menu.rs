@@ -1696,6 +1696,7 @@ fn coming_row(key: &str, ix: usize) -> Option<MenuEntry> {
         enabled: true,
         icon,
         glyph: None,
+        swatch: None,
         checked: false,
         bold: false,
         danger: false,
