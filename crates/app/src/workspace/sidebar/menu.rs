@@ -643,10 +643,14 @@ impl Workspace {
             t!("menu.open_new_window"),
             SidebarAction::OpenInNewWindow(place.clone()),
         ));
-        items.push(row(
-            t!("menu.open_in_split"),
-            SidebarAction::OpenInSplit(place.clone()),
-        ));
+        // Quad is the pane mode: no split-pane row (the file list's menu offers the
+        // next quadrant instead); single/dual layouts keep it.
+        if !self.is_quad() {
+            items.push(row(
+                t!("menu.open_in_split"),
+                SidebarAction::OpenInSplit(place.clone()),
+            ));
+        }
 
         // Favorites. "Add" and "Remove" take the same row, so it stays put either way.
         items.push(row(

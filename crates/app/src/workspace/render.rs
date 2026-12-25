@@ -91,7 +91,7 @@ impl Render for Workspace {
                 pane.view.update(cx, |_, cx| cx.notify());
             }
         }
-        let rows_h = Self::top_rows_height(cx);
+        let rows_h = self.top_rows_height(cx);
         // What the sidebar draws from the window, as of this frame: it redraws only if that
         // changed.
         let props = self.sidebar_props(cx);
@@ -565,7 +565,9 @@ impl Workspace {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        Self::strip_own_row(cx).then(|| self.render_tab_strip(false, window, cx))
+        // Quad: each quadrant's strip shows its tabs; the main strip would duplicate them.
+        (Self::strip_own_row(cx) && !self.is_quad())
+            .then(|| self.render_tab_strip(false, window, cx))
     }
 
     /// While tabs closed with the mouse keep their widths (#488): watches the window's pointer

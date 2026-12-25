@@ -552,3 +552,30 @@ fn quad_strip_tabs_drag_to_reorder_and_between_panes(cx: &mut TestAppContext) {
         "appended to Q3: {groups:?}"
     );
 }
+
+/// Settings in quad is a tab inside its quadrant: the other quadrants stay drawn and
+/// the panel does not cover the whole window.
+#[gpui::test]
+fn quad_settings_stays_in_its_quadrant(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+    });
+    cx.run_until_parked();
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    for quadrant in 0..4 {
+        assert!(
+            drawn(cx, &format!("quadrant-{quadrant}")),
+            "quadrant {quadrant} drawn beside Settings"
+        );
+    }
+    let settings = cx.debug_bounds("settings-nav").expect("Settings drawn");
+    let quadrant = cx.debug_bounds("quadrant-0").expect("Q1 drawn");
+    assert!(
+        settings.size.width <= quadrant.size.width,
+        "Settings {settings:?} within its quadrant {quadrant:?}"
+    );
+}
