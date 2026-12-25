@@ -2094,11 +2094,11 @@ enum WindowOpenState {
 }
 
 /// Arke: the class of normal windows, which other programs find Arke's windows by
-/// (`ahk_class ArkeWindow`). Upstream registers every window as `Zed::Window`.
-const WINDOW_CLASS_NAME: PCWSTR = w!("ArkeWindow");
+/// (`ahk_class ArkeQWindow`). Upstream registers every window as `Zed::Window`.
+const WINDOW_CLASS_NAME: PCWSTR = w!("ArkeQWindow");
 /// Arke: the class of every other kind (menus, tooltips, dialogs), so a search for
-/// `ArkeWindow` never lands on a popup.
-const POPUP_CLASS_NAME: PCWSTR = w!("ArkeWindow.Popup");
+/// `ArkeQWindow` never lands on a popup.
+const POPUP_CLASS_NAME: PCWSTR = w!("ArkeQWindow.Popup");
 
 /// Arke: the class a window of `kind` is made with.
 fn window_class_for(kind: &WindowKind) -> PCWSTR {

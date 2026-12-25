@@ -22,7 +22,7 @@ pub use super::APP_ID;
 pub const ICON_SIZES: [u32; 3] = [48, 128, 256];
 
 /// Arke's name in the application menu, the same in every language.
-const NAME: &str = "Arke";
+const NAME: &str = "Arke-Q";
 
 /// The words of the entry in one language. The app hands them in from its locale files, one
 /// `Words` per language, the one without a `locale` first.
@@ -394,15 +394,15 @@ mod tests {
         };
         assert_eq!(
             h.menu_file(),
-            Path::new("/h/.local/share/applications/io.github.koimsurai.Arke.desktop")
+            Path::new("/h/.local/share/applications/io.github.huenlil.Arke-Q.desktop")
         );
         assert_eq!(
             h.autostart_file(),
-            Path::new("/h/.config/autostart/io.github.koimsurai.Arke.desktop")
+            Path::new("/h/.config/autostart/io.github.huenlil.Arke-Q.desktop")
         );
         assert_eq!(
             h.icon_file(128),
-            Path::new("/h/.local/share/icons/hicolor/128x128/apps/io.github.koimsurai.Arke.png")
+            Path::new("/h/.local/share/icons/hicolor/128x128/apps/io.github.huenlil.Arke-Q.png")
         );
     }
 
@@ -446,16 +446,16 @@ mod tests {
     fn the_menu_entry_has_what_the_spec_asks() {
         let text = menu_entry(Path::new("/opt/Arke App/arke"), &words()).unwrap();
         assert!(text.starts_with("[Desktop Entry]\nType=Application\n"));
-        assert!(text.contains("\nName=Arke\n"));
+        assert!(text.contains("\nName=Arke-Q\n"));
         assert!(text.contains("\nGenericName=File Manager\nGenericName[de]=Dateimanager\n"));
         assert!(text.contains("\nComment=Browse files\nComment[de]=Dateien\\\\Ordner\n"));
         assert!(text.contains("\nExec=\"/opt/Arke App/arke\" %U\n"));
-        assert!(text.contains("\nIcon=io.github.koimsurai.Arke\n"));
+        assert!(text.contains("\nIcon=io.github.huenlil.Arke-Q\n"));
         assert!(text.contains("\nTerminal=false\n"));
         assert!(text.contains("\nCategories=System;FileTools;FileManager;\n"));
         assert!(text.contains("\nMimeType=inode/directory;\n"));
         assert!(text.contains("\nStartupNotify=true\n"));
-        assert!(text.contains("\nStartupWMClass=io.github.koimsurai.Arke\n"));
+        assert!(text.contains("\nStartupWMClass=io.github.huenlil.Arke-Q\n"));
         assert!(text.contains("\nActions=new-window;\n"));
         assert!(text.contains("\n[Desktop Action new-window]\n"));
         assert!(text.contains("\nExec=\"/opt/Arke App/arke\" --new-window %U\n"));
@@ -469,7 +469,7 @@ mod tests {
     #[test]
     fn the_autostart_entry_starts_in_the_background() {
         let text = autostart_entry(Path::new("/usr/bin/arke"), &words()).unwrap();
-        assert!(text.contains("\nName=Arke\nComment=Browse files\nComment[de]="));
+        assert!(text.contains("\nName=Arke-Q\nComment=Browse files\nComment[de]="));
         assert!(text.contains("\nExec=/usr/bin/arke --background\n"));
         assert!(text.contains("\nX-GNOME-Autostart-enabled=true\n"));
         assert!(text.contains("\nTerminal=false\n"));
@@ -544,8 +544,8 @@ mod tests {
         let root = dir.path();
         let icon = format!("icons/hicolor/48x48/apps/{APP_ID}.png");
         // A bundle with nothing in it but what the installer looks for.
-        let app = root.join("bundle/arke.app");
-        script(&app.join("bin"), "arke", "echo arke 0.0.0");
+        let app = root.join("bundle/Arke-Q.app");
+        script(&app.join("bin"), "Arke-Q", "echo Arke-Q 0.0.0");
         for (file, text) in [
             (icon.clone(), "png"),
             (format!("applications/{APP_ID}.desktop"), "Exec=arke %U\n"),
@@ -560,7 +560,7 @@ mod tests {
             .arg(&tarball)
             .arg("-C")
             .arg(root.join("bundle"))
-            .arg("arke.app")
+            .arg("Arke-Q.app")
             .status()
             .unwrap();
         assert!(packed.success());

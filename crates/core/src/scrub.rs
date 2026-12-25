@@ -58,6 +58,7 @@ const KNOWN: &[&str] = &[
     "3D Objects",
     "AppData",
     "Arke",
+    "Arke-Q",
     "Contacts",
     "Desktop",
     "Documents",

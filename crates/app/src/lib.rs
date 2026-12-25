@@ -255,7 +255,7 @@ pub fn run() -> std::process::ExitCode {
     if args.get(1).map(String::as_str) == Some(INDEXD_ARG) {
         return arke_indexd::cli::run(args[2..].to_vec(), Some(INDEXD_ARG));
     }
-    // Before app_main: no log file (it would hold %LOCALAPPDATA%\Arke open), residency or window.
+    // Before app_main: no log file (it would hold %LOCALAPPDATA%\Arke-Q open), residency or window.
     #[cfg(windows)]
     if args.get(1).map(String::as_str) == Some(uninstall::ARG) {
         rust_i18n::set_locale(&platform::sys::ui_locale());
@@ -412,6 +412,9 @@ fn app_main(mut args: Args) {
         explorer::mark_process_start(started_at);
     }
     let launched_unix_ms = unix_ms_now();
+    // Before the log or any settings are read: copy a pre-split Arke-Q's roaming files out of
+    // upstream Arke's folder into Arke-Q's own, once (`paths::migrate_legacy_roaming`).
+    platform::paths::migrate_legacy_roaming();
     crashlog::init();
     // Before any window or the jump list: they go by Arke's AppUserModelID, and a window pinned to
     // the taskbar starts a plain Arke, not this process's command line (#589).

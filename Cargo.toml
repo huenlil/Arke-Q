@@ -22,9 +22,10 @@ default-members = ["crates/app", "crates/indexd"]
 exclude = ["third_party"]
 
 [workspace.package]
-# Arke's version. Only the crates that use it take it (`arke-app` and `arke-indexd`): a crate with a
-# version is rebuilt, with everything that depends on it, each time the version changes.
-version = "0.15.0"
+# Arke-Q's version (this fork; 1.0.0 is based on upstream Arke v0.14.2). Only the crates that
+# use it take it (`arke-app` and `arke-indexd`): a crate with a version is rebuilt, with
+# everything that depends on it, each time the version changes.
+version = "1.0.3"
 edition = "2024"
 rust-version = "1.100"
 license = "AGPL-3.0-only"
@@ -238,6 +239,8 @@ debug = "full"
 
 [profile.release]
 # No panic = "abort": a panic on a worker thread should fail that job, not the whole app
+# No debug info: Arke-Q releases don't ship a .pdb, so line tables would only slow
+# the link. (Upstream added them for crash-log symbols.)
 lto = "fat"
 codegen-units = 1
 opt-level = 3

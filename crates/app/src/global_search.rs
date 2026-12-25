@@ -6,7 +6,7 @@
 //! default).
 //!
 //! - Indexes local fixed drives (no network or removable drives), stored at
-//!   `%LOCALAPPDATA%\Arke\index.bin`.
+//!   `%LOCALAPPDATA%\Arke-Q\index.bin`.
 //! - The walk runs on a background thread at lowest I/O priority (`THREAD_MODE_BACKGROUND_BEGIN`).
 //!   A hard disk is walked by one thread, depth first, one partition after the other
 //!   ([`root_drives`], #1329).
@@ -838,7 +838,7 @@ fn service_outdated(installed: Option<String>) -> Option<String> {
         Some(v) if service_adequate(&v, crate::build_info::VERSION, MIN_SERVICE_VERSION) => None,
         Some(v) => {
             log::info!(
-                "search service is version {v}, too old for Arke {}: Settings › Search offers to \
+                "search service is version {v}, too old for Arke-Q {}: Settings › Search offers to \
                  update it",
                 crate::build_info::VERSION
             );
@@ -1353,7 +1353,7 @@ pub(crate) fn distinct_volumes(
     kept
 }
 
-/// `%LOCALAPPDATA%\Arke\index.bin` (string handling only).
+/// `%LOCALAPPDATA%\Arke-Q\index.bin` (string handling only).
 pub(crate) fn default_cache_path() -> Option<PathBuf> {
     crate::paths::index_cache_file()
 }

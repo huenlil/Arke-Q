@@ -105,7 +105,7 @@ pub(crate) fn note_handed_over(open: &OpenRequest) {
     let from = if open.from_handler {
         "the folder handler"
     } else {
-        "second arke.exe"
+        "second Arke-Q.exe"
     };
     note_open(
         from,
@@ -163,7 +163,7 @@ pub(crate) fn stopped_text(target: &str) -> String {
     )
 }
 
-/// The file in `%LOCALAPPDATA%\Arke` that counts what the folder verb hands to File Explorer: the
+/// The file in `%LOCALAPPDATA%\Arke-Q` that counts what the folder verb hands to File Explorer: the
 /// `arke.exe` the verb starts each time lives too briefly to count it itself.
 const HAND_BACKS_FILE: &str = "hand-backs.txt";
 
@@ -751,8 +751,8 @@ mod tests {
     fn the_open_line_says_where_it_came_from() {
         let dir = PathBuf::from(r"C:\work");
         assert_eq!(
-            open_line("second arke.exe", None, None, false, false),
-            "open from second arke.exe (taskbar, Start menu or shortcut): no folder"
+            open_line("second Arke-Q.exe", None, None, false, false),
+            "open from second Arke-Q.exe (taskbar, Start menu or shortcut): no folder"
         );
         assert_eq!(
             open_line("first launch", Some(&dir), None, true, false),

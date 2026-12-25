@@ -433,13 +433,13 @@ mod tests {
             b"\
 22 1 0:31 /root / rw - btrfs /dev/nvme0n1p3 rw,subvol=/root
 40 22 0:31 /home /home rw - btrfs /dev/nvme0n1p3 rw,subvol=/home
-50 22 0:52 / /run/arke-indexd/top/0 ro - btrfs /dev/nvme0n1p3 ro,subvolid=5
+50 22 0:52 / /run/arke-q-indexd/top/0 ro - btrfs /dev/nvme0n1p3 ro,subvolid=5
 ",
         );
-        let ours = "/run/arke-indexd/top";
+        let ours = "/run/arke-q-indexd/top";
         let top = &m.0[2];
         let inner = top
-            .inner(Path::new("/run/arke-indexd/top/0/home/me/docs"))
+            .inner(Path::new("/run/arke-q-indexd/top/0/home/me/docs"))
             .unwrap();
         assert_eq!(inner, Path::new("/home/me/docs"));
         assert_eq!(
@@ -448,7 +448,7 @@ mod tests {
         );
         let inner = top
             .inner(Path::new(
-                "/run/arke-indexd/top/0/.snapshots/1/snapshot/etc",
+                "/run/arke-q-indexd/top/0/.snapshots/1/snapshot/etc",
             ))
             .unwrap();
         assert_eq!(m.visible(top, &inner, ours), None);

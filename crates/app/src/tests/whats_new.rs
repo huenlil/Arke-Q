@@ -887,12 +887,12 @@ fn the_whats_new_star_line_only_opens_github(cx: &mut TestAppContext) {
 fn release(version: &str) -> Release {
     Release {
         version: version.into(),
-        exe_url: format!("https://example.test/arke-{version}.exe"),
-        exe_name: format!("arke-{version}.exe"),
+        exe_url: format!("https://example.test/Arke-Q-{version}.exe"),
+        exe_name: format!("Arke-Q-{version}.exe"),
         size: 1,
         sha_url: None,
         sig_url: String::new(),
-        notes: "### Features\n\n- Something new\n\nVirusTotal scans of this release:\n[arke.exe](https://www.virustotal.com/gui/file/x)".into(),
+        notes: "### Features\n\n- Something new\n\nVirusTotal scans of this release:\n[Arke-Q.exe](https://www.virustotal.com/gui/file/x)".into(),
         page: format!("https://example.test/v{version}"),
     }
 }
@@ -1236,16 +1236,16 @@ fn a_new_version_that_cant_start_is_rolled_back(cx: &mut TestAppContext) {
     let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
     let tmp_dir = tempfile::tempdir().unwrap();
     let dir = tmp_dir.path().to_path_buf();
-    let exe = dir.join("arke.exe");
+    let exe = dir.join("Arke-Q.exe");
     std::fs::write(&exe, b"not a program").unwrap();
-    std::fs::write(dir.join("arke.exe.old"), b"the version that runs").unwrap();
+    std::fs::write(dir.join("Arke-Q.exe.old"), b"the version that runs").unwrap();
     cx.update(|_, cx| crate::update::restart(&exe, cx));
     cx.run_until_parked();
     assert_eq!(std::fs::read(&exe).unwrap(), b"the version that runs");
-    assert!(!dir.join("arke.exe.old").exists());
+    assert!(!dir.join("Arke-Q.exe.old").exists());
     match cx.update(|_, cx| UpdateState::get(cx)) {
         UpdateState::Failed(message) => {
-            assert!(message.contains("arke.exe"), "{message}");
+            assert!(message.contains("Arke-Q.exe"), "{message}");
         }
         other => panic!("{other:?}"),
     }

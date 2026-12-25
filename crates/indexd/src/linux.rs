@@ -37,6 +37,6 @@ mod service;
 
 /// Where the service keeps its journals, the disks to follow and the users it answers
 /// (systemd's `StateDirectory`).
-pub(crate) const STATE_DIR: &str = "/var/lib/arke-indexd";
+pub(crate) const STATE_DIR: &str = "/var/lib/arke-q-indexd";
 /// Where the socket and the service's own mounts are (systemd's `RuntimeDirectory`).
-pub(crate) const RUNTIME_DIR: &str = "/run/arke-indexd";
+pub(crate) const RUNTIME_DIR: &str = "/run/arke-q-indexd";

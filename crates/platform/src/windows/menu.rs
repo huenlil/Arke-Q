@@ -921,7 +921,7 @@ static WINDOWS_MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicU
 fn create_owner_window() -> Option<HWND> {
     #[cfg(test)]
     WINDOWS_MADE.fetch_add(1, Ordering::Relaxed);
-    let class = w!("ArkeShellMenuOwner");
+    let class = w!("ArkeQShellMenuOwner");
     let wc = WNDCLASSW {
         lpfnWndProc: Some(wndproc),
         lpszClassName: class,

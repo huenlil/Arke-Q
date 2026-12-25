@@ -455,7 +455,7 @@ pub fn windows_version() -> Option<(u32, u32, u32)> {
 }
 
 /// The oldest Windows build Arke is made for: Windows 10 version 1809, which the installer asks
-/// for too (`MinVersion` in installer/arke.iss).
+/// for too (`MinVersion` in installer/arke-q.iss).
 const OLDEST_BUILD: u32 = 17763;
 
 /// Whether this Windows is older than Arke is made for and lacks what its windows need, so that
@@ -540,9 +540,9 @@ pub fn raw_command_line() -> String {
 }
 
 /// The class of Arke's normal windows (`third_party/gpui-pre-windows`).
-const WINDOW_CLASS: &str = "ArkeWindow";
+const WINDOW_CLASS: &str = "ArkeQWindow";
 
-/// This process's `ArkeWindow`s (their HWNDs), front to back.
+/// This process's `ArkeQWindow`s (their HWNDs), front to back.
 pub fn windows_front_to_back() -> Vec<isize> {
     use windows::Win32::Foundation::{HWND, LPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{

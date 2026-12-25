@@ -35,7 +35,7 @@ pub(crate) struct Handler {
 }
 
 impl Handler {
-    /// The real thing: this exe, the current user's registry, `%APPDATA%\Arke`'s backup file.
+    /// The real thing: this exe, the current user's registry, `%APPDATA%\Arke-Q`'s backup file.
     /// `None` when the exe or the settings folder is unknown, or when a test environment asks to
     /// keep the shell alone.
     pub(crate) fn real() -> Option<Self> {
@@ -219,7 +219,7 @@ const fn verbs_without_com() -> VerbMode {
     VerbMode::Command
 }
 
-/// `%APPDATA%\Arke`.
+/// `%APPDATA%\Arke-Q`.
 fn settings_dir() -> Option<PathBuf> {
     crate::settings::default_path()?
         .parent()
@@ -470,7 +470,7 @@ pub(crate) fn describe() -> Vec<String> {
 ///
 /// The one time a portable copy changes the registry (#345): it may be the only Arke left when
 /// the one that opened folders was deleted, and then no folder opens. What it undoes is the other
-/// copy's, so it goes by that one's backup and settings in `%APPDATA%\Arke`, not its own.
+/// copy's, so it goes by that one's backup and settings in `%APPDATA%\Arke-Q`, not its own.
 pub(crate) fn restore_cli() -> bool {
     if !allowed_here(|name| std::env::var_os(name).is_some()) {
         return false;
@@ -488,7 +488,7 @@ pub(crate) fn restore_cli() -> bool {
 /// A portable copy at `exe` starts ([`follow_registration`]): when the per-user registration names
 /// an Arke exe that is gone, or this one (`folder_handler::leftover`), File Explorer opens folders
 /// again, the way `--restore-explorer` does it: by the backup and settings of the copy that
-/// registered (`dir`, `%APPDATA%\Arke`, where a copy that isn't portable keeps them), which turns
+/// registered (`dir`, `%APPDATA%\Arke-Q`, where a copy that isn't portable keeps them), which turns
 /// that setting off, and with only Arke's own values removed, never another program's. Nothing is
 /// registered. Returns whether it restored.
 fn clean_leftover(
@@ -577,7 +577,7 @@ mod tests {
     const DIR_CMD: &str = r"Software\Classes\Folder\shell\open\command";
     const EXPLORE_CMD: &str = r"Software\Classes\Folder\shell\explore\command";
     const COM_SERVER: &str =
-        r"Software\Classes\CLSID\{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}\LocalServer32";
+        r"Software\Classes\CLSID\{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}\LocalServer32";
     const STOCK_DELEGATE: &str = "{11dbb47c-a525-400b-9e80-a54615a090c0}";
 
     fn wait_for(cx: &mut TestAppContext, what: &str, done: impl Fn() -> bool) {
@@ -607,14 +607,14 @@ mod tests {
         let settings = tmp.path().join("settings.json");
         std::fs::write(&settings, r#"{"open_folders_in_arke":true}"#).unwrap();
         let backup = FileBackup(tmp.path().join(folder_handler::BACKUP_FILE));
-        let gone = Path::new(r"C:\Gone\arke.exe");
+        let gone = Path::new(r"C:\Gone\Arke-Q.exe");
         folder_handler::apply_mode(&*reg, &backup, gone, true, VerbMode::Command).unwrap();
         assert!(reg.text(DIR_CMD, "").is_some_and(|t| t.contains("Gone")));
 
         assert!(restore_from(
             Arc::clone(&reg) as Arc<dyn Registry>,
             tmp.path(),
-            PathBuf::from(r"E:\usb\arke.exe"),
+            PathBuf::from(r"E:\usb\Arke-Q.exe"),
         ));
         assert_eq!(reg.snapshot(), before);
         assert!(backup.load().unwrap().is_none());
@@ -632,8 +632,8 @@ mod tests {
     /// another copy that is still there is left alone, and nothing is registered either way.
     #[test]
     fn a_portable_copy_undoes_a_registration_left_for_an_exe_that_is_gone() {
-        let gone = Path::new(r"C:\Users\me\Desktop\arke.exe");
-        let portable = PathBuf::from(r"D:\Arke\arke.exe");
+        let gone = Path::new(r"C:\Users\me\Desktop\Arke-Q.exe");
+        let portable = PathBuf::from(r"D:\Arke-Q\Arke-Q.exe");
         let exists = |path: &Path| path != gone;
         let reg = Arc::new(MemoryRegistry::default());
         reg.put(DIR_CMD, "DelegateExecute", STOCK_DELEGATE);
@@ -670,7 +670,7 @@ mod tests {
         assert_eq!(reg.writes(), writes);
 
         // An installed copy that is still there keeps folders.
-        let installed = Path::new(r"C:\Program Files\Arke\arke.exe");
+        let installed = Path::new(r"C:\Program Files\Arke-Q\Arke-Q.exe");
         folder_handler::apply(&*reg, &backup, installed).unwrap();
         let registered = reg.snapshot();
         assert!(!clean_leftover(
@@ -688,7 +688,7 @@ mod tests {
         let backup = Arc::new(MemoryBackup::default());
         reg.put(DIR_CMD, "", r#""D:\Other\fm.exe" "%1""#);
         let before = reg.snapshot();
-        let exe = PathBuf::from(r"C:\Apps\Arke\arke.exe");
+        let exe = PathBuf::from(r"C:\Apps\Arke-Q\Arke-Q.exe");
         let store = cx.update(|cx| {
             let store = SettingsStore::global(cx);
             store.update(cx, SettingsStore::mark_loaded);
@@ -716,7 +716,7 @@ mod tests {
         });
         wait_for(cx, "registered", || {
             reg.text(DIR_CMD, "")
-                .is_some_and(|t| t.contains(r"C:\Apps\Arke\arke.exe"))
+                .is_some_and(|t| t.contains(r"C:\Apps\Arke-Q\Arke-Q.exe"))
         });
         assert!(backup.load().unwrap().is_some(), "backup saved first");
 
@@ -749,7 +749,7 @@ mod tests {
                 Handler::new(
                     Arc::clone(&reg) as Arc<dyn Registry>,
                     Arc::clone(&backup) as Arc<dyn BackupStore>,
-                    PathBuf::from(r"C:\Apps\Arke\arke.exe"),
+                    PathBuf::from(r"C:\Apps\Arke-Q\Arke-Q.exe"),
                 ),
                 cx,
             );
@@ -794,7 +794,7 @@ mod tests {
             let h = Handler::new(
                 Arc::clone(&reg) as Arc<dyn Registry>,
                 Arc::clone(&backup) as Arc<dyn BackupStore>,
-                PathBuf::from(r"C:\Apps\Arke\arke.exe"),
+                PathBuf::from(r"C:\Apps\Arke-Q\Arke-Q.exe"),
             );
             if check {
                 let answer = Arc::clone(&answer);
@@ -949,7 +949,7 @@ mod tests {
         let fresh = Handler::new(
             Arc::clone(&rec) as Arc<dyn Registry>,
             Arc::clone(&backup) as Arc<dyn BackupStore>,
-            PathBuf::from(r"C:\Apps\Arke\arke.exe"),
+            PathBuf::from(r"C:\Apps\Arke-Q\Arke-Q.exe"),
         )
         .with_com_check({
             let seen = Arc::clone(&rec);
@@ -984,16 +984,16 @@ mod tests {
         );
 
         // The exe moved.
-        handler(r"E:\New\arke.exe").sync(true, false);
+        handler(r"E:\New\Arke-Q.exe").sync(true, false);
         assert!(
             rec.reg
                 .text(DIR_CMD, "")
-                .is_some_and(|t| t.contains(r"E:\New\arke.exe"))
+                .is_some_and(|t| t.contains(r"E:\New\Arke-Q.exe"))
         );
 
         // Something removed one of the values: the repair goes straight back to COM.
         rec.reg.delete_value(DIR_CMD, "DelegateExecute").unwrap();
-        handler(r"E:\New\arke.exe").sync(true, false);
+        handler(r"E:\New\Arke-Q.exe").sync(true, false);
         assert_eq!(
             rec.reg.text(DIR_CMD, "DelegateExecute").as_deref(),
             Some(folder_handler::ARKE_CLSID)
@@ -1009,7 +1009,7 @@ mod tests {
         );
 
         rec.states.lock().clear();
-        handler(r"E:\New\arke.exe").sync(false, false);
+        handler(r"E:\New\Arke-Q.exe").sync(false, false);
         assert_eq!(rec.reg.snapshot(), before, "turning off restores exactly");
         assert_eq!(
             rec.count(|state| command_without_a_delegate(state) && state != before.as_slice()),
@@ -1034,7 +1034,7 @@ mod tests {
         for order in ["0.10.2", "this build", "reversed"] {
             let rec = Arc::new(Recording::default());
             let backup = Arc::new(MemoryBackup::default());
-            let exe = PathBuf::from(r"C:\Apps\Arke\arke.exe");
+            let exe = PathBuf::from(r"C:\Apps\Arke-Q\Arke-Q.exe");
             rec.reg.put(DIR_CMD, "DelegateExecute", STOCK_DELEGATE);
             let before = rec.reg.snapshot();
             if order == "0.10.2" {
@@ -1081,7 +1081,7 @@ mod tests {
     fn starting_with_the_setting_on_repairs_a_moved_exe(cx: &mut TestAppContext) {
         let reg = Arc::new(MemoryRegistry::default());
         let backup = Arc::new(MemoryBackup::default());
-        folder_handler::apply(&*reg, &*backup, Path::new(r"C:\Old\arke.exe")).unwrap();
+        folder_handler::apply(&*reg, &*backup, Path::new(r"C:\Old\Arke-Q.exe")).unwrap();
         cx.update(|cx| {
             let store = SettingsStore::global(cx);
             store.update(cx, |s, cx| {
@@ -1093,14 +1093,14 @@ mod tests {
                 Handler::new(
                     Arc::clone(&reg) as Arc<dyn Registry>,
                     Arc::clone(&backup) as Arc<dyn BackupStore>,
-                    PathBuf::from(r"E:\New\arke.exe"),
+                    PathBuf::from(r"E:\New\Arke-Q.exe"),
                 ),
                 cx,
             );
         });
         wait_for(cx, "repaired", || {
             reg.text(DIR_CMD, "")
-                .is_some_and(|t| t.contains(r"E:\New\arke.exe"))
+                .is_some_and(|t| t.contains(r"E:\New\Arke-Q.exe"))
         });
     }
 
@@ -1124,7 +1124,7 @@ mod tests {
                 Handler::new(
                     Arc::clone(&reg) as Arc<dyn Registry>,
                     Arc::clone(&backup) as Arc<dyn BackupStore>,
-                    PathBuf::from(r"C:\Apps\Arke\arke.exe"),
+                    PathBuf::from(r"C:\Apps\Arke-Q\Arke-Q.exe"),
                 )
                 .with_machine_jobs(jobs),
                 cx,
@@ -1167,30 +1167,30 @@ mod tests {
     fn the_com_class_is_written_anew_at_startup() {
         let reg = Arc::new(MemoryRegistry::default());
         let backup = Arc::new(MemoryBackup::default());
-        let exe = PathBuf::from(r"C:\Apps\Arke\arke.exe");
+        let exe = PathBuf::from(r"C:\Apps\Arke-Q\Arke-Q.exe");
         folder_handler::apply(&*reg, &*backup, &exe).unwrap();
         let handler = Handler::new(
             Arc::clone(&reg) as Arc<dyn Registry>,
             Arc::clone(&backup) as Arc<dyn BackupStore>,
             exe,
         );
-        let ours = r#""C:\Apps\Arke\arke.exe""#;
+        let ours = r#""C:\Apps\Arke-Q\Arke-Q.exe""#;
         let writes = reg.writes();
         handler.repair_com_server();
         assert_eq!(reg.writes(), writes + 1, "this exe: written anew");
         assert_eq!(reg.text(COM_SERVER, "").as_deref(), Some(ours), "this exe");
 
         let tmp = tempfile::tempdir().unwrap();
-        let gone = tmp.path().join("moved").join("arke.exe");
+        let gone = tmp.path().join("moved").join("Arke-Q.exe");
         reg.put(COM_SERVER, "", &format!(r#""{}""#, gone.display()));
         handler.repair_com_server();
         assert_eq!(reg.text(COM_SERVER, "").as_deref(), Some(ours), "gone exe");
 
-        reg.put(COM_SERVER, "", r"C:\Apps\Arke\arke.exe");
+        reg.put(COM_SERVER, "", r"C:\Apps\Arke-Q\Arke-Q.exe");
         handler.repair_com_server();
         assert_eq!(reg.text(COM_SERVER, "").as_deref(), Some(ours), "unquoted");
 
-        let other = tmp.path().join("arke.exe");
+        let other = tmp.path().join("Arke-Q.exe");
         std::fs::write(&other, b"x").unwrap();
         let theirs = format!(r#""{}""#, other.display());
         reg.put(COM_SERVER, "", &theirs);
@@ -1237,14 +1237,14 @@ mod tests {
         let backup = Arc::new(MemoryBackup::default());
         reg.put(DIR_CMD, "DelegateExecute", STOCK_DELEGATE);
         let before = reg.snapshot();
-        let (wishes, store) = start_on(cx, &reg, &backup, r"C:\Users\me\Desktop\arke.exe");
+        let (wishes, store) = start_on(cx, &reg, &backup, r"C:\Users\me\Desktop\Arke-Q.exe");
         wait_for(cx, "registered", || {
             reg.text(DIR_CMD, "")
-                .is_some_and(|t| t.contains(r"C:\Users\me\Desktop\arke.exe"))
+                .is_some_and(|t| t.contains(r"C:\Users\me\Desktop\Arke-Q.exe"))
         });
 
-        wishes.moved(PathBuf::from(r"C:\Users\me\Tools\arke-portable.exe"));
-        let moved = r"C:\Users\me\Tools\arke-portable.exe";
+        wishes.moved(PathBuf::from(r"C:\Users\me\Tools\arke-q-portable.exe"));
+        let moved = r"C:\Users\me\Tools\arke-q-portable.exe";
         wait_for(cx, "registered at the new path", || {
             [DIR_CMD, EXPLORE_CMD]
                 .iter()
@@ -1269,7 +1269,7 @@ mod tests {
     /// on, and the next start registers again.
     #[gpui::test]
     fn quitting_gives_folders_back_and_the_next_start_takes_them_again(cx: &mut TestAppContext) {
-        const EXE: &str = r"C:\Users\me\Desktop\arke.exe";
+        const EXE: &str = r"C:\Users\me\Desktop\Arke-Q.exe";
         let reg = Arc::new(MemoryRegistry::default());
         let backup = Arc::new(MemoryBackup::default());
         reg.put(DIR_CMD, "", r#""D:\Other\fm.exe" "%1""#);
@@ -1302,14 +1302,14 @@ mod tests {
         folder_handler::apply(
             &*reg,
             &*backup,
-            Path::new(r"C:\Program Files\Arke\arke.exe"),
+            Path::new(r"C:\Program Files\Arke-Q\Arke-Q.exe"),
         )
         .unwrap();
         let registered = reg.snapshot();
         Handler::new(
             Arc::clone(&reg) as Arc<dyn Registry>,
             Arc::clone(&backup) as Arc<dyn BackupStore>,
-            PathBuf::from(r"C:\Users\me\Desktop\arke.exe"),
+            PathBuf::from(r"C:\Users\me\Desktop\Arke-Q.exe"),
         )
         .give_back();
         assert_eq!(reg.snapshot(), registered);
@@ -1339,7 +1339,7 @@ mod tests {
     fn starting_with_the_setting_off_undoes_a_leftover_registration(cx: &mut TestAppContext) {
         let reg = Arc::new(MemoryRegistry::default());
         let backup = Arc::new(MemoryBackup::default());
-        folder_handler::apply(&*reg, &*backup, Path::new(r"C:\Old\arke.exe")).unwrap();
+        folder_handler::apply(&*reg, &*backup, Path::new(r"C:\Old\Arke-Q.exe")).unwrap();
         cx.update(|cx| {
             let store = SettingsStore::global(cx);
             store.update(cx, SettingsStore::mark_loaded);
@@ -1348,7 +1348,7 @@ mod tests {
                 Handler::new(
                     Arc::clone(&reg) as Arc<dyn Registry>,
                     Arc::clone(&backup) as Arc<dyn BackupStore>,
-                    PathBuf::from(r"C:\Old\arke.exe"),
+                    PathBuf::from(r"C:\Old\Arke-Q.exe"),
                 ),
                 cx,
             );

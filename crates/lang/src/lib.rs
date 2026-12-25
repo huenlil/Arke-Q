@@ -12,7 +12,7 @@
 //!
 //! Some things stay lists of their own, each checked by a test that names it (`cargo xtask i18n
 //! check` and the tests of `tools/xtask/src/i18n.rs`): the changelogs' three languages
-//! (`arke_notes::LANGS`), the Inno Setup languages (`installer/arke.iss`), the language links of
+//! (`arke_notes::LANGS`), the Inno Setup languages (`installer/arke-q.iss`), the language links of
 //! the READMEs, and the `.typos.toml` rule that skips the locale files' lines.
 
 /// The locale of the texts Arke falls back to: the source of every translation.

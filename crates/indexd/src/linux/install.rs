@@ -22,10 +22,10 @@ use std::process::Command;
 
 use super::service::Config;
 
-pub(crate) const UNIT_PATH: &str = "/etc/systemd/system/arke-indexd.service";
-const UNIT_NAME: &str = "arke-indexd.service";
+pub(crate) const UNIT_PATH: &str = "/etc/systemd/system/arke-q-indexd.service";
+const UNIT_NAME: &str = "arke-q-indexd.service";
 /// Where a program that isn't root's, or not in a folder of programs, is copied to.
-const COPY_PATH: &str = "/usr/local/sbin/arke-indexd";
+const COPY_PATH: &str = "/usr/local/sbin/arke-q-indexd";
 /// The folders of programs, labeled `bin_t` under SELinux.
 const PROGRAM_DIRS: [&str; 6] = [
     "/usr/bin",
@@ -57,9 +57,9 @@ ExecStart={command}
 Restart=on-failure
 RestartSec=5
 # The journals, and the socket with the service's own mounts.
-StateDirectory=arke-indexd
+StateDirectory=arke-q-indexd
 StateDirectoryMode=0755
-RuntimeDirectory=arke-indexd
+RuntimeDirectory=arke-q-indexd
 RuntimeDirectoryMode=0755
 # fanotify and btrfs mounts; folder handles to paths; checking paths as each user.
 CapabilityBoundingSet=CAP_SYS_ADMIN CAP_DAC_READ_SEARCH CAP_SETUID CAP_SETGID
