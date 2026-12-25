@@ -511,7 +511,8 @@ impl Sidebar {
     }
 
     /// The room between Settings and the Shelf: the workspaces' icons, which scroll with the
-    /// wheel when they don't fit, then "+". Without any, "+" alone in the middle.
+    /// wheel when they don't fit, then the workspaces list button and "+". Without any saved
+    /// workspace, the list button and "+" sit together in the middle.
     fn foot_workspaces_row(&self, cx: &App) -> AnyElement {
         let icons = self.foot_workspaces(Shape::Row, cx);
         let none = icons.is_empty();
@@ -550,6 +551,7 @@ impl Sidebar {
                         .children(icons),
                 )
             })
+            .children(self.foot_workspaces_list(Shape::Row, cx))
             .children(self.foot_save(Shape::Row, cx))
             .into_any_element()
     }
@@ -696,6 +698,41 @@ impl Sidebar {
         self.foot_keys(el, shape, "workspace-unsaved", open, Some(menu))
     }
 
+    /// The workspaces list button beside "+": opens the saved workspaces and preset import/export
+    /// menu even when no workspace is saved yet. Nothing before the saved ones are read.
+    pub(in crate::workspace) fn foot_workspaces_list(
+        &self,
+        shape: Shape,
+        cx: &App,
+    ) -> Option<AnyElement> {
+        let store = WorkspaceStore::try_global(cx)?.read(cx);
+        if !store.loaded() {
+            return None;
+        }
+        let label = SharedString::from(t!("workspaces.title").into_owned());
+        let id = match shape {
+            Shape::Row => "foot-workspaces-list",
+            Shape::Rail => "rail-workspaces-list",
+        };
+        let button = Button {
+            id: id.into(),
+            selector: "foot-workspaces-list".to_owned(),
+            label: label.clone(),
+            lit: false,
+        };
+        let open: Open = Rc::new(|this, _, cx| {
+            this.open_workspace_list(ListAt::Button, cx);
+        });
+        let el = Self::foot_button(button, shape, glyph(Icon::Workspaces, false))
+            .w(shape.workspace_w())
+            .child(self.foot_list.noted())
+            .tooltip(crate::workspace::tooltip(label.to_string()))
+            .on_click(self.on_window(|this, _: &ClickEvent, _, cx| {
+                this.open_workspace_list(ListAt::Button, cx);
+            }));
+        Some(self.foot_keys(el, shape, "workspace-list", open, None))
+    }
+
     /// "+": opens the card that saves the tabs as a workspace, and closes it. Quiet until there is
     /// one; nothing before the saved ones are read.
     pub(in crate::workspace) fn foot_save(&self, shape: Shape, cx: &App) -> Option<AnyElement> {
@@ -808,6 +845,8 @@ impl Sidebar {
 pub(in crate::workspace) enum ListAt {
     /// The current one's icon in the bottom row: over it.
     Icon,
+    /// The workspaces list button in the bottom row or rail: over it.
+    Button,
     /// The tabs' heading: under it.
     Heading,
 }
@@ -821,6 +860,7 @@ impl Workspace {
         } else {
             let sidebar = self.sidebar.read(cx);
             (sidebar.foot_here.get())
+                .or_else(|| sidebar.foot_list.get())
                 .or_else(|| sidebar.foot_plus.get())
                 .map(MenuAt::Above)
         };
@@ -844,7 +884,16 @@ impl Workspace {
         let place = {
             let sidebar = self.sidebar.read(cx);
             match at {
-                ListAt::Icon => sidebar.foot_here.get().map(MenuAt::Above),
+                ListAt::Icon => sidebar
+                    .foot_here
+                    .get()
+                    .or_else(|| sidebar.foot_list.get())
+                    .map(MenuAt::Above),
+                ListAt::Button => sidebar
+                    .foot_list
+                    .get()
+                    .or_else(|| sidebar.foot_plus.get())
+                    .map(MenuAt::Above),
                 ListAt::Heading => sidebar.heading_at.get().map(MenuAt::Below),
             }
         };

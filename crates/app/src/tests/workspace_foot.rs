@@ -144,22 +144,25 @@ fn undo(cx: &mut VisualTestContext) {
     click(cx, "toast-notice-action-0");
 }
 
-/// Someone who never saved a workspace sees only a "+" between Settings and the Shelf, in every
-/// layout of the tabs, and the row stays at the sidebar's foot.
+/// Someone who never saved a workspace sees the workspaces list button and "+" together in the
+/// middle between Settings and the Shelf, in every layout of the tabs, and the row stays at the
+/// sidebar's foot.
 #[gpui::test]
 fn without_workspaces_the_row_has_a_plus_in_the_middle(cx: &mut TestAppContext) {
     let (_ws, cx) = window(cx, TabLayout::Vertical);
     for layout in [TabLayout::Vertical, TabLayout::Horizontal] {
         change(cx, move |st| st.tab_layout = layout);
         assert!(!drawn(cx, "foot-workspaces") && !drawn(cx, "foot-unsaved"));
-        let [settings, plus, shelf, bin] = [
+        let [settings, list, plus, shelf, bin] = [
             "open-settings",
+            "foot-workspaces-list",
             "foot-save-workspace",
             "shelf-row",
             "open-recycle",
         ]
         .map(|id| bounds(cx, id));
-        let before = plus.left() - settings.right();
+        assert!(list.right() <= plus.left());
+        let before = list.left() - settings.right();
         let after = shelf.left() - plus.right();
         assert!((before - after).abs() < px(2.), "{before:?} and {after:?}");
         assert!(bin.left() >= shelf.right());
@@ -168,6 +171,31 @@ fn without_workspaces_the_row_has_a_plus_in_the_middle(cx: &mut TestAppContext) 
         let column = bounds(cx, "sidebar-column");
         assert!(column.bottom() - row.bottom() < crate::theme::s_32());
     }
+}
+
+/// With no saved workspaces yet, the dedicated workspaces list button in the sidebar bottom row
+/// and in the collapsed rail still opens the menu with save and `.qdr` import/export.
+#[gpui::test]
+fn the_workspaces_button_opens_the_list_with_zero_saved_workspaces(cx: &mut TestAppContext) {
+    let (_ws, cx) = window(cx, TabLayout::Vertical);
+    let expected = [
+        t!("workspaces.save_tabs").into_owned(),
+        t!("workspaces.qdr_import").into_owned(),
+        t!("workspaces.qdr_export_current").into_owned(),
+    ];
+    for layout in [TabLayout::Vertical, TabLayout::Horizontal] {
+        change(cx, move |st| st.tab_layout = layout);
+        click(cx, "foot-workspaces-list");
+        let labels = side_menus::labels(cx).expect("workspaces list opens with 0 saved");
+        assert_eq!(labels, expected, "{layout:?}");
+        cx.simulate_keystrokes("escape");
+        refresh(cx);
+    }
+    cx.dispatch_action(crate::workspace::ToggleSidebar);
+    refresh(cx);
+    click(cx, &format!("rail {}", t!("workspaces.title")));
+    let labels = side_menus::labels(cx).expect("rail workspaces list opens with 0 saved");
+    assert_eq!(labels, expected);
 }
 
 /// A click on another workspace's icon goes to it; what was open is there again on the way back,
@@ -635,7 +663,7 @@ fn the_row_is_walked_with_the_keyboard(cx: &mut TestAppContext) {
     press(cx, "end");
     assert_eq!(at(cx), "recycle", "the last stop");
     let mut seen = vec![at(cx)];
-    for _ in 0..5 {
+    for _ in 0..6 {
         press(cx, "left");
         seen.push(at(cx));
     }
@@ -645,6 +673,7 @@ fn the_row_is_walked_with_the_keyboard(cx: &mut TestAppContext) {
             "recycle",
             "shelf",
             "workspace-save",
+            "workspace-list",
             "workspace:Home",
             "workspace:Work",
             "settings"
@@ -680,6 +709,7 @@ fn a_screen_reader_reads_the_row(cx: &mut TestAppContext) {
     assert!(selected("Home") && !selected("Work"));
     for name in [
         t!("settings.title").into_owned(),
+        t!("workspaces.title").into_owned(),
         t!("workspaces.save_these").into_owned(),
         crate::a11y::item_label(&t!("shelf.title"), &["2".to_owned()]),
         t!("recycle.title").into_owned(),

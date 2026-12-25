@@ -660,6 +660,7 @@ pub(crate) struct Sidebar {
     foot_here: foot::Place,
     heading_at: foot::Place,
     pub(super) foot_row: foot::Place,
+    pub(super) foot_list: foot::Place,
     pub(super) foot_plus: foot::Place,
     /// A cue drawn in the sidebar is still playing: the sidebar's `render` asks for the next
     /// frame once it is drawn (the functions that draw its rows have no `Window`; see
@@ -748,6 +749,7 @@ impl Sidebar {
             foot_here: foot::Place::default(),
             heading_at: foot::Place::default(),
             foot_row: foot::Place::default(),
+            foot_list: foot::Place::default(),
             foot_plus: foot::Place::default(),
             frame_wanted: std::cell::Cell::new(false),
             keys: super::sidebar_keys::SidebarKeys::default(),
@@ -1381,6 +1383,7 @@ impl Render for Sidebar {
             &self.foot_here,
             &self.heading_at,
             &self.foot_row,
+            &self.foot_list,
             &self.foot_plus,
         ] {
             place.forget();

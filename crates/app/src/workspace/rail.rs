@@ -857,7 +857,7 @@ impl Sidebar {
                 .collect()
         };
         let workspaces = self.foot_workspaces(Shape::Rail, cx);
-        let foot = self.rail_foot(cx);
+        let foot = self.rail_foot(workspaces.is_empty(), cx);
         // What doesn't scroll, and the gaps between it all.
         let toggle = marks::on() || !toggle_hidden;
         let buttons = nav.as_ref().map_or(0, |_| 2)
@@ -971,10 +971,13 @@ impl Sidebar {
             )
     }
 
-    /// The buttons at the bottom: the workspaces' "+", the Shelf and the Recycle Bin, and
-    /// Settings last.
-    fn rail_foot(&self, cx: &App) -> Vec<AnyElement> {
+    /// The buttons at the bottom: the workspaces list button (only while none is saved: the
+    /// icons open it otherwise) and "+", the Shelf and the Recycle Bin, and Settings last.
+    fn rail_foot(&self, no_workspaces: bool, cx: &App) -> Vec<AnyElement> {
         let mut foot = Vec::new();
+        if no_workspaces {
+            foot.extend(self.foot_workspaces_list(Shape::Rail, cx));
+        }
         foot.extend(self.foot_save(Shape::Rail, cx));
         foot.extend(Self::foot_items(cx).into_iter().map(|(item, hidden)| {
             let button = match item {
