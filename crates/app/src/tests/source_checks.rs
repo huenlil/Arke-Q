@@ -1609,10 +1609,6 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "when the program file was last checked for a replacement; never drawn",
     ),
     (
-        "update.rs MISSING",
-        "whether a package install has Arke's repository, read once",
-    ),
-    (
         "update.rs JUST_UPDATED",
         "this process is the new version; read at startup",
     ),

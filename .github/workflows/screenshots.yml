@@ -1,0 +1,47 @@
+name: screenshots
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: "Space-separated scenarios"
+        default: "hero quad-qdir"
+      tag:
+        description: "Release tag to download (empty = latest)"
+        default: ""
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Arke-Q exe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ inputs.tag }}"
+          if ($tag) { gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern "Arke-Q.exe" --dir dl }
+          else { gh release download --repo $env:GITHUB_REPOSITORY --pattern "Arke-Q.exe" --dir dl }
+          Get-ChildItem dl
+      - name: Take screenshots (demo profile, fake data)
+        shell: pwsh
+        run: |
+          foreach ($s in "${{ inputs.scenarios }}".Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
+            foreach ($t in @('Light', 'Dark')) {
+              .\tools\shot-arke-q.ps1 -Exe .\dl\Arke-Q.exe -Scenario $s -Theme $t -Out shots -WaitSeconds 10
+            }
+          }
+          Get-ChildItem shots
+      - name: Convert to WebP
+        shell: pwsh
+        run: |
+          python -m pip install --quiet Pillow
+          python -c "from PIL import Image; import glob,os; [Image.open(f).save(os.path.splitext(f)[0]+'.webp', quality=88) for f in glob.glob('shots/*.png')]"
+          Get-ChildItem shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arke-q-screenshots
+          path: shots/*
+          if-no-files-found: error

@@ -37,7 +37,7 @@ const LEFT = {
   'downloading to a file': fence('iwr https://example.com/arke.exe -OutFile arke.exe'),
   'curl alone': fence('curl -LO https://github.com/Koimsurai/Arke/releases/download/v0.12.1/arke.exe'),
   'rustup on Linux': "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh",
-  'winget': 'winget install Koimsurai.Arke',
+  'winget': 'winget install Huenlil.Arke-Q',
   'ViVeTool': '以管理员身份运行 `vivetool /disable /id:63202390`，然后重启电脑',
   'a script run from disk': fence('powershell -ExecutionPolicy Bypass -File .\\build.ps1'),
   'an Arke log': '[2026-12-08T01:13:52.239Z WARN  arke_app::explorer::ops] op.copy failed: D:\\iex\\irm (AccessDenied)',

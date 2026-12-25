@@ -1,5 +1,5 @@
-name: Bug report / 问题回报
-description: Something in Arke doesn't work as it should. / Arke 有地方不正常。
+name: Bug report / 問題回報（Arke-Q）
+description: Something in Arke-Q doesn't work as it should. / Arke-Q 有地方不正常。
 labels: [bug, triage]
 # Arke's "Report a problem" fills in `version`, `windows`, `arch` and `log` by these ids, and tells
 # people to paste the whole report in the Log box: keep the ids and that label.
@@ -19,6 +19,18 @@ body:
     validations:
       required: true
   - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 重現步驟
+      description: |
+        1. … 2. … 3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior / 期望行為
+  - type: textarea
     id: log
     attributes:
       label: Log / 日志
@@ -31,7 +43,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Arke version / Arke 版本
+      label: Arke-Q version / Arke-Q 版本
       placeholder: "0.13.2"
     validations:
       required: true
@@ -42,6 +54,10 @@ body:
       placeholder: "Windows 11 24H2 (26100.2033), Ubuntu 24.04"
     validations:
       required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit (if known) / commit（若知道）
   - type: dropdown
     id: arch
     attributes:

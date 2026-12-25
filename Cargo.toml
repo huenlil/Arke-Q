@@ -141,8 +141,8 @@ sha1 = "0.11"
 # Release tooling and update verification, and Git repositories made with SHA-256
 sha2 = "0.11"
 # Update signatures (#249): Arke verifies, the release tooling signs.
-minisign-verify = "0.2.5"
-minisign = { version = "0.7.9", default-features = false }
+minisign-verify = "0.3.2"
+minisign = { version = "0.11", default-features = false }
 # The release tooling reads the signing key's bytes itself (xtask `signing_key`).
 base64 = "0.22"
 
