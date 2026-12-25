@@ -41,11 +41,12 @@ pub(crate) struct HolderRow {
 /// (continuing without the held ones).
 pub(crate) struct InUseDialog {
     verb: &'static str,
-    files: Vec<String>,
-    holders: Vec<HolderRow>,
-    retry: Option<FileOp>,
+    pub(crate) files: Vec<String>,
+    pub(crate) holders: Vec<HolderRow>,
+    pub(crate) retry: Option<FileOp>,
     skip: Option<FileOp>,
     focus: FocusHandle,
+    focused: bool,
 }
 
 /// Groups the holders of `failed` by process, most items first. Pure, for tests.
@@ -149,6 +150,7 @@ impl Explorer {
             retry,
             skip,
             focus: cx.focus_handle(),
+            focused: false,
         });
         cx.notify();
         true
@@ -162,7 +164,12 @@ impl Explorer {
     }
 
     /// Retry / Skip / Close-selected-then-retry, per `which`.
-    fn inuse_act(&mut self, which: InUseAct, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn inuse_act(
+        &mut self,
+        which: InUseAct,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(dialog) = self.inuse_dialog.take() else {
             return;
         };
@@ -206,9 +213,16 @@ impl Explorer {
 
     pub(crate) fn render_inuse(
         &mut self,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
+        if let Some(dialog) = self.inuse_dialog.as_mut()
+            && !dialog.focused
+        {
+            dialog.focused = true;
+            let focus = dialog.focus.clone();
+            window.focus(&focus, cx);
+        }
         let dialog = self.inuse_dialog.as_ref()?;
         let single = dialog.holders.len() == 1;
         let title = t!("inuse.title", op = t!(dialog.verb)).into_owned();
@@ -247,6 +261,7 @@ impl Explorer {
                         label,
                         holder.checked,
                     )
+                    .key_stop()
                     .on_toggle({
                         let this = cx.entity();
                         move |want, _, cx| {
@@ -328,7 +343,7 @@ impl Explorer {
 }
 
 #[derive(Clone, Copy)]
-enum InUseAct {
+pub(crate) enum InUseAct {
     Cancel,
     Switch,
     Retry,

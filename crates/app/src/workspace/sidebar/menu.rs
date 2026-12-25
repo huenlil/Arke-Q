@@ -183,6 +183,10 @@ pub(super) const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         | A::OpenWorkspace { .. }
         | A::TabColorMenu(_)
         | A::SetTabColor { .. }
+        | A::RenamePane(_)
+        | A::PaneColorMenu(_)
+        | A::SetPaneColor { .. }
+        | A::PaneColorCustom(_)
         | A::MoreWorkspaces => return None,
     })
 }
@@ -226,7 +230,7 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         A::CloseTabsAfter(_) => "close_right",
         A::CloseDuplicateTabs => "close_dups",
         A::RenameTab(_) => "rename_tab",
-        A::TabColorMenu(_) => "tab_color",
+        A::TabColorMenu(_) | A::PaneColorMenu(_) => "tab_color",
         A::ReopenClosedTab => "reopen_tab",
         A::Unsplit(_) => "unsplit",
         A::CloseSide(_) => "close_side",
@@ -270,6 +274,9 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         | A::MoveTabToQuadrant { .. }
         | A::SetLayout { .. }
         | A::SetTabColor { .. }
+        | A::RenamePane(_)
+        | A::SetPaneColor { .. }
+        | A::PaneColorCustom(_)
         | A::Layout(_) => return None,
     })
 }
@@ -339,7 +346,11 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         | A::DuplicateTab(_)
         | A::MoveTabToQuadrant { .. }
         | A::TabColorMenu(_)
-        | A::SetTabColor { .. } => 4,
+        | A::SetTabColor { .. }
+        | A::RenamePane(_)
+        | A::PaneColorMenu(_)
+        | A::SetPaneColor { .. }
+        | A::PaneColorCustom(_) => 4,
         A::CloseTab(_)
         | A::CloseOtherTabs(_)
         | A::CloseTabsAfter(_)
@@ -376,6 +387,7 @@ pub(super) const fn menu_checked(action: &SidebarAction) -> bool {
             | SidebarAction::FavoritesAsList(true)
             | SidebarAction::SetLayout { current: true, .. }
             | SidebarAction::SetTabColor { current: true, .. }
+            | SidebarAction::SetPaneColor { current: true, .. }
     )
 }
 

@@ -265,7 +265,7 @@ fn input(
 ) -> (Entity<TextInput>, Subscription) {
     let text = text.to_owned();
     let entity = cx.new(|cx| {
-        let mut input = TextInput::new("", cx);
+        let mut input = TextInput::new("", cx).key_stop();
         input.set_text(text, cx);
         input
     });
@@ -342,14 +342,16 @@ fn check(
     apply: fn(&mut BatchDialog, bool),
 ) -> Checkbox {
     let this = cx.entity();
-    Checkbox::new(id, label, on).on_toggle(move |want, _, cx| {
-        this.update(cx, |this, cx| {
-            if let Some(dialog) = this.batch_dialog.as_mut() {
-                apply(dialog, want);
-                cx.notify();
-            }
-        });
-    })
+    Checkbox::new(id, label, on)
+        .key_stop()
+        .on_toggle(move |want, _, cx| {
+            this.update(cx, |this, cx| {
+                if let Some(dialog) = this.batch_dialog.as_mut() {
+                    apply(dialog, want);
+                    cx.notify();
+                }
+            });
+        })
 }
 
 /// One side of the number-position segmented control.
