@@ -58,6 +58,13 @@ pub(crate) struct SavedWorkspace {
         deserialize_with = "crate::settings::lenient_pane_names"
     )]
     pub(crate) pane_names: Vec<Option<String>>,
+    /// Pane colors by pane index (see `settings::PaneColor`).
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::settings::lenient_pane_colors"
+    )]
+    pub(crate) pane_colors: Vec<Option<String>>,
     /// Keys this version doesn't know, kept and written back as they were.
     #[serde(flatten)]
     pub(crate) other: serde_json::Map<String, serde_json::Value>,
@@ -152,7 +159,17 @@ impl Workspaces {
         tabs: Vec<SessionTab>,
         active: usize,
     ) -> Result<String, NameProblem> {
-        self.save_layout(name, tabs, active, None, 0.5, 0.5, 0, Vec::new())
+        self.save_layout(
+            name,
+            tabs,
+            active,
+            None,
+            0.5,
+            0.5,
+            0,
+            Vec::new(),
+            Vec::new(),
+        )
     }
 
     /// [`Self::save`] with the window's layout: the preset, the quad divider ratios and the
@@ -168,6 +185,7 @@ impl Workspaces {
         quad_row_ratio: f32,
         quad_active_quadrant: usize,
         pane_names: Vec<Option<String>>,
+        pane_colors: Vec<Option<String>>,
     ) -> Result<String, NameProblem> {
         let name = clean_name(name);
         if name.is_empty() {
@@ -195,6 +213,7 @@ impl Workspaces {
             quad_row_ratio,
             quad_active_quadrant: quad_active_quadrant.min(3),
             pane_names,
+            pane_colors,
             other: serde_json::Map::new(),
         };
         match self.list.iter_mut().find(|w| same_name(&w.name, &name)) {
@@ -634,6 +653,7 @@ mod tests {
             0.6,
             2,
             vec![Some("Work".into()), None, None, None],
+            vec![Some("#BD93F9".into()), None, None, None],
         )
         .unwrap();
         save(&path, w.list()).unwrap();
@@ -644,6 +664,7 @@ mod tests {
         assert_eq!(quad.quad_active_quadrant, 2);
         assert_eq!(quad.tabs[1].name.as_deref(), Some("Docs"));
         assert_eq!(quad.pane_names[0].as_deref(), Some("Work"));
+        assert_eq!(quad.pane_colors[0].as_deref(), Some("#BD93F9"));
 
         let parsed = parse(
             br#"{"version": 1, "workspaces": [

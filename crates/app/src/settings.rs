@@ -188,7 +188,8 @@ mod lenient {
         quad_active_quadrant,
         preview,
         color,
-        pane_names
+        pane_names,
+        pane_colors
     );
 }
 
@@ -207,6 +208,14 @@ where
     D: serde::Deserializer<'de>,
 {
     lenient_field(deserializer, "pane_names")
+}
+
+/// [`lenient_pane_layout`] for pane colors.
+pub(crate) fn lenient_pane_colors<'de, D>(deserializer: D) -> Result<Vec<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    lenient_field(deserializer, "pane_colors")
 }
 
 /// [`lenient_pane_layout`] for a divider ratio: half when unreadable.
@@ -631,6 +640,69 @@ impl TabColor {
     }
 }
 
+/// A pane color spec as saved: a solid `#RRGGBB`/`#AARRGGBB`, or a gradient
+/// `grad:#RRGGBB:#RRGGBB:right|down|diag`. Presets come from EdgeBar's themes
+/// (`arke_ui::theme::PANE_PRESETS`/`PANE_GRADIENTS`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum PaneColor {
+    Solid(gpui::Rgba),
+    Gradient(gpui::Rgba, gpui::Rgba, PaneGradientDir),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PaneGradientDir {
+    Right,
+    Down,
+    Diag,
+}
+
+impl PaneColor {
+    pub(crate) fn parse(spec: &str) -> Option<Self> {
+        let spec = spec.trim();
+        if let Some(rest) = spec.strip_prefix("grad:") {
+            let mut parts = rest.split(':');
+            let from = arke_ui::theme::parse_hex_color(parts.next()?)?;
+            let to = arke_ui::theme::parse_hex_color(parts.next()?)?;
+            let dir = match parts.next().unwrap_or("right") {
+                "right" => PaneGradientDir::Right,
+                "down" => PaneGradientDir::Down,
+                "diag" => PaneGradientDir::Diag,
+                _ => return None,
+            };
+            return parts
+                .next()
+                .is_none()
+                .then_some(Self::Gradient(from, to, dir));
+        }
+        arke_ui::theme::parse_hex_color(spec).map(Self::Solid)
+    }
+
+    pub(crate) fn spec(color: gpui::Rgba) -> String {
+        format!(
+            "#{:02X}{:02X}{:02X}",
+            (color.r * 255.).round() as u8,
+            (color.g * 255.).round() as u8,
+            (color.b * 255.).round() as u8
+        )
+    }
+
+    pub(crate) fn gradient_spec(from: gpui::Rgba, to: gpui::Rgba, dir: PaneGradientDir) -> String {
+        let dir = match dir {
+            PaneGradientDir::Right => "right",
+            PaneGradientDir::Down => "down",
+            PaneGradientDir::Diag => "diag",
+        };
+        format!("grad:{}:{}:{dir}", Self::spec(from), Self::spec(to))
+    }
+
+    /// The border/badge color (gradient: its first stop).
+    pub(crate) const fn main(self) -> gpui::Rgba {
+        match self {
+            Self::Solid(color) | Self::Gradient(color, _, _) => color,
+        }
+    }
+}
+
 /// A saved tab: the folder of each of its one or two panes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[expect(
@@ -759,6 +831,14 @@ pub(crate) struct Session {
         deserialize_with = "lenient::pane_names"
     )]
     pub(crate) pane_names: Vec<Option<String>>,
+    /// Pane colors by pane index: `#RRGGBB` or `grad:#RRGGBB:#RRGGBB:dir`
+    /// (dir: right/down/diag). Older files have none.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "lenient::pane_colors"
+    )]
+    pub(crate) pane_colors: Vec<Option<String>>,
     /// The saved workspace the window showed (#269), so its name comes back with the tabs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) workspace: Option<SessionWorkspace>,
@@ -779,6 +859,7 @@ impl Default for Session {
             quad_row_ratio: half(),
             quad_active_quadrant: 0,
             pane_names: Vec::new(),
+            pane_colors: Vec::new(),
             workspace: None,
             other: serde_json::Map::new(),
         }
@@ -5265,5 +5346,30 @@ mod tests {
             serde_json::json!([1, 2])
         );
         assert_eq!(settings.remote_places[1].other["label"], "A");
+    }
+    #[test]
+    fn pane_color_specs_parse() {
+        assert!(matches!(
+            PaneColor::parse("#BD93F9"),
+            Some(PaneColor::Solid(_))
+        ));
+        assert!(matches!(
+            PaneColor::parse("#80BD93F9"),
+            Some(PaneColor::Solid(_))
+        ));
+        assert!(matches!(
+            PaneColor::parse("grad:#8BE9FD:#9580FF:diag"),
+            Some(PaneColor::Gradient(_, _, PaneGradientDir::Diag))
+        ));
+        assert!(PaneColor::parse("grad:#8BE9FD:#9580FF:sideways").is_none());
+        assert!(PaneColor::parse("purple").is_none());
+        assert!(PaneColor::parse("#12345").is_none());
+        let spec = PaneColor::gradient_spec(
+            arke_ui::theme::PANE_GRADIENTS[0].1,
+            arke_ui::theme::PANE_GRADIENTS[0].2,
+            PaneGradientDir::Right,
+        );
+        assert_eq!(spec, "grad:#FFB86C:#BD93F9:right");
+        assert!(PaneColor::parse(&spec).is_some());
     }
 }

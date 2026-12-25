@@ -69,6 +69,18 @@ tab of its own in the same quadrant (a tab merged from two tabs gives the dragge
 id, pin and name back), fills empty quadrants with Home tabs, and leaving quad keeps every
 tab and its quadrant assignment, so returning to quad restores the grouping.
 
+## Pane colors
+
+Right-click a pane badge (Q1–Q4 or its custom name): **Rename pane**, or **Pane
+color** — preset accents and Sunset/Ocean/Aurora/Ember gradients taken from Hu's
+EdgeBar built-in themes (Liquid Glass, One Dark Pro, GitHub Dark/Light, Dracula,
+Night Owl, Island Holiday, Cyberpunk; EdgeBar is Apache-2.0, color values only),
+**Custom hex…** (`#RRGGBB`, `#AARRGGBB`, or `grad:#RRGGBB:#RRGGBB:right|down|diag`
+typed in the badge), or clear. The pane gets a readable tint (alpha capped by
+luminance, WCAG-style), a colored border (thicker on the active pane), and a
+tinted/gradient tab strip. Colors are by pane index, shared across layouts, saved
+in the session and presets, and exported/imported in `.qdr` as `ArkePaneColorN`.
+
 ## File in use: who has it open
 
 When a delete, move or rename fails because items are in use, Arke-Q asks Windows'

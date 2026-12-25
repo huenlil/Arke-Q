@@ -36,6 +36,8 @@ const fn stepped_quadrant(quadrant: usize, delta: isize, count: usize) -> usize 
 /// A pane being renamed in its badge: the pane index and the box typed in.
 pub(super) struct PaneRename {
     quadrant: usize,
+    /// Typing a custom color hex instead of a name.
+    color: bool,
     input: Entity<crate::text_input::TextInput>,
     _subscriptions: [Subscription; 2],
 }
@@ -113,6 +115,127 @@ impl Workspace {
         }
     }
 
+    /// The pane colors as saved: trailing uncolored panes left out.
+    pub(super) fn pane_colors_snapshot(&self) -> Vec<Option<String>> {
+        let last = self
+            .pane_colors
+            .iter()
+            .rposition(Option::is_some)
+            .map_or(0, |ix| ix + 1);
+        self.pane_colors[..last].to_vec()
+    }
+
+    /// Adopts saved pane colors (shared by pane index; unreadable specs dropped).
+    pub(super) fn set_pane_colors(&mut self, colors: &[Option<String>]) {
+        self.pane_colors = [None, None, None, None];
+        for (slot, color) in self.pane_colors.iter_mut().zip(colors) {
+            *slot = color
+                .as_deref()
+                .filter(|spec| crate::settings::PaneColor::parse(spec).is_some())
+                .map(str::to_owned);
+        }
+    }
+
+    /// Pane `quadrant`'s color, if it has a readable one.
+    pub(super) fn pane_color(&self, quadrant: usize) -> Option<crate::settings::PaneColor> {
+        self.pane_colors
+            .get(quadrant)
+            .and_then(|spec| spec.as_deref())
+            .and_then(crate::settings::PaneColor::parse)
+    }
+
+    /// Sets pane `quadrant`'s color spec (`None` clears; unreadable is ignored).
+    pub(crate) fn set_pane_color(&mut self, quadrant: usize, spec: Option<String>) {
+        if let Some(slot) = self.pane_colors.get_mut(quadrant) {
+            *slot = spec.filter(|spec| crate::settings::PaneColor::parse(spec).is_some());
+        }
+    }
+
+    /// The pane-color submenu rows: EdgeBar preset accents, gradient presets,
+    /// custom hex, and clear; the current one checked.
+    pub(crate) fn pane_color_rows(&self, quadrant: usize) -> Vec<SidebarRow> {
+        use crate::settings::{PaneColor, PaneGradientDir};
+        let current = self.pane_colors.get(quadrant).cloned().flatten();
+        let mut rows: Vec<SidebarRow> = arke_ui::theme::PANE_PRESETS
+            .into_iter()
+            .map(|(name, color)| {
+                let spec = PaneColor::spec(color);
+                (
+                    match name {
+                        "liquid_glass" => t!("quad.pane_preset_liquid_glass"),
+                        "one_dark_pro" => t!("quad.pane_preset_one_dark_pro"),
+                        "github_dark" => t!("quad.pane_preset_github_dark"),
+                        "github_light" => t!("quad.pane_preset_github_light"),
+                        "dracula" => t!("quad.pane_preset_dracula"),
+                        "night_owl" => t!("quad.pane_preset_night_owl"),
+                        "island_holiday" => t!("quad.pane_preset_island_holiday"),
+                        "island_holiday_2" => t!("quad.pane_preset_island_holiday_2"),
+                        "cyberpunk" => t!("quad.pane_preset_cyberpunk"),
+                        _ => t!("quad.pane_preset_cyberpunk_pink"),
+                    }
+                    .into_owned()
+                    .into(),
+                    SidebarAction::SetPaneColor {
+                        quadrant,
+                        current: current.as_deref() == Some(spec.as_str()),
+                        spec: Some(spec),
+                    },
+                )
+            })
+            .collect();
+        rows.extend(
+            arke_ui::theme::PANE_GRADIENTS
+                .into_iter()
+                .map(|(name, from, to)| {
+                    let spec = PaneColor::gradient_spec(from, to, PaneGradientDir::Right);
+                    (
+                        match name {
+                            "sunset" => t!("quad.pane_gradient_sunset"),
+                            "ocean" => t!("quad.pane_gradient_ocean"),
+                            "aurora" => t!("quad.pane_gradient_aurora"),
+                            "ember" => t!("quad.pane_gradient_ember"),
+                            "github_ocean" => t!("quad.pane_gradient_github_ocean"),
+                            _ => t!("quad.pane_gradient_cyberpunk_sunset"),
+                        }
+                        .into_owned()
+                        .into(),
+                        SidebarAction::SetPaneColor {
+                            quadrant,
+                            current: current.as_deref() == Some(spec.as_str()),
+                            spec: Some(spec),
+                        },
+                    )
+                }),
+        );
+        rows.push((
+            t!("quad.pane_color_custom").into_owned().into(),
+            SidebarAction::PaneColorCustom(quadrant),
+        ));
+        rows.push((
+            t!("quad.color_none").into_owned().into(),
+            SidebarAction::SetPaneColor {
+                quadrant,
+                spec: None,
+                current: current.is_none(),
+            },
+        ));
+        rows
+    }
+
+    /// The pane badge's menu: rename, and the pane-color submenu.
+    pub(super) fn pane_menu_rows(quadrant: usize) -> Vec<SidebarRow> {
+        vec![
+            (
+                t!("quad.rename_pane").into_owned().into(),
+                SidebarAction::RenamePane(quadrant),
+            ),
+            (
+                t!("quad.pane_color").into_owned().into(),
+                SidebarAction::PaneColorMenu(quadrant),
+            ),
+        ]
+    }
+
     /// Sets tab `tab`'s color mark (`None` clears it).
     pub(crate) fn set_tab_color(&mut self, tab: usize, color: Option<crate::settings::TabColor>) {
         if let Some(tab) = self.tabs.get_mut(tab) {
@@ -135,9 +258,36 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let text = self.pane_names[quadrant.min(QUADRANTS - 1)]
-            .clone()
-            .unwrap_or_default();
+        self.start_pane_edit(quadrant, false, window, cx);
+    }
+
+    /// Types a custom pane color (`#RRGGBB`, or `grad:#..:#..:right|down|diag`)
+    /// in the badge; an unreadable value keeps the old color.
+    pub(super) fn start_pane_color_custom(
+        &mut self,
+        quadrant: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_pane_edit(quadrant, true, window, cx);
+    }
+
+    fn start_pane_edit(
+        &mut self,
+        quadrant: usize,
+        color: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = if color {
+            self.pane_colors[quadrant.min(QUADRANTS - 1)]
+                .clone()
+                .unwrap_or_else(|| "#".to_owned())
+        } else {
+            self.pane_names[quadrant.min(QUADRANTS - 1)]
+                .clone()
+                .unwrap_or_default()
+        };
         let input = cx.new(|cx| {
             let mut input = crate::text_input::TextInput::new("", cx);
             input.set_text(text, cx);
@@ -167,6 +317,7 @@ impl Workspace {
         ];
         self.pane_rename = Some(PaneRename {
             quadrant,
+            color,
             input,
             _subscriptions: subscriptions,
         });
@@ -179,7 +330,15 @@ impl Workspace {
             return;
         };
         let typed = rename.input.read(cx).committed_text();
-        self.rename_pane(rename.quadrant, &typed);
+        if rename.color {
+            if typed.trim().is_empty() {
+                self.set_pane_color(rename.quadrant, None);
+            } else if crate::settings::PaneColor::parse(typed.trim()).is_some() {
+                self.set_pane_color(rename.quadrant, Some(typed.trim().to_owned()));
+            }
+        } else {
+            self.rename_pane(rename.quadrant, &typed);
+        }
         self.focus_active(window, cx);
         cx.notify();
     }
@@ -970,6 +1129,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let active_quadrant = quadrant == self.quad_active_quadrant;
+        let pane_color = self.pane_color(quadrant);
         let content = match self.quadrant_active_ix(quadrant) {
             Some(ix) => self
                 .render_home_in_tab(ix, window, cx)
@@ -985,11 +1145,18 @@ impl Workspace {
             .min_w_0()
             .min_h_0()
             .rounded(theme::r_paper())
+            .when_some(pane_color, |d, color| {
+                d.bg(arke_ui::theme::pane_tint(color.main()))
+            })
             .when(active_quadrant, |d| {
-                d.border_2().border_color(theme::signal_line())
+                d.border_2().border_color(
+                    pane_color.map_or_else(theme::signal_line, crate::settings::PaneColor::main),
+                )
             })
             .when(!active_quadrant, |d| {
-                d.border_1().border_color(theme::line())
+                d.border_1().border_color(
+                    pane_color.map_or_else(theme::line, crate::settings::PaneColor::main),
+                )
             })
             .capture_any_mouse_down(cx.listener(move |this, _: &MouseDownEvent, window, cx| {
                 if this.quad_active_quadrant != quadrant {
@@ -1061,8 +1228,21 @@ impl Workspace {
         if drop_before == Some(None) {
             tabs.push(indicator());
         }
+        let strip_color = self.pane_color(quadrant);
         div()
             .id(("quadrant-strip", quadrant))
+            .when_some(strip_color, |d, color| match color {
+                crate::settings::PaneColor::Solid(color) => d.bg(arke_ui::theme::pane_tint(color)),
+                crate::settings::PaneColor::Gradient(from, to, dir) => d.bg(gpui::linear_gradient(
+                    match dir {
+                        crate::settings::PaneGradientDir::Right => 90.,
+                        crate::settings::PaneGradientDir::Down => 180.,
+                        crate::settings::PaneGradientDir::Diag => 135.,
+                    },
+                    gpui::linear_color_stop(arke_ui::theme::pane_tint(from), 0.),
+                    gpui::linear_color_stop(arke_ui::theme::pane_tint(to), 1.),
+                )),
+            })
             .debug_selector(move || format!("quadrant-strip-{quadrant}"))
             .flex()
             .flex_none()
@@ -1109,9 +1289,10 @@ impl Workspace {
                             .child(self.pane_label(quadrant))
                             .on_mouse_down(
                                 MouseButton::Right,
-                                cx.listener(move |this, _: &MouseDownEvent, window, cx| {
+                                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                                     cx.stop_propagation();
-                                    this.start_pane_rename(quadrant, window, cx);
+                                    let items = Self::pane_menu_rows(quadrant);
+                                    this.open_sidebar_menu(e.position, items, cx);
                                 }),
                             )
                             .on_click(cx.listener(

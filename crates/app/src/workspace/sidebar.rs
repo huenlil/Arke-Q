@@ -129,6 +129,18 @@ pub(crate) enum SidebarAction {
         color: Option<crate::settings::TabColor>,
         current: bool,
     },
+    /// Renames pane `usize` in its badge.
+    RenamePane(usize),
+    /// Opens the pane-color submenu for pane `usize`.
+    PaneColorMenu(usize),
+    /// Sets pane `quadrant`'s color spec (`None` clears); `current` is checked.
+    SetPaneColor {
+        quadrant: usize,
+        spec: Option<String>,
+        current: bool,
+    },
+    /// Types a custom pane color hex for pane `usize` in its badge.
+    PaneColorCustom(usize),
     ReopenClosedTab,
     Unsplit(usize),
     /// Close a split tab's active side (Ctrl+W).

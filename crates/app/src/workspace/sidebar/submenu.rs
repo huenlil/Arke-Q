@@ -94,7 +94,10 @@ pub(in crate::workspace) struct OpenPlaceMenu {
 /// Whether a row opens a submenu (it has a chevron).
 pub(super) const fn opens_submenu(action: &SidebarAction) -> bool {
     matches!(action, SidebarAction::Layout(layout) if layout.opens_list())
-        || matches!(action, SidebarAction::TabColorMenu(_))
+        || matches!(
+            action,
+            SidebarAction::TabColorMenu(_) | SidebarAction::PaneColorMenu(_)
+        )
 }
 
 impl Workspace {
@@ -193,6 +196,7 @@ impl Workspace {
         let listed = match &action {
             SidebarAction::Layout(layout) if layout.opens_list() => self.listed_rows(layout, cx),
             SidebarAction::TabColorMenu(tab) => self.tab_color_rows(*tab),
+            SidebarAction::PaneColorMenu(quadrant) => self.pane_color_rows(*quadrant),
             _ => return,
         };
         // Each by its place: several may do the same to different things.
