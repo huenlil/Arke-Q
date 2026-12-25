@@ -555,10 +555,7 @@ fn context_menu_items_selection_and_keyboard(cx: &mut TestAppContext) {
     assert!(menu_labels(&view, cx).is_some());
     cx.simulate_keystrokes("down down down down down down down down down enter");
     wait_shell("copy path", || shell.clipboard_text.lock().is_some());
-    assert_eq!(
-        shell.clipboard_text.lock().as_deref(),
-        Some("C:\\c\\a.txt")
-    );
+    assert_eq!(shell.clipboard_text.lock().as_deref(), Some("C:\\c\\a.txt"));
     assert!(menu_labels(&view, cx).is_none());
 }
 
