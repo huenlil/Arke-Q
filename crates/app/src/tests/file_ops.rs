@@ -472,9 +472,9 @@ fn deleting_several_in_a_grouped_list_selects_the_item_after_them(cx: &mut TestA
     assert_eq!(selected_after_delete(cx, &view, &left), ["h.txt"]);
 }
 
-/// A delete where one item is open in another program: the rest go, the toast names the file and
-/// the program, only what went can be undone, and Retry (toast and operation center) tries just
-/// the failed item again.
+/// A delete where one item is open in another program: the rest go, the file-in-use dialog
+/// names the file and the program, only what went can be undone, and Try again (dialog and
+/// operation center) tries just the failed item again.
 #[gpui::test]
 #[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn failed_delete_names_the_program_and_retries_only_what_failed(cx: &mut TestAppContext) {
@@ -502,27 +502,21 @@ fn failed_delete_names_the_program_and_retries_only_what_failed(cx: &mut TestApp
 
     cx.simulate_keystrokes("ctrl-a delete");
     wait_until(cx, &view, "partial delete", |v| {
-        v.running.count() == 0 && v.error.is_some() && names(v) == ["locked.docx"]
+        v.running.count() == 0 && v.inuse_dialog.is_some() && names(v) == ["locked.docx"]
     });
     let retry = FileOp::Delete {
         paths: vec![locked],
         recycle: true,
     };
     view.update(cx, |v, _| {
-        let error = v.error.clone().unwrap();
-        let reason = t!(
-            "fail.in_use_by",
-            name = "locked.docx",
-            apps = t!("fail.app_pid", app = "Microsoft Word", pid = 4242)
-        );
-        assert!(error.contains(&*reason), "{error}");
-        assert!(error.contains(&*t!("fail.hint_close")), "{error}");
-        assert_eq!(
-            v.error_action,
-            Some(crate::explorer::ErrorAction::RetryOp(Box::new(
-                retry.clone()
-            )))
-        );
+        // The dialog replaces the toast and names the file and the holding program.
+        assert_eq!(v.error, None);
+        let dialog = v.inuse_dialog.as_ref().unwrap();
+        assert_eq!(dialog.files, ["locked.docx"]);
+        assert_eq!(dialog.holders.len(), 1);
+        assert_eq!(dialog.holders[0].app, "Microsoft Word");
+        assert_eq!(dialog.holders[0].pid, 4242);
+        assert_eq!(dialog.retry, Some(retry.clone()));
         // The failed item stays selected, so it can be acted on again.
         assert_eq!(selected_names(v), ["locked.docx"]);
     });
@@ -540,9 +534,13 @@ fn failed_delete_names_the_program_and_retries_only_what_failed(cx: &mut TestApp
         "failed, retry, undo"
     );
 
-    // Closed in Word: Retry deletes it.
+    // Closed in Word: Try again deletes it.
     shell.fail_delete.lock().clear();
-    cx.update(|window, cx| view.update(cx, |v, cx| v.run_error_action(window, cx)));
+    cx.update(|window, cx| {
+        view.update(cx, |v, cx| {
+            v.inuse_act(crate::explorer::InUseAct::Retry, window, cx)
+        })
+    });
     wait_until(cx, &view, "retried", |v| {
         v.running.count() == 0 && names(v).is_empty()
     });

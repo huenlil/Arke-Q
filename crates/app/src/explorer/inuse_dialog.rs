@@ -41,9 +41,9 @@ pub(crate) struct HolderRow {
 /// (continuing without the held ones).
 pub(crate) struct InUseDialog {
     verb: &'static str,
-    files: Vec<String>,
-    holders: Vec<HolderRow>,
-    retry: Option<FileOp>,
+    pub(crate) files: Vec<String>,
+    pub(crate) holders: Vec<HolderRow>,
+    pub(crate) retry: Option<FileOp>,
     skip: Option<FileOp>,
     focus: FocusHandle,
     focused: bool,
@@ -164,7 +164,12 @@ impl Explorer {
     }
 
     /// Retry / Skip / Close-selected-then-retry, per `which`.
-    fn inuse_act(&mut self, which: InUseAct, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn inuse_act(
+        &mut self,
+        which: InUseAct,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(dialog) = self.inuse_dialog.take() else {
             return;
         };
@@ -338,7 +343,7 @@ impl Explorer {
 }
 
 #[derive(Clone, Copy)]
-enum InUseAct {
+pub(crate) enum InUseAct {
     Cancel,
     Switch,
     Retry,

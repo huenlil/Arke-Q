@@ -59,6 +59,7 @@ pub(crate) mod groups;
 mod held_up;
 mod icons;
 mod inuse_dialog;
+pub(crate) use inuse_dialog::InUseAct;
 mod late_files;
 mod layout;
 mod length;
