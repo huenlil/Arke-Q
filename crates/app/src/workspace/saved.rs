@@ -407,6 +407,7 @@ impl Workspace {
         self.quad_row_ratio = saved.quad_row_ratio;
         self.quad_active_quadrant = saved.quad_active_quadrant.min(3);
         self.set_pane_names(&saved.pane_names);
+        self.set_pane_colors(&saved.pane_colors);
         let replaced: Vec<u64> = self
             .tabs
             .iter()
@@ -568,6 +569,7 @@ impl Workspace {
                                         preset.row_ratio,
                                         preset.active_quadrant,
                                         preset.pane_names,
+                                        preset.pane_colors,
                                     )
                                 },
                                 cx,
@@ -621,6 +623,7 @@ impl Workspace {
             snapshot.quad_row_ratio,
             snapshot.quad_active_quadrant,
             &snapshot.pane_names,
+            &snapshot.pane_colors,
             cx,
         );
     }
@@ -642,6 +645,7 @@ impl Workspace {
                 saved.quad_row_ratio,
                 saved.quad_active_quadrant,
                 &saved.pane_names,
+                &saved.pane_colors,
                 cx,
             );
         }
@@ -663,6 +667,7 @@ impl Workspace {
         row_ratio: f32,
         active_quadrant: usize,
         pane_names: &[Option<String>],
+        pane_colors: &[Option<String>],
         cx: &mut Context<Self>,
     ) {
         let folders = self.shell_folders(cx);
@@ -683,6 +688,7 @@ impl Workspace {
             row_ratio,
             active_quadrant,
             pane_names,
+            pane_colors,
             &folders,
         );
         let stem: String = name
@@ -1061,6 +1067,7 @@ impl WorkspacesPanel {
                         snapshot.quad_row_ratio,
                         snapshot.quad_active_quadrant,
                         snapshot.pane_names.clone(),
+                        snapshot.pane_colors.clone(),
                     )
                 },
                 cx,
@@ -1142,6 +1149,7 @@ impl WorkspacesPanel {
                             snapshot.quad_row_ratio,
                             snapshot.quad_active_quadrant,
                             snapshot.pane_names.clone(),
+                            snapshot.pane_colors.clone(),
                         )
                     },
                     cx,

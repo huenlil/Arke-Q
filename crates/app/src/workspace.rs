@@ -586,6 +586,7 @@ pub(crate) struct Workspace {
     quad_active_tabs: [Option<u64>; 4],
     /// Custom pane names by pane index, shared across layouts; `None` shows Q1..Q4.
     pane_names: [Option<String>; 4],
+    pane_colors: [Option<String>; 4],
     /// The pane being renamed in its badge (`quad.rs`).
     pane_rename: Option<quad::PaneRename>,
 }
@@ -832,6 +833,7 @@ impl Workspace {
             quad_active_quadrant: 0,
             quad_active_tabs: [None; 4],
             pane_names: [None, None, None, None],
+            pane_colors: [None, None, None, None],
             pane_rename: None,
         };
         let pane = this.make_pane(start_path, bench, started_at, window, cx);

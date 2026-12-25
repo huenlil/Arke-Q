@@ -43,6 +43,7 @@ impl Workspace {
         self.quad_row_ratio = session.quad_row_ratio;
         self.quad_active_quadrant = session.quad_active_quadrant.min(3);
         self.set_pane_names(&session.pane_names);
+        self.set_pane_colors(&session.pane_colors);
     }
 
     /// Restores the last session's tabs before the tabs open now, which stay in front: the

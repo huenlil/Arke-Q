@@ -148,6 +148,7 @@ impl Workspace {
             quad_row_ratio: self.quad_row_ratio,
             quad_active_quadrant: self.quad_active_quadrant,
             pane_names: self.pane_names_snapshot(),
+            pane_colors: self.pane_colors_snapshot(),
             workspace,
             other: serde_json::Map::new(),
         }
@@ -231,6 +232,7 @@ impl Workspace {
             && saved.quad_row_ratio.to_bits() == self.quad_row_ratio.to_bits()
             && saved.quad_active_quadrant == self.quad_active_quadrant
             && saved.pane_names == self.pane_names_snapshot()
+            && saved.pane_colors == self.pane_colors_snapshot()
             && saved
                 .workspace
                 .as_ref()
