@@ -316,6 +316,7 @@ impl Workspace {
                 } else {
                     None
                 },
+                quad_peers: Vec::new(),
                 synced,
                 syncable,
                 comparing,
@@ -354,10 +355,10 @@ impl Workspace {
         (self.panes_width_hint() - reserve) * self.drawn_ratio()
     }
 
-    /// Quad: each quadrant's active pane is told where it sits. The peer (copy/move
-    /// destination) is the next quadrant's active folder; sync/compare are classic-dual
-    /// only, so no pair toggles. No shared preview: a quadrant previews inside itself
-    /// when it is wide enough, Quick Look otherwise.
+    /// Quad: each quadrant's active pane is told where it sits and which other visible panes
+    /// exist for target-pane submenus (`quad_peers`). Single-target `peer` and sync/compare are
+    /// classic-dual only. No shared preview: a quadrant previews inside itself when it is wide
+    /// enough, Quick Look otherwise.
     fn sync_quad_panes(&mut self, cx: &mut Context<Self>) {
         self.shared_preview = None;
         let share = match self.layout {
@@ -369,12 +370,13 @@ impl Workspace {
             let Some(ix) = self.quadrant_active_ix(quadrant) else {
                 continue;
             };
-            let peer = self.quadrant_peer_path(quadrant, cx);
+            let quad_peers = self.quadrant_peers(quadrant, cx);
             let info = PaneInfo {
                 split: true,
                 beside: true,
                 active: quadrant == self.quad_active_quadrant,
-                peer,
+                peer: None,
+                quad_peers,
                 synced: false,
                 syncable: false,
                 comparing: false,

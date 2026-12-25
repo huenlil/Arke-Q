@@ -247,6 +247,25 @@ impl Explorer {
             C::MoveToNewFolder => self.gather_into_new_folder(false, cx),
             C::CopyToNewFolder => self.gather_into_new_folder(true, cx),
             C::CopyToPeer | C::MoveToPeer => self.transfer_to_peer(command == C::MoveToPeer, cx),
+            C::CopyToQuadrant(q) | C::MoveToQuadrant(q) => {
+                if let Some(dest) = self
+                    .pane
+                    .quad_peers
+                    .iter()
+                    .find(|p| p.quadrant == q)
+                    .and_then(|p| p.path.clone())
+                {
+                    self.transfer_to_dest(dest, matches!(command, C::MoveToQuadrant(_)), cx);
+                }
+            }
+            C::OpenInQuadrant(q) => {
+                if let Some((path, true)) = targets.first() {
+                    cx.emit(ExplorerEvent::OpenInQuadrant {
+                        path: path.clone(),
+                        quadrant: q,
+                    });
+                }
+            }
             C::OpenInNewWindow => {
                 // Several folders: as many windows as "Open in new tab" opens tabs.
                 for (path, _) in targets

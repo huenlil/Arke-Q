@@ -2755,6 +2755,16 @@ impl Explorer {
         let Some(dest) = self.pane.peer.clone() else {
             return;
         };
+        self.transfer_to_dest(dest, is_move, cx);
+    }
+
+    /// Copies or moves the selection to `dest` via IFileOperation.
+    pub(crate) fn transfer_to_dest(
+        &mut self,
+        dest: PathBuf,
+        is_move: bool,
+        cx: &mut Context<Self>,
+    ) {
         let sources: Vec<PathBuf> = self
             .selected_targets()
             .into_iter()

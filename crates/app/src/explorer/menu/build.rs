@@ -950,15 +950,49 @@ impl Explorer {
                 C::CopyToNewFolder,
             ));
         }
-        // Split view (quad: the next quadrant): Alt+C / Alt+M are hard to find alone.
+        // Split view: Alt+C / Alt+M target the single other pane. Multi-pane quad layouts offer
+        // explicit target-pane submenus for every other pane that shows a folder.
         if self.pane.peer.is_some() {
             entries.push(MenuEntry::Separator);
-            if self.pane.quadrant.is_some() {
-                entries.push(item(t!("menu.copy_to_next_quadrant"), KEYED, C::CopyToPeer));
-                entries.push(item(t!("menu.move_to_next_quadrant"), KEYED, C::MoveToPeer));
-            } else {
-                entries.push(item(t!("menu.copy_to_other_pane"), KEYED, C::CopyToPeer));
-                entries.push(item(t!("menu.move_to_other_pane"), KEYED, C::MoveToPeer));
+            entries.push(item(t!("menu.copy_to_other_pane"), KEYED, C::CopyToPeer));
+            entries.push(item(t!("menu.move_to_other_pane"), KEYED, C::MoveToPeer));
+        } else if self.pane.quadrant.is_some() {
+            let folder_peers: Vec<&crate::explorer::QuadPeer> = self
+                .pane
+                .quad_peers
+                .iter()
+                .filter(|p| p.path.is_some())
+                .collect();
+            if !folder_peers.is_empty() {
+                entries.push(MenuEntry::Separator);
+                for (label, glyph, make_cmd) in [
+                    (
+                        t!("menu.copy_to_pane"),
+                        Icon::Copy,
+                        C::CopyToQuadrant as fn(usize) -> MenuCommand,
+                    ),
+                    (
+                        t!("menu.move_to_pane"),
+                        Icon::Cut,
+                        C::MoveToQuadrant as fn(usize) -> MenuCommand,
+                    ),
+                ] {
+                    entries.push(MenuEntry::Submenu {
+                        label: label.into(),
+                        access: None,
+                        enabled: true,
+                        icon: None,
+                        glyph: Some(glyph),
+                        children: folder_peers
+                            .iter()
+                            .map(|p| item(p.label.clone(), None, make_cmd(p.quadrant)))
+                            .collect(),
+                        shell: false,
+                        lazy: None,
+                        key: Some("panes"),
+                        pin: None,
+                    });
+                }
             }
         }
         // An archive's contents, or a new one, straight into the other pane's folder (#1501).
@@ -988,7 +1022,25 @@ impl Explorer {
         }
         if single && *is_dir {
             if self.pane.quadrant.is_some() {
-                entries.push(item(t!("menu.open_in_next_quadrant"), None, C::OpenInSplit));
+                if !self.pane.quad_peers.is_empty() {
+                    entries.push(MenuEntry::Submenu {
+                        label: t!("menu.open_in_pane").into(),
+                        access: None,
+                        enabled: true,
+                        icon: None,
+                        glyph: Some(Icon::Split),
+                        children: self
+                            .pane
+                            .quad_peers
+                            .iter()
+                            .map(|p| item(p.label.clone(), None, C::OpenInQuadrant(p.quadrant)))
+                            .collect(),
+                        shell: false,
+                        lazy: None,
+                        key: Some("open_split"),
+                        pin: None,
+                    });
+                }
             } else {
                 entries.push(item(t!("menu.open_in_split"), None, C::OpenInSplit));
             }
@@ -1359,7 +1411,7 @@ const fn command_pref(command: MenuCommand) -> Option<&'static str> {
         C::TogglePin => Some("pin"),
         C::ToggleSearchNetwork => Some("search_network"),
         C::OpenAsFolder => Some("open_as_folder"),
-        C::OpenInSplit => Some("open_split"),
+        C::OpenInSplit | C::OpenInQuadrant(_) => Some("open_split"),
         C::NewFolderIn => Some("new_folder"),
         // The empty space's and a folder's are two actions built in other places, so two
         // entries; Redo is the same row as Undo.
@@ -1372,7 +1424,12 @@ const fn command_pref(command: MenuCommand) -> Option<&'static str> {
         C::OpenTerminal => Some("terminal"),
         C::ExtractToFolder | C::ExtractHere | C::ExtractAll => Some("extract"),
         C::Compress => Some("archive"),
-        C::CopyToPeer | C::MoveToPeer | C::ExtractToPeer | C::CompressToPeer => Some("panes"),
+        C::CopyToPeer
+        | C::MoveToPeer
+        | C::CopyToQuadrant(_)
+        | C::MoveToQuadrant(_)
+        | C::ExtractToPeer
+        | C::CompressToPeer => Some("panes"),
         C::GoToLinkTarget
         | C::OpenFileLocation
         | C::OpenHitLocation
@@ -1561,7 +1618,12 @@ const fn takes_away(command: &MenuCommand) -> bool {
     use MenuCommand as C;
     matches!(
         command,
-        C::Cut | C::Delete | C::DeleteForever | C::MoveToNewFolder | C::MoveToPeer
+        C::Cut
+            | C::Delete
+            | C::DeleteForever
+            | C::MoveToNewFolder
+            | C::MoveToPeer
+            | C::MoveToQuadrant(_)
     )
 }
 
@@ -1620,6 +1682,7 @@ const fn not_in_fixed_archive(command: &MenuCommand) -> bool {
                 | C::MoveToNewFolder
                 | C::CopyToNewFolder
                 | C::MoveToPeer
+                | C::MoveToQuadrant(_)
         )
 }
 

@@ -183,6 +183,11 @@ pub(crate) enum MenuCommand {
     OpenInNewTab,
     /// Folder: open it in the other side of a split tab, splitting the tab when it isn't.
     OpenInSplit,
+    /// Folder: open it as a new tab in a specific quadrant of a multi-pane quad layout.
+    OpenInQuadrant(usize),
+    /// Copy/move selection to a specific quadrant's active folder.
+    CopyToQuadrant(usize),
+    MoveToQuadrant(usize),
     ExtractToFolder,
     ExtractHere,
     /// In an archive: all of it, into a new folder beside the archive.
@@ -384,10 +389,15 @@ pub(crate) const fn glyph_for(command: MenuCommand) -> Option<Icon> {
     Some(match command {
         C::Open => Icon::Open,
         C::OpenInNewTab | C::OpenHitLocationInNewTab => Icon::TabOpen,
-        C::OpenInSplit => Icon::Split,
+        C::OpenInSplit | C::OpenInQuadrant(_) => Icon::Split,
         C::OpenInNewWindow | C::DropShortcut | C::NewShortcut | C::PasteShortcut => Icon::External,
-        C::Cut | C::DropMove | C::MoveToPeer => Icon::Cut,
-        C::Copy | C::CopyAddress | C::DropCopy | C::CopyToPeer | C::CopyText => Icon::Copy,
+        C::Cut | C::DropMove | C::MoveToPeer | C::MoveToQuadrant(_) => Icon::Cut,
+        C::Copy
+        | C::CopyAddress
+        | C::DropCopy
+        | C::CopyToPeer
+        | C::CopyToQuadrant(_)
+        | C::CopyText => Icon::Copy,
         C::Paste | C::PasteInto => Icon::Paste,
         C::Rename | C::EditAddress => Icon::Rename,
         C::Delete | C::DeleteForever | C::ClearHistory | C::DropRecycle | C::DropDelete => {

@@ -759,23 +759,46 @@ impl Workspace {
         self.insert_tab_in_quadrant(path, quadrant, at, true, window, cx);
     }
 
-    /// The folder copy/move-to-peer sends to from quadrant `quadrant`: the next quadrant's
-    /// active folder. `None` while that quadrant shows Home or a page.
-    pub(super) fn quadrant_peer_path(
+    /// The other visible panes in a 3- or 4-pane layout, with their labels and active folders
+    /// (`None` while a pane shows Home or a page).
+    pub(super) fn quadrant_peers(
         &self,
         quadrant: usize,
         cx: &App,
-    ) -> Option<std::path::PathBuf> {
-        let next = stepped_quadrant(quadrant, 1, self.pane_count());
-        let ix = self.quadrant_active_ix(next)?;
-        let tab = &self.tabs[ix];
-        if self.home_of(tab.view().entity_id()).is_some() {
-            return None;
+    ) -> Vec<crate::explorer::QuadPeer> {
+        let mut peers = Vec::new();
+        for q in 0..self.pane_count() {
+            if q == quadrant {
+                continue;
+            }
+            let path = self
+                .quadrant_active_ix(q)
+                .filter(|&ix| self.tab_page(ix, cx).is_none())
+                .and_then(|ix| {
+                    self.tabs[ix]
+                        .view()
+                        .read(cx)
+                        .current_path()
+                        .map(std::path::Path::to_path_buf)
+                });
+            let pane = self.pane_label(q);
+            let label = match &path {
+                Some(p) => {
+                    let folder = p.file_name().filter(|n| !n.is_empty()).map_or_else(
+                        || arke_core::path::shown_text(p),
+                        |n| n.to_string_lossy().into_owned(),
+                    );
+                    format!("{pane} — {folder}")
+                }
+                None => pane,
+            };
+            peers.push(crate::explorer::QuadPeer {
+                quadrant: q,
+                label,
+                path,
+            });
         }
-        tab.view()
-            .read(cx)
-            .current_path()
-            .map(std::path::Path::to_path_buf)
+        peers
     }
 
     /// The layout's name, for tooltips and the saved-workspaces list.

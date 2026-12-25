@@ -798,6 +798,11 @@ pub(crate) enum ExplorerEvent {
     OpenInSplit {
         path: PathBuf,
     },
+    /// Open `path` as a new tab in a specific quadrant of a multi-pane quad layout.
+    OpenInQuadrant {
+        path: PathBuf,
+        quadrant: usize,
+    },
     /// Folders dropped on the split button (#2405): one opens beside this pane, the first of two
     /// in this pane and the second beside it.
     OpenBeside {
@@ -933,6 +938,15 @@ pub(crate) enum ExplorerEvent {
     SideMenu(MenuCommand),
 }
 
+/// Another visible pane in a 3- or 4-pane quad layout, used to build target-pane submenus.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct QuadPeer {
+    pub(crate) quadrant: usize,
+    pub(crate) label: String,
+    /// The pane's active folder, or `None` when it currently shows Home or a page.
+    pub(crate) path: Option<PathBuf>,
+}
+
 /// Where this `Explorer` sits in its tab. Set by `Workspace` before every render.
 #[expect(
     clippy::struct_excessive_bools,
@@ -949,6 +963,8 @@ pub(crate) struct PaneInfo {
     pub(crate) active: bool,
     /// Current folder of the other pane (copy/move destination).
     pub(crate) peer: Option<PathBuf>,
+    /// Other visible panes in a 3- or 4-pane quad layout (copy/move/open target submenus).
+    pub(crate) quad_peers: Vec<QuadPeer>,
     /// Share of the list area width.
     pub(crate) share: f32,
     /// Split tab: room at the tab's right end taken by the shared preview (both panes get it).
@@ -979,6 +995,7 @@ impl Default for PaneInfo {
             beside: false,
             active: true,
             peer: None,
+            quad_peers: Vec::new(),
             share: 1.,
             reserve: px(0.),
             trailing: false,
