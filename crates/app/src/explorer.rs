@@ -130,7 +130,9 @@ pub(crate) use menu::{
 pub(crate) use menu::{Cues, access_key_text, access_text, assign_access};
 // The menus of folders and files outside the file list, and the submenus of the window's own
 // menus, which are the file list's menu's.
-pub(crate) use menu::{MenuCommand, PlaceMenu, SideMenu, SideRow, glyph_for, submenu_chevron};
+pub(crate) use menu::{
+    MenuCommand, MenuSwatch, PlaceMenu, SideMenu, SideRow, glyph_for, submenu_chevron,
+};
 // The menus Settings › Context menu shows the order of (#1431).
 pub(crate) use menu::{
     MenuKind, MenuOwner, Shown, ShownButton, ShownRow, action_label, action_room,
@@ -905,6 +907,8 @@ pub(crate) struct PaneInfo {
     /// (compact bar, active outline), but there is no pair: no sync/compare toggles, and
     /// `peer` is the next quadrant's active folder.
     pub(crate) quadrant: Option<usize>,
+    /// Quad layouts: the pane's color or gradient tint, washed softly over the paper.
+    pub(crate) color: Option<crate::settings::PaneColor>,
 }
 
 impl Default for PaneInfo {
@@ -922,6 +926,7 @@ impl Default for PaneInfo {
             comparing: false,
             pair_toggles: false,
             quadrant: None,
+            color: None,
         }
     }
 }

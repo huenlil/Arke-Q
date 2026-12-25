@@ -72,14 +72,16 @@ tab and its quadrant assignment, so returning to quad restores the grouping.
 ## Pane colors
 
 Right-click a pane badge (Q1–Q4 or its custom name): **Rename pane**, or **Pane
-color** — preset accents and Sunset/Ocean/Aurora/Ember gradients taken from Hu's
-EdgeBar built-in themes (Liquid Glass, One Dark Pro, GitHub Dark/Light, Dracula,
-Night Owl, Island Holiday, Cyberpunk; EdgeBar is Apache-2.0, color values only),
-**Custom hex…** (`#RRGGBB`, `#AARRGGBB`, or `grad:#RRGGBB:#RRGGBB:right|down|diag`
-typed in the badge), or clear. The pane gets a readable tint (alpha capped by
-luminance, WCAG-style), a colored border (thicker on the active pane), and a
-tinted/gradient tab strip. Colors are by pane index, shared across layouts, saved
-in the session and presets, and exported/imported in `.qdr` as `ArkePaneColorN`.
+color** — 8 spectrum-balanced solid colors (Blue, Cyan, Teal, Green, Orange, Red,
+Purple, Pink) and 6 harmonious diagonal gradients (Sunset, Ocean, Aurora, Flame,
+Forest, Lavender), shown with live color/gradient swatches and group separators
+in the submenu, **Custom hex…** (`#RRGGBB`, `#AARRGGBB`, or
+`grad:#RRGGBB:#RRGGBB:right|down|diag` typed in the badge), or clear. A chosen
+color or gradient washes cleanly across both the pane tab strip (richer) and the
+entire pane body (file list and Home paper, softer so text stays readable in
+light and dark themes), with a matching colored border (thicker on the active
+pane). Colors are by pane index, shared across layouts, saved in the session and
+presets, and exported/imported in `.qdr` as `ArkePaneColorN`.
 
 ## File in use: who has it open
 

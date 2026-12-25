@@ -656,6 +656,16 @@ pub(crate) enum PaneGradientDir {
     Diag,
 }
 
+impl PaneGradientDir {
+    pub(crate) const fn angle(self) -> f32 {
+        match self {
+            Self::Right => 90.,
+            Self::Down => 180.,
+            Self::Diag => 135.,
+        }
+    }
+}
+
 impl PaneColor {
     pub(crate) fn parse(spec: &str) -> Option<Self> {
         let spec = spec.trim();
@@ -699,6 +709,30 @@ impl PaneColor {
     pub(crate) const fn main(self) -> gpui::Rgba {
         match self {
             Self::Solid(color) | Self::Gradient(color, _, _) => color,
+        }
+    }
+
+    /// Background fill for the pane header/tab strip.
+    pub(crate) fn strip_bg(self) -> gpui::Background {
+        match self {
+            Self::Solid(color) => arke_ui::theme::pane_strip_tint(color).into(),
+            Self::Gradient(from, to, dir) => gpui::linear_gradient(
+                dir.angle(),
+                gpui::linear_color_stop(arke_ui::theme::pane_strip_tint(from), 0.),
+                gpui::linear_color_stop(arke_ui::theme::pane_strip_tint(to), 1.),
+            ),
+        }
+    }
+
+    /// Background fill for the pane body wash and outer frame gap.
+    pub(crate) fn body_bg(self) -> gpui::Background {
+        match self {
+            Self::Solid(color) => arke_ui::theme::pane_body_tint(color).into(),
+            Self::Gradient(from, to, dir) => gpui::linear_gradient(
+                dir.angle(),
+                gpui::linear_color_stop(arke_ui::theme::pane_body_tint(from), 0.),
+                gpui::linear_color_stop(arke_ui::theme::pane_body_tint(to), 1.),
+            ),
         }
     }
 }
@@ -5369,7 +5403,17 @@ mod tests {
             arke_ui::theme::PANE_GRADIENTS[0].2,
             PaneGradientDir::Right,
         );
-        assert_eq!(spec, "grad:#FFB86C:#BD93F9:right");
+        assert_eq!(spec, "grad:#F97316:#DB2777:right");
         assert!(PaneColor::parse(&spec).is_some());
+        let diag = PaneColor::gradient_spec(
+            arke_ui::theme::PANE_GRADIENTS[0].1,
+            arke_ui::theme::PANE_GRADIENTS[0].2,
+            PaneGradientDir::Diag,
+        );
+        assert_eq!(diag, "grad:#F97316:#DB2777:diag");
+        assert!(matches!(
+            PaneColor::parse(&diag),
+            Some(PaneColor::Gradient(_, _, PaneGradientDir::Diag))
+        ));
     }
 }

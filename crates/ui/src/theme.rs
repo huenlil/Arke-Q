@@ -726,49 +726,81 @@ pub const TAB_MARKS: [Rgba; 8] = [
     hex(0xd6336c),
 ];
 
-/// Pane color presets (Arke-Q): accent colors of Hu's EdgeBar built-in themes
-/// (Liquid Glass, One Dark Pro, GitHub Dark/Light, Dracula, Night Owl, Island
-/// Holiday, Cyberpunk), used as pane tints/borders. EdgeBar is Apache-2.0; color
-/// values only.
-pub const PANE_PRESETS: [(&str, Rgba); 10] = [
-    ("liquid_glass", hex(0x0061bc)),
-    ("one_dark_pro", hex(0x61afef)),
-    ("github_dark", hex(0x4493f8)),
-    ("github_light", hex(0x0969da)),
-    ("dracula", hex(0xbd93f9)),
-    ("night_owl", hex(0x82aaff)),
-    ("island_holiday", hex(0x007784)),
-    ("island_holiday_2", hex(0x00676e)),
-    ("cyberpunk", hex(0x00f0ff)),
-    ("cyberpunk_pink", hex(0xff2a6d)),
+/// Pane color presets (Arke-Q): 8 distinct, spectrum-balanced solid colors
+/// whose keys match their actual hues.
+pub const PANE_PRESETS: [(&str, Rgba); 8] = [
+    ("blue", hex(0x2563eb)),
+    ("cyan", hex(0x06b6d4)),
+    ("teal", hex(0x0d9488)),
+    ("green", hex(0x16a34a)),
+    ("orange", hex(0xea580c)),
+    ("red", hex(0xdc2626)),
+    ("purple", hex(0x7c3aed)),
+    ("pink", hex(0xec4899)),
 ];
 
-/// Pane gradient presets: EdgeBar's Sunset/Ocean/Aurora/Ember gradient stops
-/// (Dracula/GitHub variants), two stops each for a pane header strip.
+/// Pane gradient presets: 6 harmonious two-stop gradients whose colors match
+/// their names and interpolate cleanly across sRGB.
 pub const PANE_GRADIENTS: [(&str, Rgba, Rgba); 6] = [
-    ("sunset", hex(0xffb86c), hex(0xbd93f9)),
-    ("ocean", hex(0x8be9fd), hex(0x9580ff)),
-    ("aurora", hex(0x50fa7b), hex(0x8be9fd)),
-    ("ember", hex(0xf1fa8c), hex(0xff5555)),
-    ("github_ocean", hex(0x39c5cf), hex(0xa371f7)),
-    ("cyberpunk_sunset", hex(0xfcee0a), hex(0xff2a6d)),
+    ("sunset", hex(0xf97316), hex(0xdb2777)),
+    ("ocean", hex(0x06b6d4), hex(0x1d4ed8)),
+    ("aurora", hex(0x10b981), hex(0x4f46e5)),
+    ("flame", hex(0xf59e0b), hex(0xdc2626)),
+    ("forest", hex(0x84cc16), hex(0x047857)),
+    ("lavender", hex(0x8b5cf6), hex(0xec4899)),
 ];
 
-/// A user pane color (`#RRGGBB`/`#AARRGGBB`) as a tint: alpha capped so pane text
-/// stays readable in light and dark themes (WCAG-style guard: very light colors
-/// get less alpha, very dark colors a little more).
-pub fn pane_tint(color: Rgba) -> Rgba {
-    let lum = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
-    Rgba {
-        a: if lum > 0.8 {
-            0.10
+fn pane_luminance(color: Rgba) -> f32 {
+    0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
+}
+
+/// Richer tint for a pane's header/tab strip so two-stop gradients remain
+/// unmistakable while keeping strip text readable in both light and dark themes.
+pub fn pane_strip_tint(color: Rgba) -> Rgba {
+    let lum = pane_luminance(color);
+    let a = if is_dark() {
+        if lum > 0.7 {
+            0.26
         } else if lum < 0.15 {
-            0.22
+            0.40
         } else {
-            0.16
-        },
-        ..color
-    }
+            0.32
+        }
+    } else if lum < 0.15 {
+        0.24
+    } else if lum > 0.7 {
+        0.34
+    } else {
+        0.28
+    };
+    Rgba { a, ..color }
+}
+
+/// Softer translucent tint for a pane's paper wash and outer frame gap so the
+/// gradient sweeps across the whole pane without reducing list readability.
+pub fn pane_body_tint(color: Rgba) -> Rgba {
+    let lum = pane_luminance(color);
+    let a = if is_dark() {
+        if lum > 0.7 {
+            0.11
+        } else if lum < 0.15 {
+            0.20
+        } else {
+            0.15
+        }
+    } else if lum < 0.15 {
+        0.10
+    } else if lum > 0.7 {
+        0.16
+    } else {
+        0.13
+    };
+    Rgba { a, ..color }
+}
+
+/// Border color for an inactive colored pane.
+pub fn pane_border_inactive(color: Rgba) -> Rgba {
+    alpha(color, if is_dark() { 0.55 } else { 0.50 })
 }
 
 /// Parses `#RRGGBB` or `#AARRGGBB` (EdgeBar's color forms).

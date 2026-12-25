@@ -264,6 +264,7 @@ impl Workspace {
                 trailing: shared.is_some() && i == last,
                 preview_host: shared.filter(|_| i == tab.active_pane),
                 quadrant: None,
+                color: None,
             };
             pane.view.update(cx, |e, cx| e.set_pane_info(info, cx));
         }
@@ -323,6 +324,7 @@ impl Workspace {
                 trailing: false,
                 preview_host: None,
                 quadrant: Some(quadrant),
+                color: self.pane_color(quadrant),
             };
             let view = self.tabs[ix].view().clone();
             view.update(cx, |e, cx| e.set_pane_info(info, cx));

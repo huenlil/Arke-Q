@@ -151,8 +151,8 @@ impl Workspace {
         }
     }
 
-    /// The pane-color submenu rows: EdgeBar preset accents, gradient presets,
-    /// custom hex, and clear; the current one checked.
+    /// The pane-color submenu rows: spectrum-balanced solid colors, harmonious
+    /// gradients (diagonal by default), custom hex, and clear; the current one checked.
     pub(crate) fn pane_color_rows(&self, quadrant: usize) -> Vec<SidebarRow> {
         use crate::settings::{PaneColor, PaneGradientDir};
         let current = self.pane_colors.get(quadrant).cloned().flatten();
@@ -162,16 +162,14 @@ impl Workspace {
                 let spec = PaneColor::spec(color);
                 (
                     match name {
-                        "liquid_glass" => t!("quad.pane_preset_liquid_glass"),
-                        "one_dark_pro" => t!("quad.pane_preset_one_dark_pro"),
-                        "github_dark" => t!("quad.pane_preset_github_dark"),
-                        "github_light" => t!("quad.pane_preset_github_light"),
-                        "dracula" => t!("quad.pane_preset_dracula"),
-                        "night_owl" => t!("quad.pane_preset_night_owl"),
-                        "island_holiday" => t!("quad.pane_preset_island_holiday"),
-                        "island_holiday_2" => t!("quad.pane_preset_island_holiday_2"),
-                        "cyberpunk" => t!("quad.pane_preset_cyberpunk"),
-                        _ => t!("quad.pane_preset_cyberpunk_pink"),
+                        "blue" => t!("quad.pane_preset_blue"),
+                        "cyan" => t!("quad.pane_preset_cyan"),
+                        "teal" => t!("quad.pane_preset_teal"),
+                        "green" => t!("quad.pane_preset_green"),
+                        "orange" => t!("quad.pane_preset_orange"),
+                        "red" => t!("quad.pane_preset_red"),
+                        "purple" => t!("quad.pane_preset_purple"),
+                        _ => t!("quad.pane_preset_pink"),
                     }
                     .into_owned()
                     .into(),
@@ -187,15 +185,15 @@ impl Workspace {
             arke_ui::theme::PANE_GRADIENTS
                 .into_iter()
                 .map(|(name, from, to)| {
-                    let spec = PaneColor::gradient_spec(from, to, PaneGradientDir::Right);
+                    let spec = PaneColor::gradient_spec(from, to, PaneGradientDir::Diag);
                     (
                         match name {
                             "sunset" => t!("quad.pane_gradient_sunset"),
                             "ocean" => t!("quad.pane_gradient_ocean"),
                             "aurora" => t!("quad.pane_gradient_aurora"),
-                            "ember" => t!("quad.pane_gradient_ember"),
-                            "github_ocean" => t!("quad.pane_gradient_github_ocean"),
-                            _ => t!("quad.pane_gradient_cyberpunk_sunset"),
+                            "flame" => t!("quad.pane_gradient_flame"),
+                            "forest" => t!("quad.pane_gradient_forest"),
+                            _ => t!("quad.pane_gradient_lavender"),
                         }
                         .into_owned()
                         .into(),
@@ -1146,18 +1144,18 @@ impl Workspace {
             .min_w_0()
             .min_h_0()
             .rounded(theme::r_paper())
-            .when_some(pane_color, |d, color| {
-                d.bg(arke_ui::theme::pane_tint(color.main()))
-            })
+            .overflow_hidden()
+            .when_some(pane_color, |d, color| d.bg(color.body_bg()))
             .when(active_quadrant, |d| {
                 d.border_2().border_color(
                     pane_color.map_or_else(theme::signal_line, crate::settings::PaneColor::main),
                 )
             })
             .when(!active_quadrant, |d| {
-                d.border_1().border_color(
-                    pane_color.map_or_else(theme::line, crate::settings::PaneColor::main),
-                )
+                d.border_1()
+                    .border_color(pane_color.map_or_else(theme::line, |c| {
+                        arke_ui::theme::pane_border_inactive(c.main())
+                    }))
             })
             .capture_any_mouse_down(cx.listener(move |this, _: &MouseDownEvent, window, cx| {
                 if this.quad_active_quadrant != quadrant {
@@ -1232,18 +1230,7 @@ impl Workspace {
         let strip_color = self.pane_color(quadrant);
         div()
             .id(("quadrant-strip", quadrant))
-            .when_some(strip_color, |d, color| match color {
-                crate::settings::PaneColor::Solid(color) => d.bg(arke_ui::theme::pane_tint(color)),
-                crate::settings::PaneColor::Gradient(from, to, dir) => d.bg(gpui::linear_gradient(
-                    match dir {
-                        crate::settings::PaneGradientDir::Right => 90.,
-                        crate::settings::PaneGradientDir::Down => 180.,
-                        crate::settings::PaneGradientDir::Diag => 135.,
-                    },
-                    gpui::linear_color_stop(arke_ui::theme::pane_tint(from), 0.),
-                    gpui::linear_color_stop(arke_ui::theme::pane_tint(to), 1.),
-                )),
-            })
+            .when_some(strip_color, |d, color| d.bg(color.strip_bg()))
             .debug_selector(move || format!("quadrant-strip-{quadrant}"))
             .flex()
             .flex_none()
@@ -1282,11 +1269,15 @@ impl Workspace {
                             .rounded(theme::r_4())
                             .text_size(theme::fs_11())
                             .font_weight(theme::FW_STRONG)
-                            .text_color(if quadrant == self.quad_active_quadrant {
-                                theme::signal()
-                            } else {
-                                theme::text_subtle()
-                            })
+                            .text_color(
+                                match (strip_color.is_some(), quadrant == self.quad_active_quadrant)
+                                {
+                                    (true, true) => theme::text(),
+                                    (true, false) => theme::text_muted(),
+                                    (false, true) => theme::signal(),
+                                    (false, false) => theme::text_subtle(),
+                                },
+                            )
                             .child(self.pane_label(quadrant))
                             .on_mouse_down(
                                 MouseButton::Right,

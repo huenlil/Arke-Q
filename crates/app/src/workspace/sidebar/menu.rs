@@ -300,7 +300,7 @@ pub(super) fn line_before(items: &[SidebarRow], ix: usize) -> bool {
 
 /// Rows of one group stay together and a line parts the groups, as in the file list's menu: a
 /// menu is built in this order, so the lines fall where the kind of action changes.
-const fn menu_group(action: &SidebarAction) -> u8 {
+fn menu_group(action: &SidebarAction) -> u8 {
     use SidebarAction as A;
     match action {
         A::OpenInNewTab(_)
@@ -348,9 +348,12 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         | A::TabColorMenu(_)
         | A::SetTabColor { .. }
         | A::RenamePane(_)
-        | A::PaneColorMenu(_)
-        | A::SetPaneColor { .. }
-        | A::PaneColorCustom(_) => 4,
+        | A::PaneColorMenu(_) => 4,
+        A::SetPaneColor {
+            spec: Some(spec), ..
+        } if !spec.starts_with("grad:") => 27,
+        A::SetPaneColor { spec: Some(_), .. } => 28,
+        A::PaneColorCustom(_) | A::SetPaneColor { spec: None, .. } => 29,
         A::CloseTab(_)
         | A::CloseOtherTabs(_)
         | A::CloseTabsAfter(_)
@@ -376,6 +379,24 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         A::Layout(action) => 20 + action.group(),
         // The layout presets, after the workspaces in the Tabs heading's menu.
         A::SetLayout { .. } => 26,
+    }
+}
+
+/// Color or gradient swatch shown beside a color submenu row.
+pub(super) fn menu_swatch(action: &SidebarAction) -> Option<crate::explorer::MenuSwatch> {
+    use crate::explorer::MenuSwatch;
+    use crate::settings::PaneColor;
+    match action {
+        SidebarAction::SetTabColor {
+            color: Some(color), ..
+        } => Some(MenuSwatch::Solid(color.rgba())),
+        SidebarAction::SetPaneColor {
+            spec: Some(spec), ..
+        } => match PaneColor::parse(spec)? {
+            PaneColor::Solid(color) => Some(MenuSwatch::Solid(color)),
+            PaneColor::Gradient(from, to, _) => Some(MenuSwatch::Gradient(from, to)),
+        },
+        _ => None,
     }
 }
 

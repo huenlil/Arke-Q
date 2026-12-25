@@ -497,6 +497,13 @@ fn decorate(entries: &mut [MenuEntry]) {
     }
 }
 
+/// A color or gradient preview dot drawn on a menu row (tab colors, pane colors).
+#[derive(Clone, Copy)]
+pub(crate) enum MenuSwatch {
+    Solid(gpui::Rgba),
+    Gradient(gpui::Rgba, gpui::Rgba),
+}
+
 #[expect(
     clippy::struct_excessive_bools,
     reason = "Each bool is an independent row style (enabled, checked, bold, danger); an enum would read worse"
@@ -512,6 +519,8 @@ pub(crate) struct MenuItem {
     icon: Option<MenuIcon>,
     /// Arke's own icon (`icon` is the one carried by Windows menu items).
     glyph: Option<Icon>,
+    /// Color/gradient preview swatch beside the label.
+    swatch: Option<MenuSwatch>,
     checked: bool,
     /// Default command, drawn bold.
     bold: bool,
@@ -604,6 +613,7 @@ impl MenuEntry {
                     enabled,
                     icon: icon(i),
                     glyph: None,
+                    swatch: None,
                     checked,
                     bold: default,
                     danger: false,
@@ -720,6 +730,7 @@ const fn text_row(
         enabled,
         icon: None,
         glyph: None,
+        swatch: None,
         checked: false,
         bold: false,
         danger: false,

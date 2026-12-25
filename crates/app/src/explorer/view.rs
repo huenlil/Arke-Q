@@ -77,6 +77,17 @@ fn active_tint() -> impl IntoElement {
         .bg(theme::active_paper_tint())
 }
 
+/// Quad layouts: a soft wash of the pane's color or gradient over its paper, under the rows.
+/// Takes no clicks.
+fn pane_color_wash(color: crate::settings::PaneColor) -> impl IntoElement {
+    div()
+        .debug_selector(|| "pane-color-wash".to_owned())
+        .absolute()
+        .inset_0()
+        .rounded(theme::r_paper())
+        .bg(color.body_bg())
+}
+
 fn search_outline() -> impl IntoElement {
     div()
         .debug_selector(|| "search-target".to_owned())
@@ -340,9 +351,13 @@ impl Render for Explorer {
                     .bg(theme::paper())
                     .shadow(theme::elev_2())
                     .children(backdrop_layer(cx))
+                    .children(self.pane.color.map(pane_color_wash))
                     // Split view: the active side's paper is faintly tinted too, under its rows,
                     // beside its accent edge (D779).
-                    .children((self.pane.split && self.pane.active).then(active_tint))
+                    .children(
+                        (self.pane.split && self.pane.active && self.pane.color.is_none())
+                            .then(active_tint),
+                    )
                     .child(self.render_pane_bar(window, cx))
                     .child(
                         div()

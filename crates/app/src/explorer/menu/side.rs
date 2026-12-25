@@ -58,6 +58,8 @@ pub(crate) struct SideRow {
     pub(crate) access: Option<Access>,
     /// The icon of a row of the window's own.
     pub(crate) icon: Option<Icon>,
+    /// Color/gradient preview swatch drawn beside the label.
+    pub(crate) swatch: Option<super::MenuSwatch>,
     /// It shows a check.
     pub(crate) checked: bool,
     /// A line goes above it: it starts another group than the row above.
@@ -134,14 +136,19 @@ impl Explorer {
     ) {
         self.cancel_early_menu();
         self.release_shell_menu();
-        let children = rows.into_iter().map(|row| {
+        let mut children = Vec::with_capacity(rows.len() * 2);
+        for row in rows {
+            if row.line_before {
+                children.push(MenuEntry::Separator);
+            }
             let mut entry = text_row(row.label, None, row.command, true);
             entry.access = row.access;
             entry.glyph = row.icon;
+            entry.swatch = row.swatch;
             entry.checked = row.checked;
             entry.shortcut = row.shortcut.as_deref().map(kept);
-            MenuEntry::Item(entry)
-        });
+            children.push(MenuEntry::Item(entry));
+        }
         // The first level isn't drawn here.
         let entries = vec![MenuEntry::Submenu {
             label,
@@ -149,7 +156,7 @@ impl Explorer {
             enabled: true,
             icon: None,
             glyph: None,
-            children: children.collect(),
+            children,
             shell: false,
             lazy: None,
             key: None,

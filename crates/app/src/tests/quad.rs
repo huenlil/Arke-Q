@@ -579,3 +579,68 @@ fn quad_settings_stays_in_its_quadrant(cx: &mut TestAppContext) {
         "Settings {settings:?} within its quadrant {quadrant:?}"
     );
 }
+
+#[gpui::test]
+fn quad_pane_color_presets_and_gradient_propagation(cx: &mut TestAppContext) {
+    use crate::settings::{PaneColor, PaneGradientDir};
+    use crate::workspace::SidebarAction;
+
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+        ws.focus_quadrant(0, window, cx);
+    });
+    cx.run_until_parked();
+
+    let rows = ws.update(cx, |ws, _| ws.pane_color_rows(0));
+    assert_eq!(rows.len(), 8 + 6 + 2);
+    let solids: Vec<String> = rows
+        .iter()
+        .filter_map(|(_, action)| match action {
+            SidebarAction::SetPaneColor {
+                spec: Some(spec), ..
+            } if !spec.starts_with("grad:") => Some(spec.clone()),
+            _ => None,
+        })
+        .collect();
+    let grads: Vec<String> = rows
+        .iter()
+        .filter_map(|(_, action)| match action {
+            SidebarAction::SetPaneColor {
+                spec: Some(spec), ..
+            } if spec.starts_with("grad:") => Some(spec.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(solids.len(), 8);
+    assert_eq!(grads.len(), 6);
+    for spec in &solids {
+        assert!(matches!(PaneColor::parse(spec), Some(PaneColor::Solid(_))));
+    }
+    for spec in &grads {
+        assert!(matches!(
+            PaneColor::parse(spec),
+            Some(PaneColor::Gradient(_, _, PaneGradientDir::Diag))
+        ));
+    }
+
+    let picked = grads[0].clone();
+    ws.update(cx, |ws, cx| {
+        ws.set_pane_color(0, Some(picked.clone()));
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let pane_color = ws.update(cx, |ws, cx| ws.active_view().read(cx).pane.color);
+    assert_eq!(pane_color, PaneColor::parse(&picked));
+    assert!(drawn(cx, "pane-color-wash"));
+
+    ws.update(cx, |ws, cx| {
+        ws.set_pane_color(0, None);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let cleared = ws.update(cx, |ws, cx| ws.active_view().read(cx).pane.color);
+    assert_eq!(cleared, None);
+}
