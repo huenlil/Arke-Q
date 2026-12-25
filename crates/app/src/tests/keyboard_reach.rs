@@ -478,6 +478,33 @@ const SURFACES: &[Surface] = &[
         sources: &["dialog:batch-rename"],
     },
     Surface {
+        name: "file in use",
+        kind: Kind::Dialog,
+        open: |ws, cx| {
+            let view = view_of(ws, cx);
+            view.update(cx, |v, cx| {
+                let mut failure = crate::shell::ItemFailure::new(
+                    PathBuf::from(r"C:\w\a.txt"),
+                    arke_core::failure::FailReason::InUse,
+                    String::new(),
+                );
+                failure.holders = vec![crate::shell::Holder {
+                    app: "Word".to_owned(),
+                    pid: 4242,
+                }];
+                let error = crate::shell::ShellError::Items {
+                    failed: vec![failure],
+                };
+                let retry = crate::shell::FileOp::Delete {
+                    paths: vec![PathBuf::from(r"C:\w\a.txt")],
+                    recycle: true,
+                };
+                v.maybe_open_inuse("ops.delete", &error, Some(retry), cx);
+            });
+        },
+        sources: &["dialog:inuse"],
+    },
+    Surface {
         name: "command palette",
         kind: Kind::Dialog,
         open: |ws, cx| {
@@ -1457,6 +1484,7 @@ keyboard_reach_tests! {
     remove_arke_by_keyboard => "remove Arke",
     reset_settings_by_keyboard => "reset settings",
     batch_rename_by_keyboard => "batch rename",
+    file_in_use_by_keyboard => "file in use",
     command_palette_by_keyboard => "command palette",
     highlights_by_keyboard => "highlights",
     tag_list_by_keyboard => "list of tags",
