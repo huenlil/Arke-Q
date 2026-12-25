@@ -1,5 +1,5 @@
-name: Feature request / 功能建议
-description: Suggest something Arke should do. / 建议 Arke 做某件事。
+name: Feature request / 功能需求（Arke-Q）
+description: Suggest something Arke-Q should do. / 建議 Arke-Q 做某件事。
 labels: [enhancement, triage]
 body:
   - type: markdown
@@ -30,10 +30,26 @@ body:
       options:
         - Windows
         - Linux
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior / 期望行為
+      description: |
+        How it should work when done. / 完成後應該怎麼運作。
+  - type: input
+    id: version
+    attributes:
+      label: Arke-Q version / commit
+      placeholder: "1.0.0"
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version / Windows 版本
+      placeholder: "Windows 11 24H2"
   - type: checkboxes
     id: searched
     attributes:
       label: Before you submit / 提交前
       options:
-        - label: I searched first, this is one request, and it isn't something [Arke won't do](https://github.com/Koimsurai/Arke#what-arke-wont-do). / 我搜索过，这里只写一个建议，也不在 [Arke 不做的事](https://github.com/Koimsurai/Arke#what-arke-wont-do) 里。
+        - label: I searched first, this is one request, and it isn't something [Arke-Q issues](https://github.com/huenlil/Arke-Q/issues). / 我搜索过，这里只写一个建议，也不在 [Arke-Q issues](https://github.com/huenlil/Arke-Q/issues) 里。
           required: true
