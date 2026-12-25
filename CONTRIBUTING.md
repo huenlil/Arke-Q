@@ -131,8 +131,7 @@ glossary of Files' words for our terms at its top. `cargo xtask i18n merge <code
 translated file in, and writes nothing if a text has other `%{variables}` than the English one,
 other line breaks, is empty, or an access key that isn't one letter. `cargo xtask i18n check` makes
 the same checks over every language and over the places that list the languages and can't be made
-from the list (the READMEs' language lines, `.typos.toml`, the changelogs' three languages, the
-installer's); `cargo xtask i18n report` counts, per language, the texts from Files, the
+from the list (the READMEs' language lines, `.typos.toml`, the changelogs' three languages); `cargo xtask i18n report` counts, per language, the texts from Files, the
 translator's and those still missing. The app's access-key tests (`access_tests`) check that a
 row's letter is in its word and that no two rows of a menu share one.
 
@@ -190,6 +189,5 @@ ARM64 needs the MSVC ARM64 build tools; `--arch x64` builds only x64. `cargo xta
 `release.toml` and needs `GITHUB_TOKEN`; with `--prebuilt` it uploads what is already in `dist/`
 instead of building. Each published file has a `.sha256` and a minisign `.minisig2` (signed with
 `MINISIGN_SECRET_KEY`; the public key is in `crates/app/src/update_sig.rs`), and a stable release's
-copies under names without the version (`arke.exe`, `arke-arm64.exe`, `arke-setup.exe`,
-`arke-arm64-setup.exe`, the README's download links) have their own `.sha256` and `.minisig2`, so a
+copies under names without the version (`Arke-Q.exe`, the README's download links) have their own `.sha256` and `.minisig2`, so a
 download through those links can be verified too (`minisign -Vm arke.exe -P <public key>`).

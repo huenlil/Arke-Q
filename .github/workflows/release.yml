@@ -73,16 +73,12 @@ jobs:
         id: version
         shell: bash
         run: bash .github/release-tag.sh
-      # The installers (installer/arke-q.iss) need Inno Setup 6.7.4 or later (#406).
-      - name: install Inno Setup
-        uses: ./.github/actions/install-inno-setup # zizmor: ignore[self-repository] actionlint does not accept $/ yet; the checkout above is this commit
       - name: build
         shell: bash
         env:
           CHANNEL: ${{ steps.version.outputs.channel }}
           NUMBER: ${{ steps.version.outputs.number }}
           ARCH: ${{ matrix.arch }}
-          ARKE_REQUIRE_SETUP: "1"
         run: |
           args=("$CHANNEL" --arch "$ARCH")
           if [ -n "$NUMBER" ]; then args+=(--number "$NUMBER"); fi
@@ -96,7 +92,6 @@ jobs:
         run: |
           budget=$(grep -E '^[0-9]+$' .github/perf/exe-size-budget | head -n 1)
           for exe in dist/Arke-Q-*.exe; do
-            case "$exe" in *-setup.exe) continue ;; esac
             size=$(stat -c %s "$exe")
             echo "$exe: $size bytes, budget $budget"
             if [ "$size" -gt "$budget" ]; then

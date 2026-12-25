@@ -216,10 +216,8 @@ both can be installed and run at the same time:
   (`~/.config/arke-q`, `~/.local/state/arke-q`, `~/.cache/arke-q` on Linux), log
   `arke-q.log`; portable mode uses `data-arke-q` next to the exe. Saved passwords are
   `Arke-Q:…` in Credential Manager (upstream's `Arke:…` are never read or deleted).
-- **Registry / installer**: the folder-open COM class is Arke-Q's own CLSID
-  `{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}` and the installer
-  (`installer/arke-q.iss`) has its own AppId, install folder (`Arke-Q`), shortcuts and
-  uninstall entry. Linux packages are named `arke-q` and install `/usr/bin/Arke-Q`;
+- **Registry**: the folder-open COM class is Arke-Q's own CLSID
+  `{814CD15E-092D-4CB0-AC20-FDA38C46E6BB}`. There is no installer. Linux packages are named `arke-q` and install `/usr/bin/Arke-Q`;
   `install.sh --package` is refused until Arke-Q has a package repository, because
   upstream's repository would install upstream Arke.
 - **Updates** check this fork's releases (`Arke-Q-<version>…` assets), never
@@ -313,15 +311,11 @@ pending changesets in `.changeset/`). Releases are published to this fork
 
 ### Build locally
 
-Releases are **portable-only**: no installer is built or published
-(`installer/arke-q.iss` and the wizard images stay in the repo unused). The release
-workflow still installs Inno Setup and sets `ARKE_REQUIRE_SETUP=1`; xtask ignores
-that with a warning. Linux jobs run only for RC tags, or stable with
+Releases are **portable-only**: no installer is built or published. Linux jobs run only for RC tags, or stable with
 `LINUX_STABLE=true`.
 
 The red icons are binary files in the repo (`crates/app/assets/brand/arke-q.ico`,
-`arke-q-32.png`, `arke-q-96.png`, `packaging/linux/icons/arke-q-*.png`, installer
-wizard images), rendered from the SVGs by `cargo run -p genicon`; commit the
+`arke-q-32.png`, `arke-q-96.png`, `packaging/linux/icons/arke-q-*.png`), rendered from the SVGs by `cargo run -p genicon`; commit the
 regenerated files after changing the SVGs.
 
 On Windows (both architectures):

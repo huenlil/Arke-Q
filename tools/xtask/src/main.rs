@@ -51,9 +51,7 @@
 //! uploads the Linux files it finds in dist/.
 //!
 //! Windows releases are x64 only: `Arke-Q-<version>.exe`. Arke-Q releases are portable-only:
-//! no installer is built or published (`installer/arke-q.iss` stays in the repo unused).
-//! `ARKE_REQUIRE_SETUP`, which the inherited release workflow still sets, is ignored with a
-//! warning.
+//! no installer is built or published.
 //!
 //! Versions: stable is the `Cargo.toml` version; RC is the version the pending changesets lead to
 //! plus `-rc.N`; nightly is that version plus `-nightly.YYYYMMDD`. So 0.2.0-nightly < 0.2.0-rc.1
@@ -914,7 +912,7 @@ fn latest_names(version: &str) -> Vec<(String, String)> {
 /// Makes the fixed-name copies ([`latest_names`]) of a stable release's files next to them, each
 /// with its own `.sha256` naming the fixed file, so they go through the same signing and upload
 /// as the versioned files. Returns the copies; a name whose versioned file wasn't packaged (no
-/// Inno Setup) is skipped.
+/// not packaged) is skipped.
 fn make_latest_copies(packaged: &[PathBuf], version: &str) -> Result<Vec<PathBuf>> {
     let mut copies = Vec::new();
     for (versioned, fixed) in latest_names(version) {
@@ -1225,11 +1223,6 @@ fn cmd_build(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
             len as f64 / 1_048_576.0
         );
         packaged.push(exe);
-        // Portable-only release: no installer, whatever the inherited
-        // workflow asks for.
-        if std::env::var_os("ARKE_REQUIRE_SETUP").is_some() {
-            println!("(ARKE_REQUIRE_SETUP set: ignored, Arke-Q releases are portable-only)");
-        }
     }
     let notes_path = dist.join(format!("Arke-Q-{version}.md"));
     std::fs::write(&notes_path, release_notes(channel, &version))
@@ -1258,8 +1251,6 @@ fn prebuilt(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
             exe.display()
         );
         packaged.push(exe);
-        // Portable-only: a setup file in dist/ is not published, and
-        // ARKE_REQUIRE_SETUP (inherited workflow) does not require one.
     }
     // After the exes: a reader taking the first `Arke-Q-*.exe` asset gets the x64 one.
     packaged.extend(prebuilt_linux(&dist, &version)?);
@@ -1389,7 +1380,7 @@ fn plan_publish(
 /// its .minisig2, then the license texts. Without a key the release is unsigned and its page
 /// says so ([`UNSIGNED_NOTICE`]). The
 /// page opens on the download table ([`download_table`]); a stable release also has the exes and
-/// installers under names without a version ([`make_latest_copies`]), each with its own .sha256
+/// fixed-name copies without a version ([`make_latest_copies`]), each with its own .sha256
 /// and .minisig2, for the README's links.
 ///
 /// The release is a draft until every file is up, so a step that fails leaves nothing half
