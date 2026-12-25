@@ -71,5 +71,5 @@ data is different from the table above, so compare the two programs within each 
 | Move 20,000 files into another folder on the same drive | 7.0 s | 19.9 s |
 | Send those 20,000 files to the Recycle Bin (Ctrl+A, Delete) | 26.7 s | 43.6 s |
 | Extract 10,293 files from a ZIP | 20.8 s | 27.7 s |
-Your numbers will differ. Arke logs its own timings in `%LOCALAPPDATA%\Arke\arke.log`, and
+Your numbers will differ. Arke logs its own timings in `%LOCALAPPDATA%\Arke-Q\arke.log`, and
 `arke --bench index` measures the index on your machine.

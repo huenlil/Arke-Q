@@ -75,7 +75,7 @@ Arke 关掉窗口后会继续在后台运行，所以旧版本会留在内存里
 
 ### Arke 打不开时日志在哪里？
 
-Windows 是 `%LOCALAPPDATA%\Arke\arke.log`，Linux 是 `~/.local/state/arke/arke.log`。请附在问题回报里。
+Windows 是 `%LOCALAPPDATA%\Arke-Q\arke.log`，Linux 是 `~/.local/state/arke-q/arke-q.log`。请附在问题回报里。
 
 ### 这个下载是真的 Arke 吗？
 
