@@ -844,6 +844,266 @@ impl Workspace {
         }
     }
 
+    // --- Q-Dir presets (.qdr) ---
+
+    /// The known folders as this window's places know them (redirected ones included),
+    /// over the environment's guesses: what `shell:` paths in a `.qdr` file mean here.
+    fn shell_folders(&self, cx: &App) -> crate::qdr::ShellFolders {
+        use crate::shell::{KnownFolder, PlaceKind};
+        let mut folders = crate::qdr::ShellFolders::from_env();
+        for place in self.active_view().read(cx).places.iter() {
+            let slot = match place.kind {
+                PlaceKind::Folder(KnownFolder::Profile) => &mut folders.profile,
+                PlaceKind::Folder(KnownFolder::Desktop) => &mut folders.desktop,
+                PlaceKind::Folder(KnownFolder::Downloads) => &mut folders.downloads,
+                PlaceKind::Folder(KnownFolder::Documents) => &mut folders.documents,
+                PlaceKind::Folder(KnownFolder::Pictures) => &mut folders.pictures,
+                PlaceKind::Folder(KnownFolder::Music) => &mut folders.music,
+                PlaceKind::Folder(KnownFolder::Videos) => &mut folders.videos,
+                _ => continue,
+            };
+            *slot = Some(place.path.clone());
+        }
+        folders
+    }
+
+    /// A line on the active pane's notice bar (import/export results).
+    fn qdr_notice(&self, text: String, cx: &mut Context<Self>) {
+        self.active_view().update(cx, |view, cx| {
+            view.notice.text = Some(text);
+            view.notice.actions = Vec::new();
+            cx.notify();
+        });
+    }
+
+    /// Imports a Q-Dir preset file (`.qdr`): the Windows "Open" dialog picks it, it becomes
+    /// a saved workspace named after the file (made free of taken names) and opens at once.
+    pub(crate) fn import_qdr_preset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let folders = self.shell_folders(cx);
+        let request = crate::shell::PickRequest {
+            title: t!("workspaces.qdr_pick_title").into_owned(),
+            filter_name: t!("workspaces.qdr_filter").into_owned(),
+            patterns: "*.qdr".to_owned(),
+            folder: folders.downloads.clone(),
+            folders: false,
+        };
+        let shell = Arc::clone(&self.services.shell);
+        let owner = Explorer::owner_from(window);
+        let (tx, rx) = flume::bounded(1);
+        crate::explorer::spawn_thread("qdr-import", move || {
+            let picked = shell.pick_file(&request, owner);
+            let result = match picked {
+                Ok(Some(path)) => {
+                    let stem = path
+                        .file_stem()
+                        .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+                    std::fs::read(&path)
+                        .map_err(|err| err.to_string())
+                        .and_then(|bytes| {
+                            crate::qdr::parse(&bytes, &folders).map_err(|err| err.to_string())
+                        })
+                        .map(|preset| (stem, preset))
+                }
+                Ok(None) => Err(String::new()),
+                Err(err) => Err(err.to_string()),
+            };
+            let _ = tx.send(result);
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(result) = rx.recv_async().await else {
+                return;
+            };
+            let _ = this.update_in(cx, |this, window, cx| match result {
+                Ok((stem, preset)) => {
+                    let skipped = preset.skipped;
+                    let name = WorkspaceStore::global(cx).update(cx, |store, cx| {
+                        let base = clean_name(&stem);
+                        let base = if base.is_empty() {
+                            t!("workspaces.default_name").into_owned()
+                        } else {
+                            base
+                        };
+                        let name = store.workspaces().free_name(&base);
+                        store
+                            .update(
+                                |w| {
+                                    w.save_layout(
+                                        &name,
+                                        preset.tabs,
+                                        preset.active,
+                                        Some(preset.layout),
+                                        preset.col_ratio,
+                                        preset.row_ratio,
+                                        preset.active_quadrant,
+                                        preset.pane_names,
+                                        preset.pane_colors,
+                                    )
+                                },
+                                cx,
+                            )
+                            .ok()
+                            .map(|_| name)
+                    });
+                    if let Some(name) = name {
+                        this.open_saved_workspace(&name, window, cx);
+                        let mut text =
+                            t!("workspaces.qdr_imported", name = name.as_str()).into_owned();
+                        if skipped > 0 {
+                            text.push(' ');
+                            text.push_str(&t!("workspaces.qdr_skipped", count = skipped));
+                        }
+                        this.qdr_notice(text, cx);
+                    } else {
+                        let text = t!(
+                            "workspaces.qdr_failed",
+                            error = t!("workspaces.name_empty").into_owned()
+                        )
+                        .into_owned();
+                        this.qdr_notice(text, cx);
+                    }
+                }
+                // An empty error is the dialog cancelled: nothing to say.
+                Err(error) if !error.is_empty() => {
+                    let text = t!("workspaces.qdr_failed", error = error).into_owned();
+                    this.qdr_notice(text, cx);
+                }
+                Err(_) => {}
+            });
+        })
+        .detach();
+    }
+
+    /// Exports the open tabs as a `.qdr` file in Downloads, named after the shown workspace.
+    pub(crate) fn export_qdr_current(&mut self, cx: &mut Context<Self>) {
+        let snapshot = self.workspace_snapshot(cx);
+        let name = self
+            .shown_workspace_name(cx)
+            .unwrap_or_else(|| t!("workspaces.default_name").into_owned());
+        self.export_qdr(
+            &name,
+            snapshot
+                .pane_layout
+                .unwrap_or(crate::settings::LayoutPreset::ClassicSingle),
+            &snapshot.tabs,
+            snapshot.active,
+            snapshot.quad_col_ratio,
+            snapshot.quad_row_ratio,
+            snapshot.quad_active_quadrant,
+            &snapshot.pane_names,
+            &snapshot.pane_colors,
+            cx,
+        );
+    }
+
+    /// Exports the saved workspace `name` as a `.qdr` file in Downloads.
+    pub(crate) fn export_qdr_saved(&mut self, name: &str, cx: &mut Context<Self>) {
+        let saved = WorkspaceStore::global(cx)
+            .read(cx)
+            .workspaces()
+            .get(name)
+            .cloned();
+        if let Some(saved) = saved {
+            self.export_qdr(
+                &saved.name.clone(),
+                saved.layout_preset(),
+                &saved.tabs,
+                saved.active,
+                saved.quad_col_ratio,
+                saved.quad_row_ratio,
+                saved.quad_active_quadrant,
+                &saved.pane_names,
+                &saved.pane_colors,
+                cx,
+            );
+        }
+    }
+
+    /// Writes one preset as `<name>.qdr` in Downloads (a free name there), as settings
+    /// export does; Arke has no save dialog. The notice says where it landed.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one preset, as save_layout takes it"
+    )]
+    fn export_qdr(
+        &mut self,
+        name: &str,
+        layout: crate::settings::LayoutPreset,
+        tabs: &[SessionTab],
+        active: usize,
+        col_ratio: f32,
+        row_ratio: f32,
+        active_quadrant: usize,
+        pane_names: &[Option<String>],
+        pane_colors: &[Option<String>],
+        cx: &mut Context<Self>,
+    ) {
+        let folders = self.shell_folders(cx);
+        let Some(folder) = folders
+            .downloads
+            .clone()
+            .or_else(|| folders.profile.clone())
+        else {
+            let text = t!("backup.no_folder").into_owned();
+            self.qdr_notice(text, cx);
+            return;
+        };
+        let text = crate::qdr::render(
+            layout,
+            tabs,
+            active,
+            col_ratio,
+            row_ratio,
+            active_quadrant,
+            pane_names,
+            pane_colors,
+            &folders,
+        );
+        let stem: String = name
+            .chars()
+            .map(|c| {
+                if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') {
+                    '-'
+                } else {
+                    c
+                }
+            })
+            .collect();
+        let stem = stem.trim().trim_end_matches('.').to_owned();
+        let stem = if stem.is_empty() {
+            t!("workspaces.default_name").into_owned()
+        } else {
+            stem
+        };
+        // Real Q-Dir writes .qdr as UTF-16LE with CRLF; match it.
+        let mut bytes = vec![0xff, 0xfe];
+        for unit in text.replace('\n', "\r\n").encode_utf16() {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        let (tx, rx) = flume::bounded::<Result<PathBuf, String>>(1);
+        crate::explorer::spawn_thread("qdr-export", move || {
+            let file = arke_core::path::unique_file_name(&stem, "qdr", |n| folder.join(n).exists());
+            let path = folder.join(file);
+            let result = std::fs::write(&path, bytes)
+                .map(|()| path.clone())
+                .map_err(|err| err.to_string());
+            let _ = tx.send(result);
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(result) = rx.recv_async().await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                let text = match result {
+                    Ok(path) => t!("workspaces.qdr_exported", path = path.display().to_string())
+                        .into_owned(),
+                    Err(error) => t!("workspaces.qdr_failed", error = error).into_owned(),
+                };
+                this.qdr_notice(text, cx);
+            });
+        })
+        .detach();
+    }
+
     /// The workspace `name` opens first when Arke starts, or no longer (#1759).
     pub(super) fn set_start_workspace(name: Option<String>, cx: &mut App) {
         SettingsStore::global(cx).update(cx, |store, cx| {

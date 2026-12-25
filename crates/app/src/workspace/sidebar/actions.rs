@@ -411,6 +411,9 @@ impl Workspace {
             SidebarAction::SaveWorkspace => {
                 self.open_workspace_card(CardFor::New, window, cx);
             }
+            SidebarAction::ImportQdr => self.import_qdr_preset(window, cx),
+            SidebarAction::ExportQdrCurrent => self.export_qdr_current(cx),
+            SidebarAction::ExportQdrSaved(name) => self.export_qdr_saved(&name, cx),
             SidebarAction::MoreWorkspaces => self.open_workspaces(window, cx),
             // The one shown now too: without "Remember tabs automatically" it opens as it was
             // saved again.

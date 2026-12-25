@@ -163,7 +163,8 @@ pub(super) const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         | A::DeleteGroup(_) => Icon::Close,
         A::DuplicateTab(_) => Icon::TabNew,
         A::NewTab | A::SaveWorkspace | A::NewGroup(_) => Icon::Plus,
-        A::WorkspaceWindow(_) => Icon::External,
+        A::ImportQdr => Icon::Folder,
+        A::WorkspaceWindow(_) | A::ExportQdrCurrent | A::ExportQdrSaved(_) => Icon::External,
         A::UpdateWorkspace(_) => Icon::Refresh,
         A::OpenCommandPalette => Icon::Bolt,
         A::TabsToSide => Icon::TabsSide,
@@ -339,6 +340,9 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         | A::UpdateWorkspace(_)
         | A::DeleteWorkspace(_)
         | A::DeleteUnsavedTabs
+        | A::ImportQdr
+        | A::ExportQdrCurrent
+        | A::ExportQdrSaved(_)
         | A::MoreWorkspaces
         | A::OpenCommandPalette
         | A::TabsToSide
@@ -469,12 +473,14 @@ fn menu_group(action: &SidebarAction) -> u8 {
         A::OpenCommandPalette | A::TabsToSide => 18,
         // Saving the tabs as a workspace, and the saved ones to open.
         A::SaveWorkspace => 29,
+        A::ImportQdr | A::ExportQdrCurrent => 35,
         A::OpenWorkspace { .. } | A::OpenUnsavedTabs { .. } | A::MoreWorkspaces => 19,
         // A workspace's own menu.
         A::WorkspaceWindow(_) => 30,
         A::WorkspaceAuto { .. } | A::UpdateWorkspace(_) | A::WorkspaceFirst { .. } => 31,
         A::RenameWorkspace(_)
         | A::WorkspaceIcon(_)
+        | A::ExportQdrSaved(_)
         | A::DeleteWorkspace(_)
         | A::DeleteUnsavedTabs => 32,
         A::Layout(action) => 20 + action.group(),
@@ -512,6 +518,9 @@ pub(super) const fn menu_checked(action: &SidebarAction) -> bool {
             | SidebarAction::OpenWorkspace { now: true, .. }
             | SidebarAction::OpenUnsavedTabs { now: true, .. }
             | SidebarAction::MoveToGroup { now: true, .. }
+            | SidebarAction::SetLayout { current: true, .. }
+            | SidebarAction::SetTabColor { current: true, .. }
+            | SidebarAction::SetPaneColor { current: true, .. }
     )
 }
 
@@ -520,11 +529,6 @@ const fn deletes(action: &SidebarAction) -> bool {
     matches!(
         action,
         SidebarAction::DeleteWorkspace(_) | SidebarAction::DeleteUnsavedTabs
-
-            | SidebarAction::SetLayout { current: true, .. }
-            | SidebarAction::SetTabColor { current: true, .. }
-            | SidebarAction::SetPaneColor { current: true, .. }
-
     )
 }
 

@@ -148,6 +148,7 @@ mod platform;
 mod prefs;
 mod press_guard;
 mod properties;
+mod qdr;
 mod quick_access;
 mod recent_watch;
 mod recycle_bin;

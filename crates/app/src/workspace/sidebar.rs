@@ -181,6 +181,9 @@ pub(crate) enum SidebarAction {
     /// "Save tabs as workspace…" in a tab's menu and the Tabs heading's: the card for a new
     /// workspace, which offers a name made from the tabs.
     SaveWorkspace,
+    ImportQdr,
+    ExportQdrCurrent,
+    ExportQdrSaved(String),
     /// A saved workspace listed in a tab's menu, opened in one step; `tabs`: how many it has,
     /// shown beside its name.
     OpenWorkspace {

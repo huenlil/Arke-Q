@@ -273,10 +273,12 @@ fn the_current_icon_and_the_heading_open_the_list(cx: &mut TestAppContext) {
     for opener in [icon("Work"), "tabs-workspace".to_owned()] {
         click(cx, &opener);
         let labels = side_menus::labels(cx).unwrap_or_else(|| panic!("{opener} opens the list"));
-        assert_eq!(labels.len(), 3, "{labels:?}");
+        assert_eq!(labels.len(), 5, "{labels:?}");
         assert!(labels[0].starts_with("Home"), "{labels:?}");
         assert!(labels[1].starts_with("Work"), "{labels:?}");
         assert_eq!(labels[2], t!("workspaces.save_tabs"));
+        assert_eq!(labels[3], t!("workspaces.qdr_import"));
+        assert_eq!(labels[4], t!("workspaces.qdr_export_current"));
         cx.simulate_keystrokes("escape");
         refresh(cx);
     }
@@ -564,7 +566,14 @@ fn the_command_lists_the_workspaces(cx: &mut TestAppContext) {
     cx.dispatch_action(OpenWorkspaces);
     refresh(cx);
     let empty = side_menus::labels(cx).expect("a list without any too");
-    assert_eq!(empty, [t!("workspaces.save_tabs").into_owned()]);
+    assert_eq!(
+        empty,
+        [
+            t!("workspaces.save_tabs").into_owned(),
+            t!("workspaces.qdr_import").into_owned(),
+            t!("workspaces.qdr_export_current").into_owned(),
+        ]
+    );
     cx.simulate_keystrokes("escape");
     refresh(cx);
     save_as(cx, "Work");
