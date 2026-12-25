@@ -1147,8 +1147,7 @@ impl Workspace {
         let pane_color = self.pane_color(quadrant);
         let content = match self.quadrant_active_ix(quadrant) {
             Some(ix) => self
-                .render_settings_in_tab(ix, window, cx)
-                .or_else(|| self.render_home_in_tab(ix, window, cx))
+                .render_home_in_tab(ix, window, cx)
                 .unwrap_or_else(|| self.tabs[ix].view().clone().into_any_element()),
             None => div().into_any_element(),
         };

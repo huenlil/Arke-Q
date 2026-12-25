@@ -559,10 +559,10 @@ fn quad_strip_tabs_drag_to_reorder_and_between_panes(cx: &mut TestAppContext) {
     );
 }
 
-/// Settings in quad is a tab inside its quadrant: the other quadrants stay drawn and
-/// the panel does not cover the whole window.
+/// Settings in quad opens full-page over the content area and has a close button that returns
+/// directly to the four quadrants without disturbing them.
 #[gpui::test]
-fn quad_settings_stays_in_its_quadrant(cx: &mut TestAppContext) {
+fn quad_settings_opens_full_page_and_closes_back_to_quad(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_many(r"C:\a", 1);
     let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
@@ -572,18 +572,28 @@ fn quad_settings_stays_in_its_quadrant(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.dispatch_action(crate::workspace::OpenSettings);
     cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("settings-nav").is_some(),
+        "Settings drawn full-page"
+    );
+    let close = cx
+        .debug_bounds("settings-close")
+        .expect("Settings close button drawn");
+    for quadrant in 0..4 {
+        assert!(
+            !drawn(cx, &format!("quadrant-{quadrant}")),
+            "quadrant {quadrant} covered while Settings is open"
+        );
+    }
+    cx.simulate_click(close.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("settings-nav").is_none(), "Settings closed");
     for quadrant in 0..4 {
         assert!(
             drawn(cx, &format!("quadrant-{quadrant}")),
-            "quadrant {quadrant} drawn beside Settings"
+            "quadrant {quadrant} restored after closing Settings"
         );
     }
-    let settings = cx.debug_bounds("settings-nav").expect("Settings drawn");
-    let quadrant = cx.debug_bounds("quadrant-0").expect("Q1 drawn");
-    assert!(
-        settings.size.width <= quadrant.size.width,
-        "Settings {settings:?} within its quadrant {quadrant:?}"
-    );
 }
 
 #[gpui::test]

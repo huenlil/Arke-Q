@@ -722,11 +722,6 @@ impl Workspace {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        // Quad draws Settings inside its quadrant (`render_settings_in_tab`), so the
-        // other panes stay visible instead of the page covering the whole window.
-        if self.is_quad() {
-            return None;
-        }
         let panel = self
             .pages
             .settings
@@ -751,40 +746,6 @@ impl Workspace {
                 .flex()
                 .child(panel)
                 .children(strip)
-                .into_any_element(),
-        )
-    }
-    /// Settings in tab `tab_ix`'s place, for a quadrant: the panel only (its own title
-    /// row and tab strip are the quadrant strip's job), and a press there makes that tab
-    /// (and its quadrant) the active one, as Home in a quadrant does.
-    pub(super) fn render_settings_in_tab(
-        &self,
-        tab_ix: usize,
-        _window: &Window,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let view = self.tabs.get(tab_ix)?.view().clone();
-        let panel = self
-            .pages
-            .settings
-            .as_ref()
-            .filter(|p| p.owner.view == view.entity_id())?
-            .panel
-            .clone();
-        Some(
-            div()
-                .id(("settings-in-tab", tab_ix))
-                .size_full()
-                .flex()
-                .flex_col()
-                .capture_any_mouse_down(cx.listener(
-                    move |this, _: &gpui::MouseDownEvent, window, cx| {
-                        if this.active != tab_ix {
-                            this.activate(tab_ix, window, cx);
-                        }
-                    },
-                ))
-                .child(panel)
                 .into_any_element(),
         )
     }
@@ -1291,13 +1252,28 @@ impl SettingsPanel {
         Workspace::strip_own_row(cx).then(|| div().h(theme::h_bar()).flex_none())
     }
 
-    /// Settings top bar: title, the search box between drag areas, caption buttons. With the tabs
-    /// in the title bar there is none: the search box is the paper's first row.
+    /// Close button for the Settings page so it can always be dismissed with the mouse even when
+    /// quad mode hides the window's tab strip.
+    fn render_close_button(cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        use crate::workspace::TooltipBelowExt as _;
+        let label = t!("props.close").into_owned();
+        let tip = format!("{label} (Esc)");
+        crate::components::IconButton::new("settings-close", Icon::Close, label)
+            .size(crate::components::IconButtonSize::Compact)
+            .selector("settings-close")
+            .key_stop()
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close)))
+            .into_div()
+            .tooltip_below(tip)
+    }
+
+    /// Settings top bar: title, the search box between drag areas, close button, caption buttons.
+    /// With the tabs in the title bar there is none: the search box is the paper's first row.
     fn render_top_bar(
         &self,
         search_box: AnyElement,
         window: &Window,
-        cx: &mut App,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let workspace = self.workspace.upgrade();
         let caption =
@@ -1323,6 +1299,7 @@ impl SettingsPanel {
                 d.child(Workspace::window_lead_of(self.workspace.clone(), cx))
             })
             .children(middle)
+            .child(Self::render_close_button(cx))
             .children(caption)
     }
 
@@ -1595,10 +1572,7 @@ impl Render for SettingsPanel {
         self.sync_dropdown_popup(window, cx);
         let s = SettingsStore::global(cx).read(cx).settings.clone();
         let tabs_in_title = Workspace::tabs_in_title(cx);
-        // In a quadrant the panel is one pane's tab: no title row of its own (the
-        // quadrant strip names it), no room for the window's tab strip, and the
-        // category list stays compact however wide the window is.
-        let in_pane = self
+        let is_quad = self
             .workspace
             .upgrade()
             .is_some_and(|ws| ws.read(cx).is_quad());
@@ -1606,7 +1580,7 @@ impl Render for SettingsPanel {
         // Tabs in the title bar: no title row of the page's own (the window's has the tabs and
         // the window buttons); the search box heads the settings' own column, as wide as the
         // cards under it, and the categories run the paper's full height beside it.
-        let (top_bar, search_row) = if tabs_in_title || in_pane {
+        let (top_bar, search_row) = if tabs_in_title {
             let row = div()
                 .flex_none()
                 .w_full()
@@ -1621,19 +1595,21 @@ impl Render for SettingsPanel {
                         .h(theme::h_ctx())
                         .flex()
                         .items_center()
-                        .child(search_box),
+                        .gap(theme::s_8())
+                        .child(div().flex_1().min_w_0().child(search_box))
+                        .child(Self::render_close_button(cx)),
                 );
             (None, Some(row))
         } else {
             (Some(self.render_top_bar(search_box, window, cx)), None)
         };
-        let strip_room = if in_pane { None } else { Self::strip_room(cx) };
+        let strip_room = if is_quad { None } else { Self::strip_room(cx) };
         #[cfg(windows)]
         let uninstall_dialog = self.render_uninstall_dialog(cx);
         #[cfg(not(windows))]
         let uninstall_dialog: Option<AnyElement> = None;
         let reset_dialog = self.reset_dialog(cx);
-        let compact = in_pane || window.viewport_size().width < nav_compact_below();
+        let compact = window.viewport_size().width < nav_compact_below();
         // The window grew past the icons: the names are in the list again.
         if !compact {
             self.nav_flyout.open = false;
