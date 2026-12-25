@@ -1,3 +1,4 @@
 # Release settings read by `cargo xtask`.
 # repo: GitHub repo (owner/name) that hosts releases; builds check it for updates.
-repo = "Koimsurai/Arke"
+# Arke-Q releases live in the fork, not upstream Koimsurai/Arke.
+repo = "huenlil/Arke-Q"

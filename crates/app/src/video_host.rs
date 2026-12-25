@@ -70,7 +70,7 @@ const SPAWN_COOLDOWN: Duration = Duration::from_secs(60);
 const CLOSE_WAIT: Duration = Duration::from_secs(2);
 /// Linux's host program, next to Arke's.
 #[cfg(target_os = "linux")]
-const HOST_PROGRAM: &str = "arke-video-host";
+const HOST_PROGRAM: &str = "arke-q-video-host";
 
 // ───────────────────────── Host side ─────────────────────────
 

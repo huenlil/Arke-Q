@@ -4,15 +4,15 @@ One program, several wrappers. Each Linux release has, per architecture (`x86_64
 
 | File | Installs | Updates |
 | --- | --- | --- |
-| `arke-<version>-linux-<arch>.tar.gz` | `install.sh`, per user in `~/.local`, no root | Arke itself (signed, like the Windows exe) |
-| `arke-<version>-linux-<arch>.deb` | `apt install ./arke-….deb` | the package manager |
-| `arke-<version>-linux-<arch>.rpm` | `dnf install` / `zypper install` | the package manager |
-| `arke-<version>-linux-<arch>.pkg.tar.zst` | `pacman -U` | the package manager |
+| `Arke-Q-<version>-linux-<arch>.tar.gz` | `install.sh`, per user in `~/.local`, no root | Arke itself (signed, like the Windows exe) |
+| `Arke-Q-<version>-linux-<arch>.deb` | `apt install ./Arke-Q-….deb` | the package manager |
+| `Arke-Q-<version>-linux-<arch>.rpm` | `dnf install` / `zypper install` | the package manager |
+| `Arke-Q-<version>-linux-<arch>.pkg.tar.zst` | `pacman -U` | the package manager |
 
 Every release, Linux or not, has `install.sh` itself, so Arke installs with
 
 ```sh
-curl -fsSL https://github.com/Koimsurai/Arke/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/huenlil/Arke-Q/releases/latest/download/install.sh | sh
 ```
 
 `install.sh` installs the newest stable release that has Linux files, or the newest RC while none
@@ -26,7 +26,7 @@ With `--package` it installs for the whole system through the package manager in
 then keeps Arke up to date:
 
 ```sh
-curl -fsSL https://github.com/Koimsurai/Arke/releases/latest/download/install.sh | sh -s -- --package
+curl -fsSL https://github.com/huenlil/Arke-Q/releases/latest/download/install.sh | sh -s -- --package
 ```
 
 It finds apt, zypper, dnf or pacman, adds Arke's signed repository for it (see [Updates](#updates))
@@ -54,7 +54,7 @@ it). To end the preview, set `LINUX_STABLE` to `true` before tagging the stable 
   `cargo xtask build <channel>` on Linux runs it after compiling and writes the `.sha256` files.
 - `install.sh`: the per-user installer (modelled on Zed's).
 - `nfpm.yaml`: the packages: the same program under `/usr`, and `/usr/share/arke/packaged-by`.
-- `io.github.koimsurai.Arke.metainfo.xml`: what GNOME Software and KDE Discover show (AppStream),
+- `io.github.huenlil.Arke-Q.metainfo.xml`: what GNOME Software and KDE Discover show (AppStream),
   in `/usr/share/metainfo` of the packages; `bundle.sh` fills in the release. Check it with
   `appstreamcli validate`.
 - `packaged-by/`: that file's text per package kind.
@@ -71,7 +71,7 @@ they are made from a release after it is out.
 The menu entry comes from the program (`arke --desktop-entry`), in all of Arke's languages, so
 `bundle.sh` runs the program it packages: build each architecture on its own kind of machine.
 So does the polkit action (`arke --polkit-policy`,
-`/usr/share/polkit-1/actions/io.github.koimsurai.Arke.policy`), for "Continue as
+`/usr/share/polkit-1/actions/io.github.huenlil.Arke-Q.policy`), for "Continue as
 administrator": `pkexec` starts `/usr/bin/arke --admin-helper` as root, and the action gives its
 prompt Arke's words and keeps the permission a few minutes (`auth_admin_keep`). The tarball
 doesn't install it: the action names `/usr/bin/arke`, and a copy in `~/.local` is a program the

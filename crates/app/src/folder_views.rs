@@ -19,7 +19,7 @@
 //! from then on the folder is on its own. Folders remembered before the box existed have it
 //! unchecked. A folder checked later reaches the folders inside it the next time they open.
 //!
-//! Stored in its own file, `%APPDATA%\Arke\folder_views.json`, next to `settings.json` rather than
+//! Stored in its own file, `%APPDATA%\Arke-Q\folder_views.json`, next to `settings.json` rather than
 //! inside it:
 //! - every folder with a view of its own is in it, however many (#2879); inside `settings.json` they
 //!   would bury the settings a person might want to read or edit by hand;
@@ -483,7 +483,7 @@ pub(crate) fn peek_file(path: &Path) -> FolderViews {
         .map_or_default(|file| FolderViewStore::parse(file).value)
 }
 
-/// `%APPDATA%\Arke\folder_views.json`, next to the settings (string work only).
+/// `%APPDATA%\Arke-Q\folder_views.json`, next to the settings (string work only).
 pub(crate) fn default_path() -> Option<PathBuf> {
     crate::paths::roaming_file("folder_views.json")
 }

@@ -150,7 +150,7 @@ const EMPTY_LIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 "#;
 
 /// The name Arke's opens are recorded under, as GTK records a program's (`g_get_application_name`).
-const APP_NAME: &str = "Arke";
+const APP_NAME: &str = "Arke-Q";
 
 /// `xml` with `path` opened at `now` with `exec`: its old `<bookmark>`s cut ([`without`]) and a
 /// new one added at the end, which keeps the earliest `added` and the other programs' records.
@@ -517,7 +517,7 @@ mod tests {
             "{out}"
         );
         assert!(
-            out.contains(r#"name="Arke" exec="&apos;gedit %U&apos;""#)
+            out.contains(r#"name="Arke-Q" exec="&apos;gedit %U&apos;""#)
                 && out.contains(r#"count="1""#),
             "{out}"
         );
@@ -551,7 +551,7 @@ mod tests {
             out.contains(r#"<bookmark:application name="gedit" exec="&apos;gedit %u&apos;" modified="2024-05-02T10:00:00Z" count="1"/>"#),
             "{out}"
         );
-        assert!(out.contains(r#"name="Arke""#));
+        assert!(out.contains(r#"name="Arke-Q""#));
         assert_eq!(parse(&out)[0].path, path);
         assert_eq!(parse(&out).len(), 3);
     }

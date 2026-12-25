@@ -938,7 +938,7 @@ impl Open {
         let client: IPortableDeviceValues =
             unsafe { CoCreateInstance(&PortableDeviceValues, None, CLSCTX_INPROC_SERVER) }?;
         // SAFETY: a COM call on the WPD thread; the key and the string are static.
-        unsafe { client.SetStringValue(&WPD_CLIENT_NAME, windows::core::w!("Arke")) }?;
+        unsafe { client.SetStringValue(&WPD_CLIENT_NAME, windows::core::w!("Arke-Q")) }?;
         // Some drivers act as the user who asks, and refuse who doesn't let them.
         // SAFETY: a COM call on the WPD thread; the key is static.
         unsafe {

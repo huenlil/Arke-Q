@@ -77,8 +77,8 @@ use crate::shell::{FileOp, Shell, ShellError};
 
 /// List files older than this are left over from earlier hand-offs and removed.
 const LIST_MAX_AGE: std::time::Duration = std::time::Duration::from_hours(24);
-/// Arke's list files in the temp folder: its own, and those of the TeraCopy hand-off before 0.10.
-const LIST_PREFIXES: [&str; 2] = ["arke-list-", "arke-teracopy-"];
+/// Arke-Q's list files in the temp folder: its own, and those of the TeraCopy hand-off before 0.10 (cleaned up when left over).
+const LIST_PREFIXES: [&str; 2] = ["arke-q-list-", "arke-teracopy-"];
 
 /// What a command is for, which decides the placeholders it may use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1151,9 +1151,9 @@ mod tests {
             String::from_utf8(bytes[3..].to_vec()).unwrap(),
             "C:\\相片\\a.jpg\r\nD:\\b\r\n"
         );
-        assert!(is_list_name(OsStr::new("arke-list-12-0.txt")));
+        assert!(is_list_name(OsStr::new("arke-q-list-12-0.txt")));
         assert!(is_list_name(OsStr::new("arke-teracopy-12-0.TXT")));
-        assert!(!is_list_name(OsStr::new("arke-list-12-0.log")));
+        assert!(!is_list_name(OsStr::new("arke-q-list-12-0.log")));
         assert!(!is_list_name(OsStr::new("notes.txt")));
     }
 

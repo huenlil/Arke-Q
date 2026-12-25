@@ -779,7 +779,7 @@ impl Read for Pieces {
                 Err(_) => {
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::BrokenPipe,
-                        "Arke stopped sending the file",
+                        "Arke-Q stopped sending the file",
                     ));
                 }
             }

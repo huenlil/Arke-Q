@@ -5,7 +5,7 @@
 //! Search history: which files the user opens and which folders they visit, so "This PC" search
 //! ranks the copy they actually use first (`arke_core::frecency`, `arke_core::rank`).
 //!
-//! Local only: `%APPDATA%\Arke\search_history.json`, next to the settings but not inside them (it
+//! Local only: `%APPDATA%\Arke-Q\search_history.json`, next to the settings but not inside them (it
 //! holds this computer's paths, so it stays out of settings export and backups). At most
 //! [`arke_core::frecency::MAX_ITEMS`] items, each fading with time. Settings › Search turns it off
 //! (nothing is recorded or used) and clears it.
@@ -86,7 +86,7 @@ fn from_file(mut file: serde_json::Map<String, serde_json::Value>, now: u64) -> 
     }
 }
 
-/// `%APPDATA%\Arke\search_history.json`, next to the settings (string work only).
+/// `%APPDATA%\Arke-Q\search_history.json`, next to the settings (string work only).
 pub(crate) fn default_path() -> Option<PathBuf> {
     crate::paths::roaming_file("search_history.json")
 }
