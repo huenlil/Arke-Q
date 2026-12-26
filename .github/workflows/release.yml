@@ -31,7 +31,7 @@ jobs:
       # Restore only: a cache saved under a tag can't be used by any later run.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: test
+          shared-key: test-job
           save-if: false # zizmor: ignore[cache-poisoning] restore only; caches are saved from main only
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
@@ -44,11 +44,10 @@ jobs:
         run: cargo nextest run --locked --workspace --profile ci
 
   # The release has Arke-Q-<version>.exe (x64 only; no ARM64 build, no installer), with a
-  # .sha256 (and a .minisig when the MINISIGN_SECRET_KEY secret is set; without it the
-  # release is unsigned and its notes say so), the exe's symbols Arke-Q-<version>.pdb (for
-  # reading crash logs), and THIRD_PARTY_LICENSES.md; a stable release also has the exe
-  # under a name without the version (Arke-Q.exe) for /releases/latest/download/ links,
-  # with its own .sha256 (and .minisig when signed).
+  # .sha256 (and a .minisig2 when the MINISIGN_SECRET_KEY secret is set; without it the
+  # release is unsigned and its notes say so) and THIRD_PARTY_LICENSES.md; a stable release
+  # also has the exe under a name without the version (Arke-Q.exe) for
+  # /releases/latest/download/ links, with its own .sha256 (and .minisig2 when signed).
   build:
     runs-on: windows-latest
     strategy:
@@ -59,8 +58,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # The dependencies as compiled for the release build, saved from main by
-      # release-cache.yml: only Arke's own crates compile here. Restore only, like the test job.
+      # Restore-only cache for release dependencies (if previously saved from main).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: release-${{ matrix.arch }}
@@ -155,7 +153,7 @@ jobs:
           NUMBER: ${{ needs.test.outputs.number }}
         run: |
           if [ -z "$MINISIGN_SECRET_KEY" ]; then
-            echo "::warning title=Unsigned release::MINISIGN_SECRET_KEY secret is not set; publishing without .minisig signatures (see README-QDIR.md, Release)"
+            echo "::warning title=Unsigned release::MINISIGN_SECRET_KEY secret is not set; publishing without .minisig2 signatures (see README-QDIR.md, Release)"
           fi
           args=("$CHANNEL")
           if [ -n "$NUMBER" ]; then args+=(--number "$NUMBER"); fi
