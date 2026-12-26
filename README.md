@@ -47,9 +47,9 @@ Needs Windows 10 version 1809, Windows Server 2019 or later.
 > Arke-Q is published only here, on
 > [huenlil/Arke-Q GitHub Releases](https://github.com/huenlil/Arke-Q/releases).
 > Downloads from anywhere else are not Arke-Q. Each release lists SHA-256 checksums
-> to check against. Releases are currently unsigned (no minisign signature), so
-> update by downloading the new portable exe manually; the exes also aren't
-> code-signed for Windows, so SmartScreen may ask for confirmation the first time.
+> to check against. Releases are signed with Minisign 2 (post-quantum SLH-DSA,
+> verified by the built-in updater), while the exes are not Windows Authenticode
+> code-signed so SmartScreen may ask for confirmation the first time.
 
 ## What's different from Arke
 
@@ -73,9 +73,15 @@ Arke-Q keeps upstream Arke's core and adds the Q-Dir way of working:
   divider ratios, names and colors. Session restore keeps the quad state.
 - **Q-Dir `.qdr` import/export**: import Q-Dir preset files (both the real
   `FolderN` PIDL format and the hand-written `DirN` format) and export back.
-- **Preview per pane**: each pane opens its own preview, as Q-Dir's views do.
-  Settings opens as a tab inside its pane in multi-pane layouts; the main tab
-  bar and split function hide there, since layouts replace them.
+- **Shared or per-pane preview**: multi-pane layouts share one full-height
+  preview pane on the right by default (following the active pane), with an
+  option in Settings › Browsing › Preview pane to switch back to per-pane
+  previews.
+- **Multi-pane UX**: Settings opens full-page with a close button in
+  multi-pane layouts, context menus offer target-pane submenus (Copy to / Move
+  to / Open in pane), the top tab strip works in multi-pane layouts too, and the
+  sidebar footer has a Workspaces/presets menu button for quick switching and
+  `.qdr` import/export.
 - **Advanced batch rename**: find/replace, numbering with start/padding/
   separator, live old→new preview with duplicates flagged, one Ctrl+Z undoes
   the batch.
