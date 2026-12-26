@@ -1,14 +1,14 @@
 name: Bug report / 問題回報（Arke-Q）
 description: Something in Arke-Q doesn't work as it should. / Arke-Q 有地方不正常。
 labels: [bug, triage]
-# Arke's "Report a problem" fills in `version`, `windows`, `arch` and `log` by these ids, and tells
+# Arke-Q's "Report a problem" fills in `version`, `windows`, `arch` and `log` by these ids, and tells
 # people to paste the whole report in the Log box: keep the ids and that label.
 body:
   - type: markdown
     attributes:
       value: |
-        Best sent from Arke: Settings › About and updates › Report a problem. It fills in most of this.
-        最好从 Arke 里发：设置 › 关于与更新 › 反馈问题，大部分会自动填好。
+        Best sent from Arke-Q: Settings › About and updates › Report a problem. It fills in most of this.
+        最好从 Arke-Q 里发：设置 › 关于与更新 › 反馈问题，大部分会自动填好。
   - type: textarea
     id: what-happened
     attributes:
@@ -35,8 +35,8 @@ body:
     attributes:
       label: Log / 日志
       description: |
-        Coming from Arke? Press Ctrl+V here for the whole report, or drag the saved file in. If Arke won't start, say so here.
-        从 Arke 过来的话，在这里按 Ctrl+V 贴上完整报告，或把保存的文件拖进来。Arke 打不开的话，在这里写明。
+        Coming from Arke-Q? Press Ctrl+V here for the whole report, or drag the saved file in. If Arke-Q won't start, say so here.
+        从 Arke-Q 过来的话，在这里按 Ctrl+V 贴上完整报告，或把保存的文件拖进来。Arke-Q 打不开的话，在这里写明。
       render: text
     validations:
       required: true
@@ -44,14 +44,14 @@ body:
     id: version
     attributes:
       label: Arke-Q version / Arke-Q 版本
-      placeholder: "0.13.2"
+      placeholder: "1.0.3"
     validations:
       required: true
   - type: input
     id: windows
     attributes:
       label: System version / 系统版本
-      placeholder: "Windows 11 24H2 (26100.2033), Ubuntu 24.04"
+      placeholder: "Windows 11 24H2 (26100.2033)"
     validations:
       required: true
   - type: input
@@ -64,7 +64,6 @@ body:
       label: Build / 版本类型
       options:
         - x64
-        - ARM64
   - type: checkboxes
     id: searched
     attributes:

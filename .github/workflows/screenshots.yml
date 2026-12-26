@@ -15,20 +15,24 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Download Arke-Q exe
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
         run: |
-          $tag = "${{ inputs.tag }}"
-          if ($tag) { gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern "Arke-Q.exe" --dir dl }
+          if ($env:TAG) { gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern "Arke-Q.exe" --dir dl }
           else { gh release download --repo $env:GITHUB_REPOSITORY --pattern "Arke-Q.exe" --dir dl }
           Get-ChildItem dl
       - name: Take screenshots (demo profile, fake data)
         shell: pwsh
+        env:
+          SCENARIOS: ${{ inputs.scenarios }}
         run: |
-          foreach ($s in "${{ inputs.scenarios }}".Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
+          foreach ($s in $env:SCENARIOS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
             foreach ($t in @('Light', 'Dark')) {
               .\tools\shot-arke-q.ps1 -Exe .\dl\Arke-Q.exe -Scenario $s -Theme $t -Out shots -WaitSeconds 10
             }
@@ -40,7 +44,7 @@ jobs:
           python -m pip install --quiet Pillow
           python -c "from PIL import Image; import glob,os; [Image.open(f).save(os.path.splitext(f)[0]+'.webp', quality=88) for f in glob.glob('shots/*.png')]"
           Get-ChildItem shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: arke-q-screenshots
           path: shots/*
