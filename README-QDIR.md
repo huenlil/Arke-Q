@@ -15,7 +15,7 @@ terms apply to the whole.
 
 ## What is added
 
-Four layout presets per window:
+Seven layout presets per window:
 
 - **Classic single** — upstream Arke's single pane.
 - **Classic dual** — upstream Arke's split view (two panes in one tab), including
@@ -42,18 +42,20 @@ is highlighted; clicking anywhere in a quadrant focuses it.
   duplicate, reopen closed tab, Ctrl+1…9, and close other/all/after/duplicate tabs.
 - Pinned tabs are pinned within their quadrant (pinned first in that quadrant's strip).
   In classic layouts the upstream rule applies again: pinned tabs are the list's prefix.
-- Copy/move to peer sends to the **next quadrant's** active folder in quad layouts
-  (the menu says so); "open in split" opens a new tab in the next quadrant instead.
+- Context menus in multi-pane layouts offer target-pane submenus (**Copy to
+  pane**, **Move to pane**, **Open in pane**) listing every other quadrant by
+  name or folder.
 - Files can be dragged between quadrants with the usual Explorer drop targets.
 - The sidebar still lists every tab, grouped by quadrant with a Q1–Q4 badge in quad
   layouts, so the sidebar and the strips never disagree. The layout-cycle button sits in
   the sidebar's Tabs heading and at the end of the tab strip.
-- Home renders inside its quadrant. Settings, Recycle Bin, What's New and Welcome remain
+- Home renders inside its quadrant. Settings opens full-page with a close
+  button in multi-pane layouts; Recycle Bin, What's New and Welcome also remain
   whole-window pages (see limitations).
-- Preview is per quadrant in quad layouts instead of the classic shared preview: each
-  quadrant's Preview button toggles only its own preview (several can be open at once, as
-  in Q-Dir), and the state is saved with the session and presets. The Settings panel's
-  preview switch is the default for new panes and applies to every pane when changed.
+- Multi-pane layouts share one full-height resizable preview pane on the right by
+  default (following the active quadrant, like Q-Dir), with a toggle in
+  **Settings › Browsing › Preview pane** to switch back to per-quadrant
+  previews; state is saved with the session and presets.
 
 Pane names are customizable: double-click (or right-click) a pane's Q badge to rename
 it (empty brings back Q1–Q4). Names are shared by pane index across layouts, show in
@@ -121,12 +123,14 @@ undoes it at once. Single-item rename is unchanged.
   comes back as it was.
 
 Saved workspaces live in the **bottom row of the sidebar** (as introduced in Arke 0.15.0):
-click an icon to switch, click **+** to save the current tabs as a workspace, or click the
-current workspace's icon (or the **Tabs** heading when tabs are vertical, or run "Workspaces"
-from the command palette) to open the workspace popup menu. Right-click any workspace icon
-to rename it, change its icon/color, update it, toggle automatic tab syncing, export it as a
-`.qdr` file, or delete it. The `.qdr` import/export actions are also in the Workspaces popup
-menu and the command palette ("Workspaces", "Import Q-Dir preset (.qdr)", "Export Q-Dir preset (.qdr)").
+click an icon to switch, click **+** to save the current tabs as a workspace, click the
+Workspaces/presets menu button in the sidebar footer (also shown in the collapsed rail when
+no workspaces are saved yet), or click the current workspace's icon (or the **Tabs** heading
+when tabs are vertical, or run "Workspaces" from the command palette) to open the workspace
+popup menu. Right-click any workspace icon to rename it, change its icon/color, update it,
+toggle automatic tab syncing, export it as a `.qdr` file, or delete it. The `.qdr`
+import/export actions are also in the Workspaces popup menu and the command palette
+("Workspaces", "Import Q-Dir preset (.qdr)", "Export Q-Dir preset (.qdr)").
 
 ## Q-Dir preset files (.qdr)
 
