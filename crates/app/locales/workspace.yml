@@ -4248,6 +4248,24 @@ layout.refresh:
   uk: Оновити
   sk: Obnoviť
   cs: Aktualizovat
+layout.pane_layout:
+  en: "Pane layout"
+  zh-TW: "版面配置"
+  zh-CN: "窗格布局"
+  de: "Bereichslayout"
+  es: "Diseño de paneles"
+  pt-BR: "Layout de painéis"
+  ja: "ペインレイアウト"
+  ru: "Раскладка панелей"
+  fr: "Disposition des volets"
+  ko: "창 레이아웃"
+  th: "เลย์เอาต์บานหน้าต่าง"
+  vi: "Bố cục ngăn"
+  it: "Layout riquadri"
+  pl: "Układ okienek"
+  uk: "Розкладка панелей"
+  sk: "Rozloženie panelov"
+  cs: "Rozvržení panelů"
 layout.edit:
   en: "Edit layout"
   zh-TW: "編輯版面"

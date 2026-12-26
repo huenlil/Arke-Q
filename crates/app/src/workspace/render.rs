@@ -126,7 +126,7 @@ impl Render for Workspace {
                 self.view_at(spot).update(cx, |_, cx| cx.notify());
             }
         }
-        let rows_h = self.top_rows_height(cx);
+        let rows_h = Self::top_rows_height(cx);
         // What the sidebar draws from the window, as of this frame: it redraws only if that
         // changed.
         let props = self.sidebar_props(cx);
@@ -635,8 +635,7 @@ impl Workspace {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        // Quad: each quadrant's strip shows its tabs; the main strip would duplicate them.
-        if !Self::strip_own_row(cx) || self.is_quad() {
+        if !Self::strip_own_row(cx) {
             return None;
         }
         let (left, right) = self.strip_parts();
@@ -937,7 +936,7 @@ impl Workspace {
                 .into_any_element(),
         ];
         if part.ends_row() {
-            end.push(self.layout_menu_button(cx).into_any_element());
+            end.extend(self.pane_layout_button(cx));
             end.push(sidebar::tab_layout_button(true).into_any_element());
         }
         // After the tabs, so it reads their layout of this frame.

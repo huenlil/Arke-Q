@@ -337,7 +337,9 @@ pub(in crate::workspace) fn tab_layout_button(horizontal: bool) -> Stateful<Div>
     // Apart from the Workspaces button beside it (two overlapping windows, which reads as a
     // split view): a click a little off it moved the tabs instead of opening the workspaces.
     .ml(theme::s_6())
+    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
     .on_click(move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+        cx.stop_propagation();
         let layout = if horizontal {
             TabLayout::Vertical
         } else {
@@ -398,7 +400,9 @@ impl Sidebar {
             .when_some(crate::commands::key_now(command, cx), |d, key| {
                 d.aria_keyshortcuts(key)
             })
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(self.on_window(|this, _: &ClickEvent, window, cx| {
+                cx.stop_propagation();
                 this.open_palette(&super::super::OpenPalette, window, cx);
             }))
             .tooltip_below(tip)

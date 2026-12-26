@@ -363,6 +363,7 @@ impl Explorer {
             is_selected,
             is_cursor,
             focused,
+            self.pane.color.is_some(),
             drop_ok.as_ref().map(Rc::clone),
         )
         .group_drag_over::<TagDrag>(group.clone(), tag_over);
@@ -412,15 +413,28 @@ impl Explorer {
                 DropPlace::folder(dir, Role::Tile, Self::drop_tab(cx)).look(look)
             })
         });
+        let tinted = self.pane.color.is_some();
         self.item_events(ix, place, cx)
             .rounded(theme::r_8())
             .border_1()
             .border_color(if is_cursor && focused {
+                if tinted && is_selected {
+                    theme::signal()
+                } else {
+                    theme::signal_line()
+                }
+            } else if tinted && is_selected {
                 theme::signal_line()
             } else {
                 theme::clear()
             })
-            .when(is_selected, |d| d.bg(theme::list_selection(focused)))
+            .when(is_selected, |d| {
+                d.bg(if tinted {
+                    theme::list_selection_tinted(focused)
+                } else {
+                    theme::list_selection(focused)
+                })
+            })
             .when(!is_selected, |d| d.hover(|s| s.bg(theme::wash())))
             .drag_over::<TagDrag>(|s, _, _, _| tag_over(s))
     }

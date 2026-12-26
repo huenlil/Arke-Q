@@ -71,12 +71,17 @@ pub(crate) fn shown_file_name(path: &Path, show_ext: bool) -> SharedString {
 /// target. It lies under the row's content and follows the row's hover and the drag over it
 /// through the row's `group`; `drop_ok` is the row's own answer to that drag (`None`: the row
 /// isn't a drop target).
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "independent visual state flags for one row"
+)]
 pub(in crate::explorer) fn row_wash(
     ix: usize,
     group: &SharedString,
     is_selected: bool,
     is_cursor: bool,
     focused: bool,
+    tinted: bool,
     drop_ok: Option<Rc<Cell<bool>>>,
 ) -> gpui::Div {
     let inset = theme::row_wash_inset();
@@ -90,11 +95,23 @@ pub(in crate::explorer) fn row_wash(
         .rounded(theme::r_row())
         .border_1()
         .border_color(if is_cursor && focused {
+            if tinted && is_selected {
+                theme::signal()
+            } else {
+                theme::signal_line()
+            }
+        } else if tinted && is_selected {
             theme::signal_line()
         } else {
             theme::clear()
         })
-        .when(is_selected, |d| d.bg(theme::list_selection(focused)))
+        .when(is_selected, |d| {
+            d.bg(if tinted {
+                theme::list_selection_tinted(focused)
+            } else {
+                theme::list_selection(focused)
+            })
+        })
         .when(!is_selected, |d| {
             d.group_hover(group.clone(), |s| s.bg(theme::wash()))
         })

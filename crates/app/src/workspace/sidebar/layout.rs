@@ -515,7 +515,7 @@ impl Sidebar {
                             })),
                     )
                     .child(self.new_tab_button(cx))
-                    .child(Workspace::layout_menu_button_for(
+                    .children(Workspace::pane_layout_button_for(
                         self.props.tabs.pane_layout,
                         self.workspace.clone(),
                         cx,

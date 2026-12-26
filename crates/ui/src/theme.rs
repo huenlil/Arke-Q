@@ -1803,6 +1803,17 @@ pub fn list_selection(focused: bool) -> Rgba {
     }
 }
 
+/// Higher-contrast selection background for rows and tiles sitting on a colored/gradient pane wash.
+pub fn list_selection_tinted(focused: bool) -> Rgba {
+    let a = match (focused, is_dark()) {
+        (true, true) => 0.34,
+        (true, false) => 0.24,
+        (false, true) => 0.20,
+        (false, false) => 0.14,
+    };
+    alpha(signal(), a)
+}
+
 /// Settings cards: on the paper, slightly lighter (like Windows 11 Settings cards). Border uses `line()`.
 /// The page a text, Markdown or document preview sits on in the preview pane: a card with a hairline
 /// edge, so it reads as a sheet rather than a hole in the pane.

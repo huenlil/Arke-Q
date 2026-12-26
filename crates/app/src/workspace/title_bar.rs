@@ -45,10 +45,8 @@ impl Workspace {
 
     /// How tall the rows above the panes (or the page) are: the title row, and the tab strip's
     /// own row under it.
-    pub(super) fn top_rows_height(&self, cx: &App) -> gpui::Pixels {
-        // Quad hides the main tab strip (each quadrant has its own), so only the
-        // title row sits above the panes there.
-        if Self::strip_own_row(cx) && !self.is_quad() {
+    pub(super) fn top_rows_height(cx: &App) -> gpui::Pixels {
+        if Self::strip_own_row(cx) {
             theme::h_bar() * 2.
         } else {
             theme::h_bar()
@@ -224,8 +222,8 @@ impl Workspace {
 
     /// The window's title row with the tab strip in it (see the module docs), over the panes or
     /// the page the active tab shows. With two sides each has its tabs over it, the window's own
-    /// buttons after the right one's. In a quad layout the quadrant strips are the tabs, so the
-    /// row keeps only the layout button, the drag area and the window buttons.
+    /// buttons after the right one's. In a quad layout it shows the Q1–Q4 tab overview symmetrically
+    /// with the sidebar list.
     pub(super) fn render_title_tabs(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let cells = self.title_cells.clone();
         let (left, right) = self.strip_parts();
@@ -246,28 +244,8 @@ impl Workspace {
             .h(theme::h_bar())
             .child(tabstrip::measure_width(&cells.row))
             .children(Self::title_bands(caption_w, cx))
-            .when(!self.is_quad(), |d| {
-                d.child(self.render_title_part(&left, window, cx))
-                    .children(right.map(|right| self.render_title_part(&right, window, cx)))
-            })
-            .when(self.is_quad(), |d| {
-                d.when(theme::sidebar_gone(), |d| d.child(Self::window_lead(cx)))
-                    .child(
-                        drag_area("title-start", cx)
-                            .flex_none()
-                            .w(theme::s_8())
-                            .h_full(),
-                    )
-                    .child(self.layout_menu_button(cx))
-                    .child(Self::workspaces_button(cx.entity().downgrade()))
-                    .child(
-                        drag_area("title-drag", cx)
-                            .debug_selector(|| "title-drag".to_owned())
-                            .flex_1()
-                            .min_w(tabstrip::drag_min())
-                            .h_full(),
-                    )
-            })
+            .child(self.render_title_part(&left, window, cx))
+            .children(right.map(|right| self.render_title_part(&right, window, cx)))
             .child(
                 div()
                     .relative()
@@ -276,7 +254,8 @@ impl Workspace {
                     .items_center()
                     .h_full()
                     .child(tabstrip::measure_width(&cells.tail))
-                    // Back to the sidebar, as at the end of the strip's own row.
+                    // Paired layout + tab-layout buttons, matching the sidebar and own-row strip.
+                    .children(self.pane_layout_button(cx))
                     .child(super::sidebar::tab_layout_button(true))
                     .children(ops)
                     .child(crate::explorer::caption_buttons(window))
@@ -325,7 +304,6 @@ impl Workspace {
                 d.child(Self::window_lead(cx))
             })
             .child(drag_area("title-start", cx).flex_none().w(theme::s_8()).h_full())
-            .when(first, |d| d.child(self.layout_menu_button(cx)))
             .child(self.render_tab_strip(part, true, window, cx))
             .when(list, |d| d.child(Self::all_tabs_list(part, fold, cx)))
             .when(fold.new_tab, |d| d.child(Self::title_new_tab(part, cx)))

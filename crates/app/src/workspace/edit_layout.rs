@@ -82,6 +82,7 @@ pub(in crate::workspace) const fn item_icon(item: Item) -> Icon {
         Item::Back => Icon::ArrowLeft,
         Item::Forward => Icon::ArrowRight,
         Item::Refresh => Icon::Refresh,
+        Item::PaneLayout => Icon::ViewGrid,
         Item::EditLayout | Item::Rename => Icon::Rename,
         Item::SidebarToggle => Icon::Sidebar,
         Item::Paste => Icon::Paste,
@@ -446,9 +447,10 @@ impl Arrangement {
         let mut stops: Vec<Stop> = self.nav_top.iter().map(|i| Stop::Piece(*i)).collect();
         stops.extend(places::with_places(&self.sections, &self.places));
         stops.extend(self.foot.iter().map(|i| Stop::Piece(*i)));
-        // The sidebar's button (#948), which only hides: after the sections, so they keep
-        // their places after the navigation group's.
+        // The sidebar's button (#948) and the pane-layout button, which only hide: after the
+        // sections, so they keep their places after the navigation group's.
         stops.push(Stop::Piece(Item::SidebarToggle));
+        stops.push(Stop::Piece(Item::PaneLayout));
         stops.extend(self.nav_pane.iter().map(|i| Stop::Piece(*i)));
         stops.extend(
             self.actions
@@ -487,7 +489,7 @@ impl Arrangement {
             .chain(&self.sections)
             .chain(&self.foot)
             .copied()
-            .chain(std::iter::once(Item::SidebarToggle))
+            .chain([Item::SidebarToggle, Item::PaneLayout])
     }
 }
 

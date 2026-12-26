@@ -83,6 +83,8 @@ pub(crate) enum Item {
     Back,
     Forward,
     Refresh,
+    /// The dropdown picking single, dual, triple, or quad pane layouts.
+    PaneLayout,
     /// The pen that opens the layout editor.
     EditLayout,
     /// The button that collapses and expands the sidebar, at the right of the sidebar's top row
@@ -175,7 +177,10 @@ impl Area {
     /// The items that can be hidden in it, in their built-in order (the sidebar's button after
     /// the navigation group's).
     fn hideable(self) -> impl Iterator<Item = Item> {
-        let toggle = (self == Self::Nav).then_some(Item::SidebarToggle);
+        let toggle = (self == Self::Nav)
+            .then_some([Item::SidebarToggle, Item::PaneLayout])
+            .into_iter()
+            .flatten();
         self.regions()
             .iter()
             .flat_map(|r| r.items().iter().copied())
@@ -204,10 +209,11 @@ impl Area {
 
 impl Item {
     /// Every item.
-    pub(crate) const ALL: [Self; 26] = [
+    pub(crate) const ALL: [Self; 27] = [
         Self::Back,
         Self::Forward,
         Self::Refresh,
+        Self::PaneLayout,
         Self::EditLayout,
         Self::SidebarToggle,
         Self::Paste,
@@ -239,6 +245,7 @@ impl Item {
             Self::Back => "back",
             Self::Forward => "forward",
             Self::Refresh => "refresh",
+            Self::PaneLayout => "pane_layout",
             Self::EditLayout => "edit_layout",
             Self::SidebarToggle => "sidebar_toggle",
             Self::Paste => "paste",
@@ -268,9 +275,12 @@ impl Item {
     /// The region it is in.
     pub(crate) const fn region(self) -> Region {
         match self {
-            Self::Back | Self::Forward | Self::Refresh | Self::EditLayout | Self::SidebarToggle => {
-                Region::Nav
-            }
+            Self::Back
+            | Self::Forward
+            | Self::Refresh
+            | Self::PaneLayout
+            | Self::EditLayout
+            | Self::SidebarToggle => Region::Nav,
             Self::Paste
             | Self::NewFolder
             | Self::Peer
@@ -304,7 +314,7 @@ impl Item {
     /// among those at its place): all but the sidebar's button, which stays at the right of the
     /// sidebar's top row.
     pub(crate) const fn orderable(self) -> bool {
-        !matches!(self, Self::SidebarToggle)
+        !matches!(self, Self::SidebarToggle | Self::PaneLayout)
     }
 
     /// Its name in menus and in what screen readers are told.
@@ -313,6 +323,7 @@ impl Item {
             Self::Back => t!("layout.back"),
             Self::Forward => t!("layout.forward"),
             Self::Refresh => t!("layout.refresh"),
+            Self::PaneLayout => t!("layout.pane_layout"),
             Self::EditLayout => t!("layout.edit"),
             Self::SidebarToggle => t!("layout.sidebar_toggle"),
             Self::Paste => t!("ctx.paste"),
@@ -1323,10 +1334,11 @@ mod tests {
         let mut s = Settings::default();
         set_hidden(&mut s, Item::Back, true);
         set_hidden(&mut s, Item::SidebarToggle, true);
-        assert_eq!(s.nav_hidden, ["back", "sidebar_toggle"]);
+        set_hidden(&mut s, Item::PaneLayout, true);
+        assert_eq!(s.nav_hidden, ["back", "sidebar_toggle", "pane_layout"]);
         assert_eq!(
             hidden_items(Area::Nav, &s),
-            [Item::Back, Item::SidebarToggle]
+            [Item::Back, Item::SidebarToggle, Item::PaneLayout]
         );
         assert_eq!(nav_at(NavPlace::SidebarTop, &s)[0], Item::Forward);
         assert!(!move_nav(
@@ -1335,9 +1347,12 @@ mod tests {
             NavPlace::PaneBar,
             None
         ));
+        assert!(!move_nav(&mut s, Item::PaneLayout, NavPlace::PaneBar, None));
         assert!(!nav_order(NavPlace::SidebarTop, &s).contains(&Item::SidebarToggle));
+        assert!(!nav_order(NavPlace::SidebarTop, &s).contains(&Item::PaneLayout));
         set_hidden(&mut s, Item::Back, false);
         set_hidden(&mut s, Item::SidebarToggle, false);
+        set_hidden(&mut s, Item::PaneLayout, false);
         assert!(is_builtin(Area::Nav, &s));
     }
 

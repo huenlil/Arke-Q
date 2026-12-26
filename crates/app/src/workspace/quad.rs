@@ -878,15 +878,53 @@ impl Workspace {
         rows
     }
 
-    /// The layout button (the title bar, the sidebar's Tabs heading and the tab strip's
-    /// end, each time just before the Presets button): opens a dropdown of the layouts to
-    /// pick from, the current one checked. Its tooltip names the layout now and the key
-    /// that cycles it (Ctrl+Alt+Q still cycles).
-    pub(super) fn layout_menu_button(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
-        Self::layout_menu_button_for(self.layout, cx.entity().downgrade(), cx)
+    /// Whether the pane-layout button was hidden from the layout editor: it isn't drawn then,
+    /// except faded while the layout editor is open so it can be shown again.
+    pub(super) fn pane_layout_hidden(cx: &App) -> bool {
+        crate::settings::SettingsStore::try_global(cx).is_some_and(|s| {
+            crate::layout::is_hidden(crate::layout::Item::PaneLayout, &s.read(cx).settings)
+        })
     }
 
-    /// [`Self::layout_menu_button`] for the sidebar, which draws from a snapshot.
+    /// The pane-layout button wrapped for the layout editor (`Item::PaneLayout`, hide/show in
+    /// place like `Item::SidebarToggle`). Always placed right before `tab_layout_button`.
+    pub(super) fn pane_layout_button_for(
+        layout: LayoutPreset,
+        workspace: gpui::WeakEntity<Self>,
+        cx: &App,
+    ) -> Option<AnyElement> {
+        let editing = crate::layout::marks::on();
+        let hidden = Self::pane_layout_hidden(cx);
+        if !editing && hidden {
+            return None;
+        }
+        let ws = workspace.clone();
+        let el = crate::layout::marks::mark(
+            div().flex_none(),
+            crate::layout::marks::Mark::Item(crate::layout::Item::PaneLayout),
+        )
+        .when(hidden, |d| d.opacity(0.35))
+        .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, _, cx| {
+            cx.stop_propagation();
+            let _ = ws.update(cx, |this, cx| {
+                let mut items = super::arrange::item_rows(crate::layout::Item::PaneLayout, &[]);
+                items.extend(super::arrange::area_rows(crate::layout::Area::Nav, cx));
+                items.push(super::arrange::edit_row());
+                this.open_sidebar_menu(e.position, items, cx);
+            });
+        })
+        .child(Self::layout_menu_button_for(layout, workspace, cx));
+        Some(el.into_any_element())
+    }
+
+    /// [`Self::pane_layout_button_for`] for `Workspace` render methods.
+    pub(super) fn pane_layout_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        Self::pane_layout_button_for(self.layout, cx.entity().downgrade(), cx)
+    }
+
+    /// The layout button (paired right before `tab_layout_button`): opens a dropdown of
+    /// the layouts to pick from, the current one checked. Its tooltip names the layout now and
+    /// the key that cycles it (Ctrl+Alt+Q still cycles).
     pub(super) fn layout_menu_button_for(
         layout: LayoutPreset,
         workspace: gpui::WeakEntity<Self>,
@@ -905,7 +943,9 @@ impl Workspace {
             .when_some(crate::commands::key_now("cycle_layout", cx), |d, key| {
                 d.aria_keyshortcuts(key)
             })
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(move |e: &gpui::ClickEvent, _, cx| {
+                cx.stop_propagation();
                 let position = e.position();
                 let _ = workspace.update(cx, |this, cx| {
                     let items = Self::layout_menu_rows(this.layout);
@@ -945,7 +985,7 @@ impl Workspace {
             // 1+2 / 2+1: a tall pane beside a stacked pair, sharing the quad
             // divider ratios (draggable, double-click resets).
             let width = self.panes_width_hint();
-            let height = window.viewport_size().height - self.top_rows_height(cx);
+            let height = window.viewport_size().height - Self::top_rows_height(cx);
             let col = (width - gap) * clamp_ratio(self.quad_col_ratio);
             let row = (height - gap) * clamp_ratio(self.quad_row_ratio);
             let stacked =
@@ -1010,7 +1050,7 @@ impl Workspace {
                 .into_any_element()
         } else {
             let width = self.panes_width_hint();
-            let height = window.viewport_size().height - self.top_rows_height(cx);
+            let height = window.viewport_size().height - Self::top_rows_height(cx);
             let col = (width - gap) * clamp_ratio(self.quad_col_ratio);
             let row = (height - gap) * clamp_ratio(self.quad_row_ratio);
             div()
@@ -1143,7 +1183,7 @@ impl Workspace {
                 cx.notify();
             }))
             .on_drag(cx.listener(|this, e: &MouseMoveEvent, window, cx| {
-                let top = this.top_rows_height(cx);
+                let top = Self::top_rows_height(cx);
                 let height = window.viewport_size().height - top;
                 let ratio = (e.position.y - top) / height;
                 this.quad_row_ratio = clamp_ratio(ratio);
@@ -1186,9 +1226,7 @@ impl Workspace {
             .overflow_hidden()
             .when_some(pane_color, |d, color| d.bg(color.body_bg()))
             .when(active_quadrant, |d| {
-                d.border_2().border_color(
-                    pane_color.map_or_else(theme::signal_line, crate::settings::PaneColor::main),
-                )
+                d.border_2().border_color(theme::signal_line())
             })
             .when(!active_quadrant, |d| {
                 d.border_1()
@@ -1308,15 +1346,16 @@ impl Workspace {
                             .rounded(theme::r_4())
                             .text_size(theme::fs_11())
                             .font_weight(theme::FW_STRONG)
-                            .text_color(
-                                match (strip_color.is_some(), quadrant == self.quad_active_quadrant)
-                                {
-                                    (true, true) => theme::text(),
-                                    (true, false) => theme::text_muted(),
-                                    (false, true) => theme::signal(),
-                                    (false, false) => theme::text_subtle(),
-                                },
-                            )
+                            .when(quadrant == self.quad_active_quadrant, |d| {
+                                d.bg(theme::signal()).text_color(theme::on_signal())
+                            })
+                            .when(quadrant != self.quad_active_quadrant, |d| {
+                                d.text_color(if strip_color.is_some() {
+                                    theme::text_muted()
+                                } else {
+                                    theme::text_subtle()
+                                })
+                            })
                             .child(self.pane_label(quadrant))
                             .on_mouse_down(
                                 MouseButton::Right,

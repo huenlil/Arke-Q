@@ -719,8 +719,16 @@ impl Explorer {
         let told = Some(Rc::clone(told));
         let selected = marked || picked.is_some();
         let focused = picked == Some(true);
-        let wash = super::view::cells::row_wash(ix, &group, selected, false, focused, told)
-            .when(marked && picked.is_none(), |d| d.bg(theme::selection()));
+        let wash = super::view::cells::row_wash(
+            ix,
+            &group,
+            selected,
+            false,
+            focused,
+            self.pane.color.is_some(),
+            told,
+        )
+        .when(marked && picked.is_none(), |d| d.bg(theme::selection()));
         div()
             .id((part, ix))
             .debug_selector(move || level_selector(up, &format!("{part}-{ix}")))

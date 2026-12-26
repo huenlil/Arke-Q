@@ -662,7 +662,7 @@ impl Workspace {
                 .id("split-drop-zone")
                 .debug_selector(|| "split-drop-zone".into())
                 .absolute()
-                .top(self.top_rows_height(cx))
+                .top(Self::top_rows_height(cx))
                 .bottom(theme::paper_gap())
                 .map(|zone| {
                     if to_right {

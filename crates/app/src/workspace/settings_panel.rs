@@ -1572,10 +1572,6 @@ impl Render for SettingsPanel {
         self.sync_dropdown_popup(window, cx);
         let s = SettingsStore::global(cx).read(cx).settings.clone();
         let tabs_in_title = Workspace::tabs_in_title(cx);
-        let is_quad = self
-            .workspace
-            .upgrade()
-            .is_some_and(|ws| ws.read(cx).is_quad());
         let search_box = search::search_box(&self.search, window, cx);
         // Tabs in the title bar: no title row of the page's own (the window's has the tabs and
         // the window buttons); the search box heads the settings' own column, as wide as the
@@ -1603,7 +1599,7 @@ impl Render for SettingsPanel {
         } else {
             (Some(self.render_top_bar(search_box, window, cx)), None)
         };
-        let strip_room = if is_quad { None } else { Self::strip_room(cx) };
+        let strip_room = Self::strip_room(cx);
         #[cfg(windows)]
         let uninstall_dialog = self.render_uninstall_dialog(cx);
         #[cfg(not(windows))]
