@@ -89,7 +89,6 @@ fn pane_color_wash(color: crate::settings::PaneColor) -> impl IntoElement {
         .debug_selector(|| "pane-color-wash".to_owned())
         .absolute()
         .inset_0()
-        .rounded(theme::r_paper())
         .bg(color.body_bg())
 }
 
@@ -324,6 +323,7 @@ impl Render for Explorer {
             .update(cx, |m, cx| m.drawing(window_id, view, cx));
         self.before_render(window, cx);
         let searching = self.search_box_state(window, cx) == layout::SearchBox::Typing;
+        let in_quad = self.pane.quadrant.is_some();
         div()
             .id("explorer")
             .key_context("Explorer")
@@ -358,10 +358,12 @@ impl Render for Explorer {
                     .flex_1()
                     .min_h_0()
                     .mr(self.paper_margin_right())
-                    .mb(theme::paper_gap())
-                    .rounded(theme::r_paper())
+                    .when(!in_quad, |d| {
+                        d.mb(theme::paper_gap())
+                            .rounded(theme::r_paper())
+                            .shadow(theme::elev_2())
+                    })
                     .bg(theme::paper())
-                    .shadow(theme::elev_2())
                     .children(super::backdrop::layer(window, cx))
                     .children(self.pane.color.map(pane_color_wash))
                     // Split view: the active side's paper is faintly tinted too, under its rows,
@@ -401,7 +403,7 @@ impl Render for Explorer {
                             )
                             .children(self.render_preview_appearing(window, cx)),
                     )
-                    .children((self.pane.split && self.pane.active).then(active_outline))
+                    .children((self.pane.split && self.pane.active && !in_quad).then(active_outline))
                     .children(searching.then(search_outline))
                     .children(self.render_carried_tag(window, cx))
                     .children(self.render_toast_stack(cx)),
@@ -492,7 +494,9 @@ impl Explorer {
     /// Space right of the paper: the window margin, and in a split tab's rightmost pane the
     /// shared preview too (the pane's box runs on under it).
     fn paper_margin_right(&self) -> Pixels {
-        if self.pane.trailing {
+        if self.pane.quadrant.is_some() {
+            px(0.)
+        } else if self.pane.trailing {
             layout::paper_margin() + self.pane.reserve
         } else {
             layout::paper_margin()

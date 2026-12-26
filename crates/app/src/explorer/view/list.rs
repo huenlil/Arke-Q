@@ -1973,7 +1973,6 @@ impl Explorer {
             .flex_col()
             .flex_1()
             .min_h_0()
-            .pb(theme::s_8())
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, e: &MouseDownEvent, window, cx| {

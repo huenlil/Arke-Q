@@ -918,15 +918,19 @@ impl Explorer {
             .flex_none()
             .child(pile)
             .children(popup.map(|popup| {
-                div().absolute().bottom(theme::s_24()).right_0().child(
-                    deferred(
-                        anchored()
-                            .anchor(gpui::Anchor::BottomRight)
-                            .snap_to_window_with_margin(theme::s_8())
-                            .child(popup),
+                div()
+                    .absolute()
+                    .bottom(self.status_row_height())
+                    .right_0()
+                    .child(
+                        deferred(
+                            anchored()
+                                .anchor(gpui::Anchor::BottomRight)
+                                .snap_to_window_with_margin(theme::s_8())
+                                .child(popup),
+                        )
+                        .with_priority(1),
                     )
-                    .with_priority(1),
-                )
             }))
             .into_any_element()
     }

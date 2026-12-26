@@ -111,6 +111,16 @@ impl Explorer {
         Some(text)
     }
 
+    /// Height of the status row along the bottom of the paper: slightly tighter inside quad
+    /// panes so four stacked bars leave more vertical room for files.
+    pub(in crate::explorer) fn status_row_height(&self) -> Pixels {
+        if self.pane.quadrant.is_some() {
+            theme::s_20()
+        } else {
+            theme::s_24()
+        }
+    }
+
     /// The status row along the bottom of the paper, under the list. Always drawn while the
     /// setting is on and a list is shown, also while it has nothing to say yet, so the list
     /// doesn't change height as a folder loads. With the setting off, only a status line for
@@ -171,7 +181,7 @@ impl Explorer {
                 .debug_selector(|| "status-row".to_owned())
                 .a11y_lazy(gpui::Role::Status, move || spoken.unwrap_or_default())
                 .flex_none()
-                .h(theme::s_24())
+                .h(self.status_row_height())
                 .flex()
                 .items_center()
                 .gap(theme::s_16())
@@ -260,7 +270,7 @@ impl Explorer {
         Some(
             div()
                 .debug_selector(|| "tag-corner-alone".to_owned())
-                .h(theme::s_24())
+                .h(self.status_row_height())
                 .flex()
                 .items_center()
                 .map(|d| {

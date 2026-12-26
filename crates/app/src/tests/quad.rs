@@ -878,3 +878,44 @@ fn sidebar_tabs_header_buttons_do_not_trigger_workspace_list(cx: &mut TestAppCon
         "no workspace list popped up when toggling tab layout"
     );
 }
+
+/// Quad panes sit flush inside their quadrant border (no nested `paper_gap` or duplicate
+/// `active-pane-outline`) and use the compact `s_20()` status row with no dead `file-list` padding.
+#[gpui::test]
+fn quad_paper_fills_border_flush_and_status_row_is_compact(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 4);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    let q0 = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &q0, "load Q1", loaded(r"C:\a"));
+
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+        ws.focus_quadrant(0, window, cx);
+    });
+    settle(cx);
+
+    for colored in [false, true] {
+        ws.update(cx, |ws, cx| {
+            ws.set_pane_color(0, colored.then(|| "#d97706".to_owned()));
+            cx.notify();
+        });
+        settle(cx);
+        assert!(
+            !drawn(cx, "active-pane-outline"),
+            "no duplicate inner border (colored={colored})"
+        );
+        let quad = cx.debug_bounds("quadrant-0").expect("quadrant-0 drawn");
+        let list = q0.update(cx, |v, _| v.list_bounds_for_test());
+        let right_gap = quad.right() - list.right();
+        let bottom_gap = quad.bottom() - list.bottom();
+        assert!(
+            right_gap <= gpui::px(4.),
+            "paper sits flush on right edge (colored={colored}): right_gap={right_gap:?}, quad={quad:?}, list={list:?}"
+        );
+        assert!(
+            bottom_gap <= crate::theme::s_20() + gpui::px(4.),
+            "compact status row with no dead gap (colored={colored}): bottom_gap={bottom_gap:?}, quad={quad:?}, list={list:?}"
+        );
+    }
+}

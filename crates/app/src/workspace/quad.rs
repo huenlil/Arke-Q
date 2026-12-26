@@ -968,6 +968,8 @@ impl Workspace {
                 .flex_1()
                 .min_h_0()
                 .w_full()
+                .pr(gap)
+                .pb(gap)
                 .gap(gap)
                 .children((0..self.pane_count()).map(|quadrant| {
                     div()
@@ -984,8 +986,8 @@ impl Workspace {
         ) {
             // 1+2 / 2+1: a tall pane beside a stacked pair, sharing the quad
             // divider ratios (draggable, double-click resets).
-            let width = self.panes_width_hint();
-            let height = window.viewport_size().height - Self::top_rows_height(cx);
+            let width = self.panes_width_hint() - gap;
+            let height = window.viewport_size().height - Self::top_rows_height(cx) - gap;
             let col = (width - gap) * clamp_ratio(self.quad_col_ratio);
             let row = (height - gap) * clamp_ratio(self.quad_row_ratio);
             let stacked =
@@ -1043,14 +1045,16 @@ impl Workspace {
                 .flex_1()
                 .min_h_0()
                 .w_full()
+                .pr(gap)
+                .pb(gap)
                 .gap(gap)
                 .child(left)
                 .child(right)
                 .child(self.render_quad_col_gutter(col, window, cx))
                 .into_any_element()
         } else {
-            let width = self.panes_width_hint();
-            let height = window.viewport_size().height - Self::top_rows_height(cx);
+            let width = self.panes_width_hint() - gap;
+            let height = window.viewport_size().height - Self::top_rows_height(cx) - gap;
             let col = (width - gap) * clamp_ratio(self.quad_col_ratio);
             let row = (height - gap) * clamp_ratio(self.quad_row_ratio);
             div()
@@ -1060,6 +1064,8 @@ impl Workspace {
                 .flex_1()
                 .min_h_0()
                 .w_full()
+                .pr(gap)
+                .pb(gap)
                 .child(
                     div()
                         .flex()
@@ -1142,7 +1148,8 @@ impl Workspace {
                 cx.notify();
             }))
             .on_drag(cx.listener(|this, e: &MouseMoveEvent, window, cx| {
-                let width = window.viewport_size().width - theme::sidebar_width();
+                let width =
+                    window.viewport_size().width - theme::sidebar_width() - theme::paper_gap();
                 let ratio = (e.position.x - theme::sidebar_width()) / width;
                 this.quad_col_ratio = clamp_ratio(ratio);
                 cx.notify();
@@ -1184,7 +1191,7 @@ impl Workspace {
             }))
             .on_drag(cx.listener(|this, e: &MouseMoveEvent, window, cx| {
                 let top = Self::top_rows_height(cx);
-                let height = window.viewport_size().height - top;
+                let height = window.viewport_size().height - top - theme::paper_gap();
                 let ratio = (e.position.y - top) / height;
                 this.quad_row_ratio = clamp_ratio(ratio);
                 cx.notify();
