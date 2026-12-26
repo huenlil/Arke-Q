@@ -1,4 +1,4 @@
-# Arke-Q 1.0.3
+# Arke-Q 1.1.0
 
 An unofficial fork of [Arke](https://github.com/Koimsurai/Arke) (based on upstream
 Arke v0.15.0) that adds Q-Dir-style quad layouts and layout/folder presets. This fork
