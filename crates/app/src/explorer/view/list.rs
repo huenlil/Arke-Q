@@ -368,6 +368,7 @@ impl Explorer {
             is_selected,
             is_cursor,
             focused,
+            self.pane.color.is_some(),
             drop_ok.as_ref().map(Rc::clone),
         )
         .group_drag_over::<TagDrag>(group, tag_over);
@@ -411,10 +412,19 @@ impl Explorer {
                 DropPlace::folder(dir, Role::Tile, Self::drop_tab(cx)).look(look)
             })
         });
+        let tinted = self.pane.color.is_some();
         let tile = self
             .item_events(ix, place, cx)
             .debug_selector(move || format!("tile-{ix}"));
         tile_shell(tile, ix, size, selected, ring, focused)
+            .when(tinted && selected, |d| {
+                d.border_color(if ring && focused {
+                    theme::signal()
+                } else {
+                    theme::signal_line()
+                })
+                .bg(theme::list_selection_tinted(focused))
+            })
             .drag_over::<TagDrag>(|s, _, _, _| tag_over(s))
     }
 

@@ -213,71 +213,132 @@ fn settle(cx: &mut VisualTestContext) {
     }
 }
 
-/// Quad with the tabs placed in the title bar: the quadrant strips are the tabs, so the
-/// title row keeps the Presets button but no strip, "All tabs" list or "+" duplicating them.
+/// Every combination of (ClassicSingle, QuadGrid) × (Vertical, Horizontal+TitleBar,
+/// Horizontal+OwnRow) pairs `layout-menu` directly left of `toggle-tab-layout` on the same row,
+/// shows the top `tab-strip` symmetrically whenever tabs are on top (including clicking a tab
+/// on it to switch quadrant in quad mode), and hiding `Item::PaneLayout` hides only `layout-menu`.
 #[gpui::test]
-fn quad_title_bar_has_no_duplicate_tab_strip(cx: &mut TestAppContext) {
+#[expect(
+    clippy::too_many_lines,
+    reason = "checks all 6 layout/tab-mode combinations plus hide/show and dropdown"
+)]
+fn quad_top_tab_strip_matches_classic_across_all_modes(cx: &mut TestAppContext) {
+    use crate::settings::{TabLayout, TabStripPlace};
     let fs = FakeFs::new();
     fs.insert_many(r"C:\a", 1);
     let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    let modes = [
+        (TabLayout::Vertical, TabStripPlace::OwnRow, "vertical"),
+        (TabLayout::Horizontal, TabStripPlace::TitleBar, "title-bar"),
+        (TabLayout::Horizontal, TabStripPlace::OwnRow, "own-row"),
+    ];
+    for layout in [LayoutPreset::ClassicSingle, LayoutPreset::QuadGrid] {
+        ws.update_in(cx, |ws, window, cx| {
+            ws.apply_layout(layout, window, cx);
+        });
+        for (tab_layout, place, name) in modes {
+            cx.update(|_, cx| {
+                crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+                    s.update(
+                        |st| {
+                            st.tab_layout = tab_layout;
+                            st.tab_strip_place = place;
+                        },
+                        cx,
+                    );
+                });
+            });
+            settle(cx);
+            let layout_btn = cx
+                .debug_bounds("layout-menu")
+                .unwrap_or_else(|| panic!("{layout:?} / {name}: layout-menu drawn"));
+            let tab_btn = cx
+                .debug_bounds("toggle-tab-layout")
+                .unwrap_or_else(|| panic!("{layout:?} / {name}: toggle-tab-layout drawn"));
+            assert!(
+                layout_btn.right() <= tab_btn.left() + gpui::px(12.),
+                "{layout:?} / {name}: layout-menu immediately left of toggle-tab-layout: {layout_btn:?} vs {tab_btn:?}"
+            );
+            assert!(
+                (layout_btn.center().y - tab_btn.center().y).abs() < gpui::px(4.),
+                "{layout:?} / {name}: same row: {layout_btn:?} vs {tab_btn:?}"
+            );
+            if tab_layout == TabLayout::Horizontal {
+                assert!(
+                    drawn(cx, "tab-strip"),
+                    "{layout:?} / {name}: top tab-strip drawn"
+                );
+                assert!(
+                    drawn(cx, "strip-new-tab"),
+                    "{layout:?} / {name}: top strip + button drawn"
+                );
+                if layout == LayoutPreset::QuadGrid {
+                    assert!(
+                        !drawn(cx, "open-workspaces"),
+                        "workspaces stay in the sidebar bottom row while the sidebar is visible"
+                    );
+                    for quadrant in 0..4 {
+                        assert!(
+                            drawn(cx, &format!("quadrant-strip-{quadrant}")),
+                            "quadrant {quadrant}'s own strip is drawn"
+                        );
+                    }
+                    // Clicking a tab in the top strip focuses its quadrant.
+                    let tab2 = cx
+                        .debug_bounds("tab-2")
+                        .unwrap_or_else(|| panic!("{layout:?} / {name}: tab-2 drawn on top strip"));
+                    cx.simulate_click(tab2.center(), gpui::Modifiers::none());
+                    settle(cx);
+                    assert_eq!(
+                        ws.update(cx, |ws, cx| ws.session_snapshot(cx).quad_active_quadrant),
+                        2,
+                        "{layout:?} / {name}: clicking tab-2 focuses quadrant 2"
+                    );
+                }
+            }
+        }
+    }
+    // Hiding PaneLayout in the layout model hides only layout-menu while keeping toggle-tab-layout.
     cx.update(|_, cx| {
         crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
             s.update(
-                |st| {
-                    st.tab_layout = crate::settings::TabLayout::Horizontal;
-                    st.tab_strip_place = crate::settings::TabStripPlace::TitleBar;
-                },
+                |st| crate::layout::set_hidden(st, crate::layout::Item::PaneLayout, true),
                 cx,
             );
         });
     });
-    ws.update_in(cx, |ws, window, cx| {
-        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+    settle(cx);
+    assert!(!drawn(cx, "layout-menu"), "PaneLayout hidden");
+    assert!(
+        drawn(cx, "toggle-tab-layout"),
+        "toggle-tab-layout stays visible"
+    );
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| crate::layout::set_hidden(st, crate::layout::Item::PaneLayout, false),
+                cx,
+            );
+        });
     });
     settle(cx);
-    assert!(drawn(cx, "title-row"), "the title row stays");
-    assert!(drawn(cx, "open-workspaces"), "the Presets button stays");
-    let layout_button = cx.debug_bounds("layout-menu").expect("layout button");
-    let presets = cx.debug_bounds("open-workspaces").expect("Presets button");
-    assert!(
-        layout_button.right() <= presets.left() + gpui::px(0.5),
-        "Presets right after the layout dropdown: {layout_button:?} then {presets:?}"
-    );
-    assert!(
-        !drawn(cx, "tab-strip"),
-        "no duplicate strip in the title bar"
-    );
-    assert!(!drawn(cx, "all-tabs"), "no All tabs list");
-    assert!(!drawn(cx, "strip-new-tab"), "no duplicate +");
-    for quadrant in 0..4 {
-        assert!(
-            drawn(cx, &format!("quadrant-strip-{quadrant}")),
-            "quadrant {quadrant}'s own strip is drawn"
-        );
-    }
-    // Classic layouts keep the title-bar strip.
-    ws.update_in(cx, |ws, window, cx| {
-        ws.apply_layout(LayoutPreset::ClassicSingle, window, cx);
-    });
-    settle(cx);
-    assert!(drawn(cx, "tab-strip"), "classic keeps its title-bar tabs");
-    // The layout button opens a dropdown of the seven layouts; picking quad applies it.
+    // The layout button opens a dropdown of the seven layouts; picking ClassicSingle restores its strip.
     let at = cx
         .debug_bounds("layout-menu")
-        .expect("layout button")
+        .expect("layout button restored")
         .center();
     cx.simulate_click(at, gpui::Modifiers::none());
     settle(cx);
     let labels = super::side_menus::labels(cx).expect("the layout dropdown opens");
     assert_eq!(labels.len(), 7, "the seven layouts: {labels:?}");
-    super::side_menus::pick_row(cx, 5);
+    super::side_menus::pick_row(cx, 0);
     settle(cx);
     assert_eq!(
         ws.update(cx, |ws, _| ws.layout()),
-        LayoutPreset::QuadGrid,
+        LayoutPreset::ClassicSingle,
         "picking from the dropdown applies the layout"
     );
-    assert!(!drawn(cx, "tab-strip"), "and the title strip goes again");
+    assert!(drawn(cx, "tab-strip"), "classic restores its tab strip");
 }
 
 /// The layout editor's preview bar shows in every folder quadrant, not just the active
@@ -749,4 +810,71 @@ fn quad_context_menu_offers_target_pane_submenus_and_hides_peer_toolbar(cx: &mut
     );
     cx.simulate_keystrokes("escape escape");
     cx.run_until_parked();
+}
+
+/// With saved workspaces present, clicking `layout-menu` or `toggle-tab-layout` inside the
+/// sidebar Tabs heading must not bubble up to `tabs-header`'s workspace-list popup.
+#[gpui::test]
+fn sidebar_tabs_header_buttons_do_not_trigger_workspace_list(cx: &mut TestAppContext) {
+    use crate::settings::{SettingsStore, TabLayout};
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.tab_layout = TabLayout::Vertical, cx);
+        });
+        WorkspaceStore::global(cx).update(cx, |store, cx| {
+            let tab = crate::settings::SessionTab {
+                panes: vec![p(r"C:\a")],
+                active_pane: 0,
+                ratio: 0.5,
+                pinned: false,
+                name: None,
+                synced: false,
+                home: false,
+                page: None,
+                expanded: Vec::new(),
+                searches: Vec::new(),
+                quadrant: 0,
+                quad_active: false,
+                preview: Vec::new(),
+                color: None,
+                other: serde_json::Map::new(),
+            };
+            store
+                .update(|w| w.save("Work", vec![tab], 0), cx)
+                .expect("save workspace");
+        });
+    });
+    settle(cx);
+
+    let layout_btn = cx
+        .debug_bounds("layout-menu")
+        .expect("layout-menu drawn in sidebar tabs heading");
+    cx.simulate_click(layout_btn.center(), gpui::Modifiers::none());
+    settle(cx);
+    let labels = super::side_menus::labels(cx).expect("layout dropdown opens");
+    assert_eq!(
+        labels.len(),
+        7,
+        "opened layout dropdown, not workspaces: {labels:?}"
+    );
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+
+    let tab_btn = cx
+        .debug_bounds("toggle-tab-layout")
+        .expect("toggle-tab-layout drawn in sidebar tabs heading");
+    cx.simulate_click(tab_btn.center(), gpui::Modifiers::none());
+    settle(cx);
+    assert_eq!(
+        cx.update(|_, cx| SettingsStore::global(cx).read(cx).settings.tab_layout),
+        TabLayout::Horizontal,
+        "tabs switched to top"
+    );
+    assert!(
+        super::side_menus::labels(cx).is_none(),
+        "no workspace list popped up when toggling tab layout"
+    );
 }
