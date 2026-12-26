@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, Context, Entity, MouseDownEvent, MouseMoveEvent, Window, div, prelude::*, px,
+    AnyElement, App, Context, Entity, MouseDownEvent, MouseMoveEvent, Window, div, prelude::*, px,
 };
 use rust_i18n::t;
 
@@ -330,6 +330,7 @@ impl Workspace {
                 trailing: shared.is_some() && i == last,
                 preview_host: shared.filter(|_| i == in_use),
                 quadrant: None,
+                quad_shared_preview: true,
                 color: None,
             };
             view.update(cx, |e, cx| e.set_pane_info(info, cx));
@@ -355,19 +356,111 @@ impl Workspace {
         (self.panes_width_hint() - reserve) * self.drawn_ratio()
     }
 
+    /// Whether multi-pane quad layouts share one preview pane on the right edge.
+    pub(super) fn quad_shared_preview_enabled(cx: &App) -> bool {
+        crate::settings::SettingsStore::try_global(cx)
+            .is_none_or(|s| s.read(cx).settings.quad_shared_preview)
+    }
+
+    /// Computes the shared preview box across the visible columns of a quad layout.
+    fn quad_shared_preview(
+        &self,
+        views: &[Option<Entity<Explorer>>],
+        cx: &App,
+    ) -> Option<crate::explorer::SharedPreview> {
+        use crate::settings::LayoutPreset;
+        let active = self.active_view().read(cx);
+        if !active.display.preview_pane || active.columns_active() {
+            return None;
+        }
+        let widths = |q: usize| {
+            views.get(q).and_then(Option::as_ref).map_or_else(
+                || (px(0.), px(0.)),
+                |v| {
+                    let e = v.read(cx);
+                    (e.bare_list_width(), e.comfy_list_width())
+                },
+            )
+        };
+        let pair = |a: usize, b: usize| {
+            let (ma, wa) = widths(a);
+            let (mb, wb) = widths(b);
+            (ma.max(mb), wa.max(wb))
+        };
+        let col_r = self.quad_col_ratio;
+        let cols: Vec<(f32, gpui::Pixels, gpui::Pixels)> = match self.layout {
+            LayoutPreset::QuadGrid => {
+                let (m0, w0) = pair(0, 2);
+                let (m1, w1) = pair(1, 3);
+                vec![(col_r, m0, w0), (1. - col_r, m1, w1)]
+            }
+            LayoutPreset::TripleLeft => {
+                let (m0, w0) = widths(0);
+                let (m1, w1) = pair(1, 2);
+                vec![(col_r, m0, w0), (1. - col_r, m1, w1)]
+            }
+            LayoutPreset::TripleRight => {
+                let (m0, w0) = pair(0, 1);
+                let (m1, w1) = widths(2);
+                vec![(col_r, m0, w0), (1. - col_r, m1, w1)]
+            }
+            LayoutPreset::TripleColumns => (0..3)
+                .map(|q| {
+                    let (m, w) = widths(q);
+                    (1. / 3., m, w)
+                })
+                .collect(),
+            LayoutPreset::QuadColumns => (0..4)
+                .map(|q| {
+                    let (m, w) = widths(q);
+                    (0.25, m, w)
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        crate::explorer::shared_preview_columns(
+            self.last_viewport_width,
+            self.panes_width_hint(),
+            &cols,
+            crate::prefs::preview_width(),
+            crate::prefs::preview_room(),
+        )
+    }
+
     /// Quad: each quadrant's active pane is told where it sits and which other visible panes
     /// exist for target-pane submenus (`quad_peers`). Single-target `peer` and sync/compare are
-    /// classic-dual only. No shared preview: a quadrant previews inside itself when it is wide
-    /// enough, Quick Look otherwise.
+    /// classic-dual only. All quadrants share one full-height preview pane on the right edge,
+    /// following the active quadrant (like Q-Dir).
     fn sync_quad_panes(&mut self, cx: &mut Context<Self>) {
-        self.shared_preview = None;
+        use crate::settings::LayoutPreset;
+        let views: Vec<Option<Entity<Explorer>>> = (0..self.pane_count())
+            .map(|q| {
+                self.quadrant_active_ix(q)
+                    .map(|ix| self.tabs[ix].view().clone())
+            })
+            .collect();
+        let shared_mode = Self::quad_shared_preview_enabled(cx);
+        if shared_mode {
+            let active_on = self.active_view().read(cx).display.preview_pane;
+            for view in views.iter().flatten() {
+                if view.read(cx).display.preview_pane != active_on {
+                    view.update(cx, |e, cx| e.set_preview_pane(active_on, cx));
+                }
+            }
+        }
+        let shared = if shared_mode {
+            self.quad_shared_preview(&views, cx)
+        } else {
+            None
+        };
+        let reserve = shared.map_or(px(0.), crate::explorer::SharedPreview::reserve);
         let share = match self.layout {
-            crate::settings::LayoutPreset::QuadColumns => 0.25,
-            crate::settings::LayoutPreset::TripleColumns => 1. / 3.,
+            LayoutPreset::QuadColumns => 0.25,
+            LayoutPreset::TripleColumns => 1. / 3.,
             _ => 0.5,
         };
-        for quadrant in 0..self.pane_count() {
-            let Some(ix) = self.quadrant_active_ix(quadrant) else {
+        for (quadrant, view) in views.into_iter().enumerate() {
+            let Some(view) = view else {
                 continue;
             };
             let quad_peers = self.quadrant_peers(quadrant, cx);
@@ -382,21 +475,21 @@ impl Workspace {
                 comparing: false,
                 pair_toggles: false,
                 share: match self.layout {
-                    crate::settings::LayoutPreset::QuadGrid => {
+                    LayoutPreset::QuadGrid => {
                         if quadrant % 2 == 0 {
                             self.quad_col_ratio
                         } else {
                             1. - self.quad_col_ratio
                         }
                     }
-                    crate::settings::LayoutPreset::TripleLeft => {
+                    LayoutPreset::TripleLeft => {
                         if quadrant == 0 {
                             self.quad_col_ratio
                         } else {
                             1. - self.quad_col_ratio
                         }
                     }
-                    crate::settings::LayoutPreset::TripleRight => {
+                    LayoutPreset::TripleRight => {
                         if quadrant == 2 {
                             1. - self.quad_col_ratio
                         } else {
@@ -405,15 +498,16 @@ impl Workspace {
                     }
                     _ => share,
                 },
-                reserve: px(0.),
+                reserve,
                 trailing: false,
-                preview_host: None,
+                preview_host: shared.filter(|_| quadrant == self.quad_active_quadrant),
                 quadrant: Some(quadrant),
+                quad_shared_preview: shared_mode,
                 color: self.pane_color(quadrant),
             };
-            let view = self.tabs[ix].view().clone();
             view.update(cx, |e, cx| e.set_pane_info(info, cx));
         }
+        self.shared_preview = shared;
         self.note_panes_drawn(cx);
     }
 
@@ -572,7 +666,7 @@ impl Workspace {
         // The right pane's box runs on under the preview, and the preview sits on top of it.
         let shared = self.shared_preview.and_then(|shared| {
             let host = self.active_view().clone();
-            let preview = host.update(cx, |e, cx| e.render_shared_preview(window, cx))?;
+            let preview = host.update(cx, |e, cx| e.render_shared_preview(false, window, cx))?;
             Some(
                 div()
                     .absolute()

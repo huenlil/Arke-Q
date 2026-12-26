@@ -3695,6 +3695,42 @@ settings.preview_desc:
   uk: Показує вибраний елемент праворуч
   sk: Zobrazuje vybranú položku vpravo
   cs: Zobrazí vybranou položku vpravo
+settings.quad_shared_preview:
+  en: Shared preview in multi-pane layouts
+  zh-TW: 多窗格共用預覽窗格
+  zh-CN: 多窗格共用预览窗格
+  de: Gemeinsame Vorschau in Mehrfachansichten
+  es: Vista previa compartida en diseños multipanel
+  pt-BR: Visualização compartilhada em layouts multipainel
+  ja: マルチペインでプレビューを共有
+  ru: "Общая область просмотра в многопанельном режиме"
+  fr: "Aperçu partagé dans les dispositions multipanneaux"
+  ko: "다중 창에서 미리 보기 공유"
+  th: "ใช้บานหน้าต่างแสดงตัวอย่างร่วมกันในโหมดหลายบาน"
+  vi: Dùng chung ngăn xem trước ở bố cục nhiều ngăn
+  it: Anteprima condivisa nei layout multipannello
+  pl: Wspólny podgląd w układach wielopanelowych
+  uk: Спільний перегляд у багатопанельному режимі
+  sk: Zdieľaná ukážka vo viacerých paneloch
+  cs: Sdílený náhled ve více panelech
+settings.quad_shared_preview_desc:
+  en: "Show one preview pane on the right for the active pane; turn off to toggle preview per pane"
+  zh-TW: "在右側顯示單一共用預覽並跟隨目前窗格；關閉後可由各窗格獨立開關預覽"
+  zh-CN: "在右侧显示单一共用预览并跟随当前窗格；关闭后可由各窗格独立开关预览"
+  de: "Eine gemeinsame Vorschau rechts für den aktiven Bereich anzeigen; zum Umschalten pro Bereich deaktivieren"
+  es: "Muestra un solo panel de vista previa a la derecha para el panel activo; desactívelo para alternarlo por panel"
+  pt-BR: "Mostra um único painel de visualização à direita para o painel ativo; desative para alternar por painel"
+  ja: "右側にアクティブなペイン用の共有プレビューを1つ表示します。オフにするとペインごとに切り替えられます"
+  ru: "Показывает одну общую панель просмотра справа для активной панели; отключите для раздельного переключения"
+  fr: "Affiche un seul volet d'aperçu à droite pour le panneau actif ; désactivez pour basculer par panneau"
+  ko: "오른쪽에 활성 창을 위한 공유 미리 보기를 하나만 표시합니다. 끄면 창마다 따로 전환할 수 있습니다"
+  th: "แสดงบานหน้าต่างตัวอย่างเดียวทางขวาสำหรับบานที่ใช้งานอยู่ ปิดเพื่อสลับการแสดงตัวอย่างแยกแต่ละบาน"
+  vi: "Hiển thị một ngăn xem trước bên phải cho ngăn đang chọn; tắt để bật/tắt riêng từng ngăn"
+  it: "Mostra un unico riquadro di anteprima a destra per il pannello attivo; disattiva per controllarlo per pannello"
+  pl: "Pokazuje jedno okienko podglądu po prawej dla aktywnego panelu; wyłącz, aby przełączać je osobno"
+  uk: "Показує одну спільну область перегляду праворуч для активної панелі; вимкніть для окремого перемикання"
+  sk: "Zobrazí jeden spoločný panel ukážky vpravo pre aktívny panel; vypnutím ho prepínate pre každý panel zvlášť"
+  cs: "Zobrazí jeden sdílený panel náhledu vpravo pro aktivní panel; vypnutím jej přepínáte pro každý panel zvlášť"
 settings.external_preview:
   en: Preview program for Quick Look
   zh-TW: 快速預覽用的預覽程式

@@ -361,6 +361,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> usize {
+        let preview_on = (self.is_quad() && Self::quad_shared_preview_enabled(cx))
+            .then(|| self.active_view().read(cx).display.preview_pane);
         let slot = Slot { at, right: false };
         let ix = self.insert_tab_at(path, slot, activate, window, cx);
         if let Some(tab) = self.tabs.get_mut(ix) {
@@ -368,6 +370,11 @@ impl Workspace {
         }
         if self.is_quad() {
             let id = self.tabs[ix].id;
+            if let Some(on) = preview_on {
+                self.tabs[ix]
+                    .view()
+                    .update(cx, |e, cx| e.set_preview_pane(on, cx));
+            }
             self.sort_tabs_for_layout();
             let new_ix = self.tabs.iter().position(|t| t.id == id).unwrap_or(ix);
             if activate {

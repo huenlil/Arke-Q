@@ -545,10 +545,12 @@ impl Explorer {
             checkboxes: self.display.show_checkboxes,
             columns_view: self.columns_active(),
             search: self.search.mode,
-            // A split tab's preview pane is drawn once for the tab, not by each side. A
-            // quadrant previews inside itself when it is wide enough (the fit decides).
+            // Classic dual and quad (with shared preview on) share one preview pane at the right
+            // end of the window; quad with shared preview off lets each quadrant preview inside itself.
             wants_preview: self.display.preview_pane
-                && (!self.pane.split || self.columns_active() || self.pane.quadrant.is_some()),
+                && (!self.pane.split
+                    || self.columns_active()
+                    || (self.pane.quadrant.is_some() && !self.pane.quad_shared_preview)),
             preview_user: crate::prefs::preview_width(),
             preview_room: crate::prefs::preview_room(),
             parent_w: Self::parent_column_width(),
@@ -623,23 +625,38 @@ impl Explorer {
         )
     }
 
-    /// Split tab: the tab's one preview, drawn by the workspace at the tab's right end, showing
-    /// this pane's item (the active side). `None` when this pane isn't the one it follows.
+    /// Split tab / quad layout: the shared preview, drawn by the workspace at the right end,
+    /// showing this pane's item (the active side or quadrant). `None` when this pane isn't the
+    /// one it follows. When `covered` is true (e.g. a quad quadrant showing Home), the panel
+    /// stays open with a quiet placeholder instead of jumping the layout.
     pub(crate) fn render_shared_preview(
         &mut self,
+        covered: bool,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let shared = self.pane.preview_host?;
         // The workspace draws this before the pane renders: catch up with the cursor now, so
         // switching sides never shows the other side's item for a frame.
-        self.sync_preview(cx);
+        if !covered {
+            self.sync_preview(cx);
+        }
         // This pane's preview draws itself here (`PreviewProps::width` is the shared one's then):
         // one preview per pane, so switching sides shows the other side's own.
         let frame = || super::preview::preview_frame(shared.width);
         let contents = if self.quick_look.open {
             // Quick Look shows the item; the paper stays so neither side moves meanwhile.
             None
+        } else if covered {
+            Some(
+                frame()
+                    .items_center()
+                    .justify_center()
+                    .text_size(theme::fs_12())
+                    .text_color(theme::text_subtle())
+                    .child(t!("preview.nothing_selected").to_string())
+                    .into_any_element(),
+            )
         } else if self.preview_shown() {
             // The column view previews in its own last column (when it has room for one).
             Some(
@@ -685,10 +702,13 @@ impl Explorer {
                 .shadow(theme::elev_2())
                 .children(contents)
                 .child(self.preview_resize_handle(true, cx))
-                // Drops land in the folder of the side it shows.
-                .when_some(self.current_path().map(Path::to_path_buf), |d, here| {
-                    accept_drops_into(d, here, cx)
-                }),
+                // Drops land in the folder of the side it shows (unless covered by a page).
+                .when_some(
+                    self.current_path()
+                        .filter(|_| !covered)
+                        .map(Path::to_path_buf),
+                    |d, here| accept_drops_into(d, here, cx),
+                ),
                     window,
                     crate::motion::ease_out,
                     crate::motion::SLIDE_LG,

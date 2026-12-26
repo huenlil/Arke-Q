@@ -892,6 +892,15 @@ pub(super) static ROWS: &[Row] = &[
     )
     .holds(on_off!(preview_pane)),
     Row::new(
+        (P::Browsing, G::Clicking, 85),
+        "quad-shared-preview",
+        "settings.quad_shared_preview",
+        files::quad_shared_preview,
+    )
+    .sub()
+    .words(&["quad", "q-dir", "shared", "preview", "multi-pane"])
+    .holds(on_off!(quad_shared_preview)),
+    Row::new(
         (P::Browsing, G::ViewSort, 10),
         "default-view",
         "settings.default_view",

@@ -237,6 +237,13 @@ on_off_row!(
     "preview",
     preview_pane
 );
+on_off_line!(
+    quad_shared_preview,
+    t!("settings.quad_shared_preview"),
+    Some(t!("settings.quad_shared_preview_desc")),
+    "quad-shared-preview",
+    quad_shared_preview
+);
 
 // File operations › Copy and move.
 

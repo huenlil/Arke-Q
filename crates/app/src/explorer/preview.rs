@@ -654,10 +654,12 @@ impl Explorer {
         pane::toggle_info(cx);
     }
 
-    /// The Preview button: this pane's own preview pane, open or shut. Other panes (the
-    /// other quadrants, the other side of a dual tab) keep theirs as they are.
+    /// The Preview button: toggles this pane's preview pane and notifies the workspace so quad
+    /// layouts can keep the shared preview panel in sync across quadrants.
     pub(crate) fn toggle_preview_pane(&mut self, cx: &mut Context<Self>) {
-        self.set_preview_pane(!self.display.preview_pane, cx);
+        let on = !self.display.preview_pane;
+        self.set_preview_pane(on, cx);
+        cx.emit(super::ExplorerEvent::PreviewToggled(on));
     }
 
     /// Opens or shuts this pane's preview (restoring a session or preset, too).

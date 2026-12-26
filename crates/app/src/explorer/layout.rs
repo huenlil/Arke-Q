@@ -331,29 +331,33 @@ impl SharedPreview {
     }
 }
 
-/// The shared preview of a split tab `content` wide (the window minus the sidebar) in a window
-/// `window` wide. `ratio` is the left pane's share of what the preview leaves and `mins` each
-/// pane's narrowest list ([`list_min`]) and `wants` what shows each pane's columns in full
-/// ([`list_want`]). Like one pane's preview in [`fit`]: it gives up width first, down to
-/// [`preview_min()`], to leave both panes their full columns; then the panes narrow towards
-/// `mins`, and only when even that doesn't fit beside the minimum preview does it hide (`None`).
-pub(crate) fn shared_preview(
+/// The shared preview of a multi-column layout (classic dual or quad) `content` wide (the
+/// window minus the sidebar) in a window `window` wide. Each entry of `cols` is
+/// `(share, min_list_w, want_list_w)` for one column of panes. Like one pane's preview in [`fit`]:
+/// it gives up width first, down to [`preview_min()`], to leave every column its full columns;
+/// then columns narrow towards their `min`, and only when even that doesn't fit beside the
+/// minimum preview does it hide (`None`).
+pub(crate) fn shared_preview_columns(
     window: Pixels,
     content: Pixels,
-    ratio: f32,
-    mins: [Pixels; 2],
-    wants: [Pixels; 2],
+    cols: &[(f32, Pixels, Pixels)],
     user: Option<Pixels>,
     user_room: Option<Pixels>,
 ) -> Option<SharedPreview> {
+    if cols.is_empty() {
+        return None;
+    }
     let user = user_width(user, user_room, content);
-    let ratio = ratio.clamp(0.05, 0.95);
-    let left = |w: [Pixels; 2]| (w[0] / ratio).max(w[1] / (1. - ratio));
-    let hard = content - shared_gap() - left(mins);
+    let needed = |pick: fn(&(f32, Pixels, Pixels)) -> Pixels| {
+        cols.iter()
+            .map(|c| pick(c) / c.0.clamp(0.05, 0.95))
+            .fold(px(0.), Pixels::max)
+    };
+    let hard = content - shared_gap() - needed(|c| c.1);
     if hard < preview_min() {
         return None;
     }
-    let room = (content - shared_gap() - left(wants))
+    let room = (content - shared_gap() - needed(|c| c.2))
         .max(preview_min())
         .min(hard);
     // A width the user dragged to is kept while the panes' bare lists fit, their columns
@@ -365,6 +369,28 @@ pub(crate) fn shared_preview(
         room: hard.min(preview_drag_max()),
         content,
     })
+}
+
+/// The shared preview of a split tab `content` wide (the window minus the sidebar) in a window
+/// `window` wide. `ratio` is the left pane's share of what the preview leaves and `mins` each
+/// pane's narrowest list ([`list_min`]) and `wants` what shows each pane's columns in full
+/// ([`list_want`]).
+pub(crate) fn shared_preview(
+    window: Pixels,
+    content: Pixels,
+    ratio: f32,
+    mins: [Pixels; 2],
+    wants: [Pixels; 2],
+    user: Option<Pixels>,
+    user_room: Option<Pixels>,
+) -> Option<SharedPreview> {
+    shared_preview_columns(
+        window,
+        content,
+        &[(ratio, mins[0], wants[0]), (1. - ratio, mins[1], wants[1])],
+        user,
+        user_room,
+    )
 }
 
 /// A pane's narrowest list: what [`fit`] leaves it before the preview pane hides.
