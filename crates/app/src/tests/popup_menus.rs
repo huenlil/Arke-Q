@@ -1199,9 +1199,9 @@ fn icon_buttons_show_their_key_beside_the_icon_only_with_the_underlines(cx: &mut
     let cut = drawn_in(&mut popup_cx, "menu-action-Cut").expect("Cut drawn");
     assert!(drawn_in(&mut popup_cx, "menu-action-key-Cut").is_none());
 
-    // A key pressed shows the underlines: the keys come beside the icons, the text stays the label
-    // and the button doesn't move or change size.
-    cx.simulate_keystrokes("z");
+    // A key unused in the zh-TW file menu shows the underlines: the keys come beside the icons,
+    // the text stays the label and the button doesn't move or change size (Z is access.copy_new).
+    cx.simulate_keystrokes("y");
     assert_eq!(
         icon_row(&view, cx),
         with([Some('T'), Some('C'), Some('M'), Some('D')])

@@ -9,7 +9,7 @@ use super::tabs::save_workspace;
 use super::*;
 use crate::explorer::scope::Scope;
 use crate::saved_workspaces::WorkspaceStore;
-use crate::settings::{Session, SessionSearch, SessionTab, SettingsStore};
+use crate::settings::{LayoutPreset, Session, SessionSearch, SessionTab, SettingsStore};
 
 fn p(path: &str) -> PathBuf {
     PathBuf::from(path)
@@ -50,10 +50,19 @@ fn searched_tab(path: &str, search: SessionSearch) -> SessionTab {
     }
 }
 
-fn session(tabs: Vec<SessionTab>, active: usize) -> Session {
+fn session(mut tabs: Vec<SessionTab>, active: usize) -> Session {
+    if let Some(first) = tabs.first_mut() {
+        first.quad_active = true;
+    }
+    let pane_layout = Some(if tabs.get(active).is_some_and(|t| t.panes.len() > 1) {
+        LayoutPreset::ClassicDual
+    } else {
+        LayoutPreset::ClassicSingle
+    });
     Session {
         tabs,
         active,
+        pane_layout,
         ..Session::default()
     }
 }

@@ -149,7 +149,7 @@ fn files_made_on_the_drop_are_asked_for_aside(cx: &mut TestAppContext) {
         };
         assert!(held.ends_with(format!("made-{count}.txt")), "{held:?}");
         assert!(
-            held.starts_with(std::env::temp_dir().join("Arke drops")),
+            held.starts_with(std::env::temp_dir().join("Arke-Q drops")),
             "{held:?}"
         );
         view.update(cx, |v, _| assert_eq!(v.error, None));
