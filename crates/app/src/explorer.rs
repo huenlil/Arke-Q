@@ -148,7 +148,7 @@ pub(crate) use facts::fixed_by_path;
 pub(crate) use icons::IconSize;
 // The icon sizes' Ctrl+wheel and pinch steps, which the Recycle Bin's views take too (#1042).
 pub(crate) use icons::{ZoomList, ZoomTarget, zoom as icon_zoom};
-pub(crate) use layout::{SharedPreview, col_gap, shared_preview};
+pub(crate) use layout::{SharedPreview, col_gap, shared_preview, shared_preview_columns};
 #[cfg(any(windows, test))]
 pub(crate) use menu::learn_warmed_menu;
 pub(crate) use menu::{Pack, app_name, open_in_file_manager_label};
@@ -743,6 +743,8 @@ pub(crate) enum ExplorerEvent {
         path: PathBuf,
         quadrant: usize,
     },
+    /// The Preview toolbar button was toggled in this pane; quad layouts sync all tabs to it.
+    PreviewToggled(bool),
     /// Folders dropped on the split button (#2405): one opens beside this pane, the first of two
     /// in this pane and the second beside it.
     OpenBeside {
@@ -924,6 +926,8 @@ pub(crate) struct PaneInfo {
     pub(crate) pair_toggles: bool,
     /// Quad layouts: which quadrant (0..=3) this pane is in.
     pub(crate) quadrant: Option<usize>,
+    /// Quad layouts: whether quadrants share one preview pane on the right edge.
+    pub(crate) quad_shared_preview: bool,
     /// Quad layouts: this pane's chosen tint or gradient.
     pub(crate) color: Option<crate::settings::PaneColor>,
 }
@@ -945,6 +949,7 @@ impl Default for PaneInfo {
             comparing: false,
             pair_toggles: false,
             quadrant: None,
+            quad_shared_preview: true,
             color: None,
         }
     }

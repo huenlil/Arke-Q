@@ -412,13 +412,23 @@ fn quad_layout_editor_previews_every_quadrant_bar(cx: &mut TestAppContext) {
 /// Each quadrant's preview is its own (Q-Dir's views each have one): toggling two
 /// quadrants on leaves the others shut, the shared setting is untouched, the session
 /// snapshot carries each tab's state, and changing the setting itself applies to all.
+/// Quad layouts share one full-height preview pane on the right edge (like Q-Dir) that follows
+/// the active quadrant and stays open across Home-covered quadrants without jumping.
 #[gpui::test]
-fn quad_preview_toggles_per_quadrant(cx: &mut TestAppContext) {
+fn quad_shares_one_preview_pane_following_active_quadrant(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
-    fs.insert_many(r"C:\a", 1);
+    fs.insert_dir(r"C:\a", vec![file("alpha.txt", 5)]);
+    fs.set_content(p(r"C:\a\alpha.txt"), b"alpha".to_vec());
+    fs.insert_dir(r"C:\b", vec![file("beta.txt", 4)]);
+    fs.set_content(p(r"C:\b\beta.txt"), b"beta".to_vec());
     let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    cx.simulate_resize(gpui::size(gpui::px(1700.), gpui::px(900.)));
     ws.update_in(cx, |ws, window, cx| {
         ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+        ws.focus_quadrant(1, window, cx);
+        let v = ws.active_view().clone();
+        v.update(cx, |e, cx| e.navigate(p(r"C:\b"), NavKind::New, cx));
+        ws.focus_quadrant(0, window, cx);
     });
     settle(cx);
     let views: Vec<_> = ws.update(cx, |ws, _| ws.tab_views().cloned().collect());
@@ -429,37 +439,69 @@ fn quad_preview_toggles_per_quadrant(cx: &mut TestAppContext) {
             .map(|v| v.update(cx, |v, _| v.display.preview_pane))
             .collect::<Vec<_>>()
     };
+    let host = |cx: &mut VisualTestContext, ix: usize| {
+        views[ix].update(cx, |v, _| v.pane.preview_host.is_some())
+    };
     assert_eq!(states(cx), [false, false, false, false]);
-
-    views[0].update(cx, crate::explorer::Explorer::toggle_preview_pane);
-    views[2].update(cx, crate::explorer::Explorer::toggle_preview_pane);
-    settle(cx);
-    assert_eq!(states(cx), [true, false, true, false]);
-    let setting = cx.update(|_, cx| {
-        crate::settings::SettingsStore::global(cx)
-            .read(cx)
-            .settings
-            .preview_pane
-    });
-    assert!(!setting, "the shared setting is not the toggle");
-
-    // The snapshot keeps each quadrant's state with its tab.
-    let snapshot = ws.update(cx, |ws, cx| ws.session_snapshot(cx));
-    let saved: Vec<_> = snapshot.tabs.iter().map(|t| t.preview.clone()).collect();
-    assert_eq!(
-        saved,
-        [vec![true], Vec::new(), vec![true], Vec::new()],
-        "only panes differing from the setting are written"
+    assert!(
+        ws.update(cx, |ws, _| ws.shared_preview_for_test())
+            .is_none()
     );
+    assert!(!drawn(cx, "shared-preview"));
 
-    // Changing the setting itself (Settings panel) applies to every quadrant, and an
-    // unrelated settings change afterwards does not undo a quadrant's own toggle.
+    // Toggle preview from Q1: all quadrants sync on and one shared preview opens on the right.
+    views[0].update(cx, crate::explorer::Explorer::toggle_preview_pane);
+    settle(cx);
+    assert_eq!(states(cx), [true, true, true, true]);
+    assert!(
+        ws.update(cx, |ws, _| ws.shared_preview_for_test())
+            .is_some(),
+        "shared preview allocated"
+    );
+    assert!(drawn(cx, "shared-preview"), "shared preview drawn");
+    for view in &views {
+        assert!(
+            !view.update(cx, |v, _| v.fit_for_test().0),
+            "no quadrant draws its own inner preview"
+        );
+    }
+    let q1 = cx.debug_bounds("quadrant-1").expect("quadrant-1 drawn");
+    let shared = cx
+        .debug_bounds("shared-preview")
+        .expect("shared-preview drawn");
+    assert!(
+        shared.left() >= q1.right(),
+        "shared preview sits right of quadrant-1: q1={q1:?}, shared={shared:?}"
+    );
+    assert!(host(cx, 0) && !host(cx, 1));
+
+    // Focusing Q2 hands the shared preview host to Q2.
+    ws.update_in(cx, |ws, window, cx| ws.focus_quadrant(1, window, cx));
+    settle(cx);
+    assert!(drawn(cx, "shared-preview"));
+    assert!(!host(cx, 0) && host(cx, 1));
+
+    // Focusing Q4 (Home) keeps the shared preview open so the layout doesn't jump.
+    ws.update_in(cx, |ws, window, cx| ws.focus_quadrant(3, window, cx));
+    settle(cx);
+    assert!(drawn(cx, "shared-preview"));
+    assert!(host(cx, 3));
+
+    // Toggling off from Q2 hides the shared preview across all quadrants.
+    views[1].update(cx, crate::explorer::Explorer::toggle_preview_pane);
+    settle(cx);
+    assert_eq!(states(cx), [false, false, false, false]);
+    assert!(!drawn(cx, "shared-preview"));
+
+    // Changing Settings › preview_pane applies to every quadrant; unrelated setting changes leave
+    // a subsequent toggle untouched.
     cx.update(|_, cx| {
         crate::settings::SettingsStore::global(cx)
             .update(cx, |s, cx| s.update(|st| st.preview_pane = true, cx));
     });
     settle(cx);
     assert_eq!(states(cx), [true, true, true, true]);
+    assert!(drawn(cx, "shared-preview"));
     views[1].update(cx, crate::explorer::Explorer::toggle_preview_pane);
     cx.update(|_, cx| {
         crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
@@ -467,7 +509,72 @@ fn quad_preview_toggles_per_quadrant(cx: &mut TestAppContext) {
         });
     });
     settle(cx);
-    assert_eq!(states(cx), [true, false, true, true]);
+    assert_eq!(states(cx), [false, false, false, false]);
+    assert!(!drawn(cx, "shared-preview"));
+}
+
+/// With `quad_shared_preview` turned off, each quadrant toggles and draws its own preview pane;
+/// turning it back on immediately switches to the single shared preview on the right.
+#[gpui::test]
+fn quad_per_pane_preview_when_shared_setting_is_off(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b", r"C:\c", r"C:\d"] {
+        fs.insert_many(dir, 1);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    cx.simulate_resize(gpui::size(gpui::px(1700.), gpui::px(900.)));
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.quad_shared_preview = false, cx);
+        });
+    });
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::QuadGrid, window, cx);
+        ws.focus_quadrant(0, window, cx);
+    });
+    settle(cx);
+
+    let views: Vec<_> = ws.update(cx, |ws, _| ws.tab_views().cloned().collect());
+    let states = |cx: &mut VisualTestContext| {
+        views
+            .iter()
+            .map(|v| v.update(cx, |v, _| v.display.preview_pane))
+            .collect::<Vec<_>>()
+    };
+    views[0].update(cx, crate::explorer::Explorer::toggle_preview_pane);
+    views[2].update(cx, crate::explorer::Explorer::toggle_preview_pane);
+    settle(cx);
+
+    assert_eq!(states(cx), [true, false, true, false]);
+    assert!(
+        ws.update(cx, |ws, _| ws.shared_preview_for_test())
+            .is_none()
+    );
+    assert!(!drawn(cx, "shared-preview"));
+    assert!(
+        views[0].update(cx, |v, _| v.fit_for_test().0),
+        "Q1 draws its own inner preview"
+    );
+    assert!(
+        !views[1].update(cx, |v, _| v.fit_for_test().0),
+        "Q2 stays without preview"
+    );
+
+    // Turning shared preview back on merges into one shared preview on the right.
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .update(cx, |s, cx| s.update(|st| st.quad_shared_preview = true, cx));
+    });
+    settle(cx);
+    assert!(
+        ws.update(cx, |ws, _| ws.shared_preview_for_test())
+            .is_some()
+    );
+    assert!(drawn(cx, "shared-preview"));
+    assert_eq!(states(cx), [true, true, true, true]);
+    for view in &views {
+        assert!(!view.update(cx, |v, _| v.fit_for_test().0));
+    }
 }
 
 #[gpui::test]

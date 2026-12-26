@@ -442,6 +442,17 @@ impl Workspace {
                 self.sort_tabs_for_layout();
                 self.ensure_quadrants(window, cx);
                 self.sort_tabs_for_layout();
+                if Self::quad_shared_preview_enabled(cx) {
+                    let preview_on = self.active_view().read(cx).display.preview_pane;
+                    let views: Vec<gpui::Entity<crate::explorer::Explorer>> = self
+                        .tabs
+                        .iter()
+                        .flat_map(|t| t.panes.iter().map(|p| p.view.clone()))
+                        .collect();
+                    for view in views {
+                        view.update(cx, |e, cx| e.set_preview_pane(preview_on, cx));
+                    }
+                }
             }
             LayoutPreset::ClassicSingle => {
                 self.layout = layout;
@@ -955,21 +966,24 @@ impl Workspace {
             .tooltip_below(tip)
     }
 
-    /// The quad content area: four quadrants, each with its tab strip over its active tab.
+    /// The quad content area: four quadrants (each with its tab strip over its active tab),
+    /// plus an optional shared preview panel on the right following the active quadrant.
     #[expect(clippy::too_many_lines, reason = "one arm per multi-pane layout shape")]
     pub(super) fn render_quad(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let gap = theme::paper_gap();
-        if matches!(
+        let reserve = self
+            .shared_preview
+            .map_or(gpui::px(0.), crate::explorer::SharedPreview::reserve);
+        let grid = if matches!(
             self.layout,
             LayoutPreset::QuadColumns | LayoutPreset::TripleColumns
         ) {
             div()
                 .flex()
                 .flex_1()
+                .min_w_0()
                 .min_h_0()
-                .w_full()
-                .pr(gap)
-                .pb(gap)
+                .h_full()
                 .gap(gap)
                 .children((0..self.pane_count()).map(|quadrant| {
                     div()
@@ -986,7 +1000,7 @@ impl Workspace {
         ) {
             // 1+2 / 2+1: a tall pane beside a stacked pair, sharing the quad
             // divider ratios (draggable, double-click resets).
-            let width = self.panes_width_hint() - gap;
+            let width = self.panes_width_hint() - reserve - gap;
             let height = window.viewport_size().height - Self::top_rows_height(cx) - gap;
             let col = (width - gap) * clamp_ratio(self.quad_col_ratio);
             let row = (height - gap) * clamp_ratio(self.quad_row_ratio);
@@ -1043,17 +1057,16 @@ impl Workspace {
                 .relative()
                 .flex()
                 .flex_1()
+                .min_w_0()
                 .min_h_0()
-                .w_full()
-                .pr(gap)
-                .pb(gap)
+                .h_full()
                 .gap(gap)
                 .child(left)
                 .child(right)
                 .child(self.render_quad_col_gutter(col, window, cx))
                 .into_any_element()
         } else {
-            let width = self.panes_width_hint() - gap;
+            let width = self.panes_width_hint() - reserve - gap;
             let height = window.viewport_size().height - Self::top_rows_height(cx) - gap;
             let col = (width - gap) * clamp_ratio(self.quad_col_ratio);
             let row = (height - gap) * clamp_ratio(self.quad_row_ratio);
@@ -1062,10 +1075,9 @@ impl Workspace {
                 .flex()
                 .flex_col()
                 .flex_1()
+                .min_w_0()
                 .min_h_0()
-                .w_full()
-                .pr(gap)
-                .pb(gap)
+                .h_full()
                 .child(
                     div()
                         .flex()
@@ -1111,7 +1123,24 @@ impl Workspace {
                 )
                 .child(self.render_quad_col_gutter(col, window, cx))
                 .into_any_element()
-        }
+        };
+        let shared = self.shared_preview.and_then(|shared| {
+            let host = self.active_view().clone();
+            let covered = self.page_icon(host.entity_id()).is_some();
+            let preview = host.update(cx, |e, cx| e.render_shared_preview(covered, window, cx))?;
+            Some(div().flex_none().w(shared.width).h_full().child(preview))
+        });
+        div()
+            .flex()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .pr(gap)
+            .pb(gap)
+            .gap(gap)
+            .child(grid)
+            .children(shared)
+            .into_any_element()
     }
 
     /// The 2×2 grid's vertical divider, over the gap between the columns.
@@ -1125,7 +1154,7 @@ impl Workspace {
         let hit = div()
             .absolute()
             .top_0()
-            .bottom(gap)
+            .bottom_0()
             .left(col + gap / 2. - theme::s_6())
             .w(theme::s_12())
             .flex()
@@ -1148,8 +1177,13 @@ impl Workspace {
                 cx.notify();
             }))
             .on_drag(cx.listener(|this, e: &MouseMoveEvent, window, cx| {
-                let width =
-                    window.viewport_size().width - theme::sidebar_width() - theme::paper_gap();
+                let reserve = this
+                    .shared_preview
+                    .map_or(gpui::px(0.), crate::explorer::SharedPreview::reserve);
+                let width = window.viewport_size().width
+                    - theme::sidebar_width()
+                    - reserve
+                    - theme::paper_gap();
                 let ratio = (e.position.x - theme::sidebar_width()) / width;
                 this.quad_col_ratio = clamp_ratio(ratio);
                 cx.notify();

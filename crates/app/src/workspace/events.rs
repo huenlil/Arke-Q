@@ -230,6 +230,21 @@ impl Workspace {
                     cx,
                 );
             }
+            ExplorerEvent::PreviewToggled(on) => {
+                if self.is_quad() && Self::quad_shared_preview_enabled(cx) {
+                    let source_id = source.entity_id();
+                    let others: Vec<Entity<Explorer>> = self
+                        .tabs
+                        .iter()
+                        .flat_map(|t| t.panes.iter().map(|p| p.view.clone()))
+                        .filter(|v| v.entity_id() != source_id)
+                        .collect();
+                    for view in others {
+                        view.update(cx, |e, cx| e.set_preview_pane(*on, cx));
+                    }
+                    cx.notify();
+                }
+            }
             ExplorerEvent::Activated => self.activate_pane(tab_ix, pane_ix, window, cx),
             // The question is drawn over the pane that asks: its tab comes forward (#642).
             ExplorerEvent::ConflictAsked if tab_ix != self.active => {
