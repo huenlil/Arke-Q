@@ -404,6 +404,11 @@ impl Workspace {
         };
         let col_r = self.quad_col_ratio;
         let cols: Vec<(f32, gpui::Pixels, gpui::Pixels)> = match self.layout {
+            LayoutPreset::DualColumns => {
+                let (m0, w0) = widths(0);
+                let (m1, w1) = widths(1);
+                vec![(col_r, m0, w0), (1. - col_r, m1, w1)]
+            }
             LayoutPreset::QuadGrid => {
                 let (m0, w0) = pair(0, 2);
                 let (m1, w1) = pair(1, 3);
@@ -490,7 +495,7 @@ impl Workspace {
                 comparing: false,
                 pair_toggles: false,
                 share: match self.layout {
-                    LayoutPreset::QuadGrid => {
+                    LayoutPreset::DualColumns | LayoutPreset::QuadGrid => {
                         if quadrant % 2 == 0 {
                             self.quad_col_ratio
                         } else {

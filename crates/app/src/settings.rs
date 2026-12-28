@@ -550,6 +550,8 @@ pub(crate) enum LayoutPreset {
     #[default]
     ClassicSingle,
     ClassicDual,
+    /// Two columns in Q-Dir style (each with its own tab strip, name and color).
+    DualColumns,
     /// 1+2: one tall pane on the left, two stacked on the right.
     TripleLeft,
     /// 2+1: two stacked panes on the left, one tall on the right.
@@ -561,12 +563,13 @@ pub(crate) enum LayoutPreset {
 }
 
 impl LayoutPreset {
-    /// The multi-pane layouts (three or four panes, each with its own tab strip).
+    /// The multi-pane layouts (two, three or four panes, each with its own tab strip).
     /// The name stays from the quad-only days; every quad behavior applies to them.
     pub(crate) const fn is_quad(self) -> bool {
         matches!(
             self,
-            Self::TripleLeft
+            Self::DualColumns
+                | Self::TripleLeft
                 | Self::TripleRight
                 | Self::TripleColumns
                 | Self::QuadGrid
@@ -579,7 +582,7 @@ impl LayoutPreset {
     pub(crate) const fn pane_count(self) -> usize {
         match self {
             Self::ClassicSingle => 1,
-            Self::ClassicDual => 2,
+            Self::ClassicDual | Self::DualColumns => 2,
             Self::TripleLeft | Self::TripleRight | Self::TripleColumns => 3,
             Self::QuadGrid | Self::QuadColumns => 4,
         }
@@ -588,8 +591,8 @@ impl LayoutPreset {
     /// The next layout in the cycle command's order.
     pub(crate) const fn next(self) -> Self {
         match self {
-            Self::ClassicSingle => Self::ClassicDual,
-            Self::ClassicDual => Self::TripleLeft,
+            Self::ClassicSingle => Self::DualColumns,
+            Self::ClassicDual | Self::DualColumns => Self::TripleLeft,
             Self::TripleLeft => Self::TripleRight,
             Self::TripleRight => Self::TripleColumns,
             Self::TripleColumns => Self::QuadGrid,
@@ -603,6 +606,7 @@ impl LayoutPreset {
         match self {
             Self::ClassicSingle => "classic_single",
             Self::ClassicDual => "classic_dual",
+            Self::DualColumns => "dual_columns",
             Self::TripleLeft => "triple_left",
             Self::TripleRight => "triple_right",
             Self::TripleColumns => "triple_columns",

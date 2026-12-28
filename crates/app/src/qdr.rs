@@ -560,6 +560,7 @@ pub(crate) fn parse(bytes: &[u8], folders: &ShellFolders) -> Result<QdrPreset, Q
                 arke_layout = match value.to_ascii_lowercase().as_str() {
                     "classic_single" => Some(LayoutPreset::ClassicSingle),
                     "classic_dual" => Some(LayoutPreset::ClassicDual),
+                    "dual_columns" => Some(LayoutPreset::DualColumns),
                     "triple_left" => Some(LayoutPreset::TripleLeft),
                     "triple_right" => Some(LayoutPreset::TripleRight),
                     "triple_columns" => Some(LayoutPreset::TripleColumns),
@@ -671,7 +672,7 @@ fn build_preset(
     let layout = arke_layout.unwrap_or(match (view_mode, used) {
         (Some(0), _) => LayoutPreset::QuadGrid,
         (_, 1) => LayoutPreset::ClassicSingle,
-        (_, 2) => LayoutPreset::ClassicDual,
+        (_, 2) => LayoutPreset::DualColumns,
         (_, 3) => LayoutPreset::TripleColumns,
         _ => LayoutPreset::QuadGrid,
     });
@@ -770,7 +771,7 @@ pub(crate) fn render(
     // Q-Dir's ViewMode enum is unpublished: three-pane layouts write 0 (its
     // four-view mode) and ArkeLayout carries the exact layout for Arke.
     let view_mode = match layout {
-        LayoutPreset::ClassicDual => 2,
+        LayoutPreset::ClassicDual | LayoutPreset::DualColumns => 2,
         LayoutPreset::ClassicSingle => 1,
         _ => 0,
     };
@@ -889,19 +890,31 @@ SP0=99999\n\
 SP1=10\n\
 UnknownKey=whatever\n";
         let preset = parse(text.as_bytes(), &folders()).unwrap();
-        assert_eq!(preset.layout, LayoutPreset::ClassicDual);
-        // The first tabs pair into a split tab; the rest keep their quadrant.
-        let panes: Vec<String> = preset.tabs[0]
-            .panes
+        assert_eq!(preset.layout, LayoutPreset::DualColumns);
+        assert_eq!(preset.tabs.len(), 4);
+        let tab_info: Vec<(usize, bool, Vec<String>)> = preset
+            .tabs
             .iter()
-            .map(|pane| pane.to_string_lossy().replace('\\', "/"))
+            .map(|tab| {
+                (
+                    tab.quadrant,
+                    tab.quad_active,
+                    tab.panes
+                        .iter()
+                        .map(|pane| pane.to_string_lossy().replace('\\', "/"))
+                        .collect(),
+                )
+            })
             .collect();
-        assert_eq!(panes, ["D:/one", "C:/Users/hu/Downloads/sub"]);
         assert_eq!(
-            preset.tabs[1].panes,
-            [PathBuf::from(r"C:\Users\hu\Documents")]
+            tab_info,
+            [
+                (0, true, vec!["D:/one".to_owned()]),
+                (0, false, vec!["C:/Users/hu/Documents".to_owned()]),
+                (0, false, vec!["D:/three".to_owned()]),
+                (1, true, vec!["C:/Users/hu/Downloads/sub".to_owned()]),
+            ]
         );
-        assert_eq!(preset.tabs[2].panes, [PathBuf::from(r"D:\three")]);
         assert_eq!(preset.active_quadrant, 3, "Focus is clamped");
         assert!((preset.col_ratio - 0.85).abs() < f32::EPSILON);
         assert!((preset.row_ratio - 0.15).abs() < f32::EPSILON);

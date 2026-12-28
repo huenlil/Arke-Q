@@ -217,7 +217,7 @@ impl Render for Workspace {
                 this.apply_layout(LayoutPreset::ClassicSingle, window, cx);
             }))
             .on_action(cx.listener(|this, _: &LayoutClassicDual, window, cx| {
-                this.apply_layout(LayoutPreset::ClassicDual, window, cx);
+                this.apply_layout(LayoutPreset::DualColumns, window, cx);
             }))
             .on_action(cx.listener(|this, _: &LayoutTripleLeft, window, cx| {
                 this.apply_layout(LayoutPreset::TripleLeft, window, cx);

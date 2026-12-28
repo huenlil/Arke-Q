@@ -1026,3 +1026,74 @@ fn quad_paper_fills_border_flush_and_status_row_is_compact(cx: &mut TestAppConte
         );
     }
 }
+
+#[gpui::test]
+fn dual_columns_supports_pane_names_colors_and_shared_preview(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    for dir in [r"C:\a", r"C:\b"] {
+        fs.insert_many(dir, 2);
+    }
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    cx.simulate_resize(gpui::size(gpui::px(1600.), gpui::px(900.)));
+
+    ws.update_in(cx, |ws, window, cx| {
+        ws.apply_layout(LayoutPreset::DualColumns, window, cx);
+        ws.focus_quadrant(0, window, cx);
+    });
+    settle(cx);
+
+    assert_eq!(
+        ws.update(cx, |ws, _| ws.layout()),
+        LayoutPreset::DualColumns
+    );
+    assert!(drawn(cx, "quadrant-0"));
+    assert!(drawn(cx, "quadrant-1"));
+    assert!(drawn(cx, "quadrant-strip-0"));
+    assert!(drawn(cx, "quadrant-strip-1"));
+    assert!(!drawn(cx, "quadrant-strip-2"));
+    let q0_bounds = cx.debug_bounds("quadrant-0").expect("quadrant-0 drawn");
+    let q1_bounds = cx.debug_bounds("quadrant-1").expect("quadrant-1 drawn");
+    assert!(q0_bounds.right() < q1_bounds.left());
+
+    ws.update(cx, |ws, cx| {
+        ws.rename_pane(0, "Left");
+        ws.rename_pane(1, "Right");
+        ws.set_pane_color(0, Some("#4f8ef7".to_owned()));
+        ws.set_pane_color(1, Some("grad:#ff7e5f:#feb47b:diag".to_owned()));
+        cx.notify();
+    });
+    settle(cx);
+
+    let (labels, snapshot) = ws.update(cx, |ws, cx| {
+        (
+            (ws.pane_label(0), ws.pane_label(1)),
+            ws.session_snapshot(cx),
+        )
+    });
+    assert_eq!(labels, ("Left".to_owned(), "Right".to_owned()));
+    assert_eq!(snapshot.pane_layout, Some(LayoutPreset::DualColumns));
+    assert_eq!(
+        snapshot.pane_names,
+        vec![Some("Left".to_owned()), Some("Right".to_owned())]
+    );
+    assert_eq!(
+        snapshot.pane_colors,
+        vec![
+            Some("#4f8ef7".to_owned()),
+            Some("grad:#ff7e5f:#feb47b:diag".to_owned())
+        ]
+    );
+
+    let views: Vec<_> = ws.update(cx, |ws, _| ws.tab_views().cloned().collect());
+    assert_eq!(views.len(), 2);
+    assert!(views[0].update(cx, |v, _| v.pane.color.is_some()));
+    assert!(views[1].update(cx, |v, _| v.pane.color.is_some()));
+
+    views[0].update(cx, crate::explorer::Explorer::toggle_preview_pane);
+    settle(cx);
+    assert!(
+        ws.update(cx, |ws, _| ws.shared_preview_for_test())
+            .is_some()
+    );
+    assert!(drawn(cx, "shared-preview"));
+}

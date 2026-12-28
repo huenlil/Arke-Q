@@ -410,7 +410,8 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match layout {
-            LayoutPreset::TripleLeft
+            LayoutPreset::DualColumns
+            | LayoutPreset::TripleLeft
             | LayoutPreset::TripleRight
             | LayoutPreset::TripleColumns
             | LayoutPreset::QuadGrid
@@ -815,7 +816,7 @@ impl Workspace {
     pub(super) fn layout_name(layout: LayoutPreset) -> String {
         match layout {
             LayoutPreset::ClassicSingle => t!("quad.layout_classic_single"),
-            LayoutPreset::ClassicDual => t!("quad.layout_classic_dual"),
+            LayoutPreset::ClassicDual | LayoutPreset::DualColumns => t!("quad.layout_classic_dual"),
             LayoutPreset::TripleLeft => t!("quad.layout_triple_left"),
             LayoutPreset::TripleRight => t!("quad.layout_triple_right"),
             LayoutPreset::TripleColumns => t!("quad.layout_triple_columns"),
@@ -830,7 +831,7 @@ impl Workspace {
     pub(crate) fn layout_menu_rows(current: LayoutPreset) -> Vec<SidebarRow> {
         [
             LayoutPreset::ClassicSingle,
-            LayoutPreset::ClassicDual,
+            LayoutPreset::DualColumns,
             LayoutPreset::TripleLeft,
             LayoutPreset::TripleRight,
             LayoutPreset::TripleColumns,
@@ -843,7 +844,9 @@ impl Workspace {
                 Self::layout_name(layout).into(),
                 SidebarAction::SetLayout {
                     layout,
-                    current: layout == current,
+                    current: layout == current
+                        || (layout == LayoutPreset::DualColumns
+                            && current == LayoutPreset::ClassicDual),
                 },
             )
         })
@@ -973,7 +976,34 @@ impl Workspace {
         let reserve = self
             .shared_preview
             .map_or(gpui::px(0.), crate::explorer::SharedPreview::reserve);
-        let grid = if matches!(
+        let grid = if self.layout == LayoutPreset::DualColumns {
+            let width = self.panes_width_hint() - reserve - gap;
+            let col = (width - gap) * clamp_ratio(self.quad_col_ratio);
+            div()
+                .relative()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .h_full()
+                .gap(gap)
+                .child(
+                    div()
+                        .flex_none()
+                        .w(col)
+                        .h_full()
+                        .child(self.render_quadrant(0, window, cx)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .child(self.render_quadrant(1, window, cx)),
+                )
+                .child(self.render_quad_col_gutter(col, window, cx))
+                .into_any_element()
+        } else if matches!(
             self.layout,
             LayoutPreset::QuadColumns | LayoutPreset::TripleColumns
         ) {
@@ -1616,8 +1646,9 @@ mod tests {
     fn layouts_cycle_through_the_presets() {
         assert_eq!(
             LayoutPreset::ClassicSingle.next(),
-            LayoutPreset::ClassicDual
+            LayoutPreset::DualColumns
         );
+        assert_eq!(LayoutPreset::DualColumns.next(), LayoutPreset::TripleLeft);
         assert_eq!(LayoutPreset::ClassicDual.next(), LayoutPreset::TripleLeft);
         assert_eq!(LayoutPreset::TripleLeft.next(), LayoutPreset::TripleRight);
         assert_eq!(
@@ -1630,6 +1661,8 @@ mod tests {
             LayoutPreset::QuadColumns.next(),
             LayoutPreset::ClassicSingle
         );
+        assert!(LayoutPreset::DualColumns.is_quad());
+        assert_eq!(LayoutPreset::DualColumns.pane_count(), 2);
         assert!(LayoutPreset::TripleLeft.is_quad());
         assert_eq!(LayoutPreset::TripleColumns.pane_count(), 3);
         assert!(LayoutPreset::QuadGrid.is_quad());
