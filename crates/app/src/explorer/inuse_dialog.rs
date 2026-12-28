@@ -15,7 +15,6 @@
 use std::path::PathBuf;
 
 use gpui::{ClickEvent, Context, FocusHandle, KeyBinding, Window, actions, div, prelude::*};
-use rust_i18n::t;
 
 use super::Explorer;
 use crate::components::{Button, Checkbox, Dialog, DialogButtons, DialogWidth};

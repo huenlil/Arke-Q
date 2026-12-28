@@ -124,6 +124,7 @@ impl RecycleBin {
                 danger: *pick == MenuPick::Purge,
                 line_before: *pick == MenuPick::Purge,
                 shortcut: None,
+                swatch: None,
                 children: Vec::new(),
             })
             .collect();

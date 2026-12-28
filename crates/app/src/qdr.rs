@@ -127,7 +127,7 @@ pub(crate) struct QdrPreset {
 /// Why a `.qdr` file can't be imported. Display is the reason shown to the user.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum QdrError {
-    #[error("{}", rust_i18n::t!("workspaces.qdr_no_folders"))]
+    #[error("{}", t!("workspaces.qdr_no_folders"))]
     NoFolders,
 }
 

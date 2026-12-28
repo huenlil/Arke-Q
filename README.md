@@ -15,7 +15,7 @@ per quadrant, and presets.</p>
 
 > [!NOTE]
 > Arke-Q is an **unofficial fork of [Arke](https://github.com/Koimsurai/Arke)** by
-> Koimsurai, based on upstream Arke v0.15.0. It is not affiliated with the upstream
+> Koimsurai, based on upstream Arke v0.15.2. It is not affiliated with the upstream
 > project. Arke-Q is a separate app — its own name, red icon, settings/session data
 > and single-instance identity — so the two can be installed and run side by side.
 > The Q-Dir additions are documented in [README-QDIR.md](README-QDIR.md).

@@ -23,7 +23,6 @@ use gpui::{
     ClickEvent, Context, Entity, FocusHandle, Focusable, KeyBinding, Subscription, Window, actions,
     div, prelude::*, px,
 };
-use rust_i18n::t;
 
 use super::{Explorer, FileOp, OpFollowUp};
 use crate::components::{Button, Checkbox, Dialog, DialogButtons, DialogWidth, Segmented};

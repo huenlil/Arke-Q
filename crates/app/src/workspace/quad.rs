@@ -17,7 +17,6 @@ use gpui::{
     AnyElement, App, AppContext as _, Context, DragMoveEvent, Entity, Focusable as _, MouseButton,
     MouseDownEvent, MouseMoveEvent, Subscription, Window, div, prelude::*,
 };
-use rust_i18n::t;
 
 use super::sidebar::{SidebarAction, SidebarRow};
 use super::{DraggedTab, Tab, Workspace, home, sidebar};

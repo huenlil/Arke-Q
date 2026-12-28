@@ -28,7 +28,7 @@ use crate::explorer::{Explorer, Services, StartClock};
 use crate::palette::LocationPalette;
 use crate::redraw::Stores;
 use crate::settings::{LayoutPreset, SettingsStore, TabLayout};
-use crate::theme::{self, UiFont as _};
+use crate::theme;
 
 mod arrange;
 mod dialogs;

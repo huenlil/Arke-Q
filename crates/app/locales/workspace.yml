@@ -5375,25 +5375,6 @@ quad.cycle_layout:
   sk: "Rozloženie: %{layout} (kliknite pre výber)"
   cs: "Rozvržení: %{layout} (klikněte pro výběr)"
 
-quad.move_tab_to_quadrant:
-  en: "Move tab to quadrant %{n}"
-  zh-TW: "將分頁移到象限 %{n}"
-  zh-CN: "将标签页移到象限 %{n}"
-  de: "Registerkarte in Bereich %{n} verschieben"
-  es: "Mover pestaña al panel %{n}"
-  pt-BR: "Mover guia para o painel %{n}"
-  ja: "タブをペイン %{n} へ移動"
-  ru: "Переместить вкладку на панель %{n}"
-  fr: "Déplacer l'onglet vers le volet %{n}"
-  ko: "탭을 창 %{n}(으)로 이동"
-  th: "ย้ายแท็บไปบานหน้าต่าง %{n}"
-  vi: "Chuyển thẻ sang ngăn %{n}"
-  it: "Sposta scheda nel riquadro %{n}"
-  pl: "Przenieś kartę do okienka %{n}"
-  uk: "Перемістити вкладку на панель %{n}"
-  sk: "Presunúť kartu do kvadrantu %{n}"
-  cs: "Přesunout kartu do kvadrantu %{n}"
-
 quad.move_tab_to_pane:
   en: "Move tab to %{name}"
   zh-TW: "將分頁移到 %{name}"
