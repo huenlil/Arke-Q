@@ -264,9 +264,9 @@ the keyboard on its first button: Retry, or Sign in.
 | Ctrl+1 … Ctrl+8 | Tab 1 to 8 (in a quad layout, the active quadrant's tabs) |
 | Ctrl+9 | Last tab (in quad, the active quadrant's last tab) |
 | Ctrl+Alt+Q | Cycle layout: single pane, dual pane, 1+2, 2+1, three columns, quad 2×2, quad four columns |
-| Ctrl+Alt+1 … Ctrl+Alt+4 | Quad: focus quadrant 1 to 4 |
-| Ctrl+Alt+Right / Ctrl+Alt+Left | Quad: focus the next / previous quadrant |
-| Ctrl+Alt+Shift+Right / Ctrl+Alt+Shift+Left | Quad: move the active tab to the next / previous quadrant |
+| Ctrl+Alt+1, Ctrl+Alt+2, Ctrl+Alt+3, Ctrl+Alt+4 | Quad: focus quadrant 1 to 4 |
+| Ctrl+Alt+Right, Ctrl+Alt+Left | Quad: focus the next or previous quadrant |
+| Ctrl+Alt+Shift+Right, Ctrl+Alt+Shift+Left | Quad: move the active tab to the next or previous quadrant |
 
 "New tab here", "Workspaces", "Welcome page", "Quit Arke" and "Turn “Open folders in Arke” on or off" have
 no key by default; use the command palette.
